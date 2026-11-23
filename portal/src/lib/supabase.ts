@@ -45,7 +45,11 @@ const MESSAGES: Record<string, string> = {
   not_found: "This team member doesn't exist anymore.",
   not_in_network: "This person isn't part of the network (accepted after a selection, or team).",
   personal_account_needed: "Scorecards need your personal team account (not the shared city login).",
+  scorecard_incomplete: "Please rate every category before saving the scorecard.",
   too_many_pending: "You already have 5 posts waiting for approval. Please wait until the team has reviewed them.",
+  email_taken: "This email address already belongs to another OneAIM profile.",
+  same_email: "This is already the current email address.",
+  city_login: "This is a shared city login; its email can't be changed here.",
   team_has_login: "Team members log in to the network site with their team login.",
 };
 

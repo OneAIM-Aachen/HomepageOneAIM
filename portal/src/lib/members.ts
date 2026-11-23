@@ -7,7 +7,7 @@
 
 import type { NetworkProfile } from "../components/network/Profile";
 import type { Post, PostDraft } from "../components/network/Board";
-import type { RoleEntry, TeamRole } from "./types";
+import type { Answer, Field, RoleEntry, TeamRole } from "./types";
 import { IMAGES_BUCKET, friendlyError, supabase } from "./supabase";
 
 export interface Member extends NetworkProfile {
@@ -100,6 +100,63 @@ export async function redeemMemberLink(tokenHash: string, type: "invite" | "reco
   const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
   if (error || !data.user) throw new Error("This link has expired or was already used. Use “Forgot password?” on the login page to get a new one.");
   return currentMember();
+}
+
+export interface MyApplication {
+  id: string; fields: Field[]; answers: Record<string, Answer>;
+  title: string; program: string; city: string; semester: string; submittedAt: string;
+  status: "in_review" | "interview" | "accepted" | "rejected" | "withdrawn";
+}
+
+/** Your own applications, newest first (decisions only once you were told). */
+export async function fetchMyApplications(): Promise<MyApplication[]> {
+  const { data, error } = await supabase.rpc("network_my_applications");
+  if (error) throw new Error(error.message);
+  return (data ?? []) as MyApplication[];
+}
+
+export type WelcomeState = { state: "set_password"; email: string; name: string } | { state: "login"; email?: string } | { state: "invalid" };
+
+/** Welcome link (/network/welcome?invite=…): what it should show. Never uses the link up. */
+export async function welcomeStatus(token: string): Promise<WelcomeState> {
+  const { data, error } = await supabase.functions.invoke("team-accounts", { body: { action: "welcome_status", token } });
+  if (error || !data?.state) throw new Error("The link couldn't be checked. Please try again.");
+  return data as WelcomeState;
+}
+
+/** Sets the first password via the welcome link, then logs in. */
+export async function acceptWelcome(token: string, password: string): Promise<"ok" | "login"> {
+  const { data, error } = await supabase.functions.invoke("team-accounts", { body: { action: "welcome_set_password", token, password } });
+  if (data?.state === "login") return "login";
+  if (error || !data?.ok) throw new Error(data?.error === "password_too_short" ? "Please use at least 10 characters." : "The password couldn't be saved. Please try again.");
+  const { error: e2 } = await supabase.auth.signInWithPassword({ email: data.email, password });
+  if (e2) throw new Error(e2.message);
+  return "ok";
+}
+
+const EMAIL_CHANGE_ERRORS: Record<string, string> = {
+  invalid_email: "Please enter a valid email address.",
+  same_email: "This is already your email address.",
+  email_taken: "This address already belongs to another OneAIM profile. Please contact the OneAIM team to merge them.",
+  too_many: "You've asked for several changes in the last hour. Please try again later.",
+};
+
+/** Sends a confirmation link to the new address; the change happens when it's clicked. */
+export async function requestEmailChange(email: string) {
+  const { data, error } = await supabase.functions.invoke("team-accounts", { body: { action: "email_change_request", email: email.trim() } });
+  if (data?.ok) return;
+  let code = data?.error as string | undefined;
+  if (!code && error && "context" in error) code = (await (error as { context: Response }).context.json().catch(() => ({})))?.error;
+  throw new Error(EMAIL_CHANGE_ERRORS[code ?? ""] ?? "The confirmation email couldn't be sent. Please try again later.");
+}
+
+export type EmailChangeState = { state: "changed" | "done"; email: string } | { state: "expired" | "invalid" | "taken" };
+
+/** The confirmation link's page: changes the address. */
+export async function confirmEmailChange(token: string): Promise<EmailChangeState> {
+  const { data, error } = await supabase.functions.invoke("team-accounts", { body: { action: "email_change_confirm", token } });
+  if (error || !data?.state) throw new Error("The change couldn't be saved. Please try again.");
+  return data as EmailChangeState;
 }
 
 export async function setMemberPassword(password: string) {

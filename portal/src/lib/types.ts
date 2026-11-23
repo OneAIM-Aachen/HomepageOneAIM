@@ -17,7 +17,7 @@ export type SubmissionStatus =
 
 export type FieldKind =
   // Profile fields: map onto the person in the network database
-  | "name" | "email" | "phone" | "linkedin" | "university"
+  | "firstName" | "lastName" | "name" | "email" | "phone" | "linkedin" | "university"
   | "studyProgram" | "company" | "researchGroup" | "publications" | "semester" | "degree" | "cv"
   // Custom questions
   | "shortText" | "longText" | "single" | "multi" | "dropdown"
@@ -191,7 +191,10 @@ export interface Scorecard { id?: string; name: string; description?: string; cr
 export interface Person {
   id: string;
   email: string;
+  /** Full name, always "first last" */
   name: string;
+  firstName: string;
+  lastName: string;
   phone?: string;
   linkedin?: string;
   /** University affiliations (degree, exchange, research stays, theses …) */
@@ -239,6 +242,8 @@ export interface TeamMember {
   /** Only used while there's no network profile (then LinkedIn lives there) */
   linkedin?: string;
   name: string;
+  firstName: string;
+  lastName: string;
   city: string;
   role: TeamRole;
   departmentId?: string;

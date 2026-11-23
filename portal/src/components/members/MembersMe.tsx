@@ -1,14 +1,19 @@
-// Members site: your own profile. Name and email come from OneAIM; contact
-// data, studies and photo you can edit. Everything here is visible to the
+// Members site: your own profile. The name comes from OneAIM; the email can be
+// changed (with a confirmation link to the new address); contact data, studies
+// and photo you can edit. Everything here is visible to the
 // other members of the network.
 import { useEffect, useState } from "preact/hooks";
 import { fetchFormOptions } from "../../lib/store";
-import { updateMe, uploadMemberPhoto, type Member } from "../../lib/members";
-import { DEGREE_OPTIONS, SEMESTER_OPTIONS } from "../../lib/fields";
+import { fetchMyApplications, requestEmailChange, updateMe, uploadMemberPhoto, type Member, type MyApplication } from "../../lib/members";
+import { DEGREE_OPTIONS, fmtDate, SEMESTER_OPTIONS } from "../../lib/fields";
 import type { FormOptions } from "../../lib/types";
 import { ProfileDrawer } from "../network/Profile";
 import { MembersShell } from "./MembersShell";
-import { act, Avatar, Field } from "../ui/Ui";
+import { act, Avatar, Drawer, Field } from "../ui/Ui";
+import { FieldAnswers } from "../team/Answers";
+import { PhoneInput } from "../ui/ContactInputs";
+import { ChangeEmailDialog } from "../ui/ChangeEmail";
+import { storedPhoneProblem } from "../../lib/contact";
 import { ListPicker } from "../apply/ListPicker";
 import { CompanyInput, companyProblem, PublicationsInput, publicationProblem, ResearchGroupInput, researchGroupProblem } from "../apply/CompanyInput";
 
@@ -24,6 +29,7 @@ function Me({ me, reload }: { me: Member; reload: () => void }) {
   const [d, setD] = useState(initial);
   const [options, setOptions] = useState<FormOptions>({ universities: [], studyPrograms: [], companies: [] });
   const [preview, setPreview] = useState(false);
+  const [changeEmail, setChangeEmail] = useState(false);
   const welcome = new URLSearchParams(location.search).get("welcome") === "1";
   useEffect(() => { fetchFormOptions().then(setOptions); }, []);
   const dirty = JSON.stringify(d) !== JSON.stringify(initial);
@@ -47,7 +53,7 @@ function Me({ me, reload }: { me: Member; reload: () => void }) {
         <Avatar name={me.name} src={me.photo} large />
         <div class="stack-s" style="min-width:0">
           <h1 style="font-size:1.7rem">{me.name}</h1>
-          <span class="muted small">{me.email} · Name and email are managed by OneAIM.</span>
+          <span class="muted small">{me.email} · <button type="button" class="link-btn" style="color:var(--color-brand-blue);text-decoration:underline" onClick={() => setChangeEmail(true)}>Change email</button></span>
         </div>
         <span class="spacer" />
         <button class="btn btn--secondary btn--sm" onClick={() => setPreview(true)}>See how others see me</button>
@@ -62,7 +68,7 @@ function Me({ me, reload }: { me: Member; reload: () => void }) {
           {me.photo && <button class="btn btn--ghost btn--sm" onClick={() => act(async () => { await updateMe({ photo: "" }); reload(); }, "Photo removed")}>Remove photo</button>}
         </div>
         <div class="grid-2">
-          <Field label="Phone"><input class="input" type="tel" value={d.phone} onInput={e => setD({ ...d, phone: e.currentTarget.value })} /></Field>
+          <Field label="Phone"><PhoneInput value={d.phone} onChange={v => setD({ ...d, phone: v })} /></Field>
           <Field label="LinkedIn"><input class="input" type="url" placeholder="https://linkedin.com/in/…" value={d.linkedin} onInput={e => setD({ ...d, linkedin: e.currentTarget.value })} /></Field>
         </div>
         <ListPicker label="University affiliations" placeholder="Start typing your university…" minChars={2}
@@ -99,11 +105,60 @@ function Me({ me, reload }: { me: Member; reload: () => void }) {
         </div>
         <p class="muted small">Your profile, including email, phone and LinkedIn, is visible to all members of the OneAIM network.</p>
         <div class="row" style="justify-content:flex-end">
-          <button class="btn btn--primary" disabled={!dirty} onClick={() => act(async () => { const problem = companyProblem(d.companies, false) ?? researchGroupProblem(d.researchGroups, false) ?? publicationProblem(d.publications, false); if (problem) throw new Error(problem); await updateMe(d); reload(); }, "Profile saved")}>Save profile</button>
+          <button class="btn btn--primary" disabled={!dirty} onClick={() => act(async () => { const problem = storedPhoneProblem(d.phone) ?? companyProblem(d.companies, false) ?? researchGroupProblem(d.researchGroups, false) ?? publicationProblem(d.publications, false); if (problem) throw new Error(problem); await updateMe(d); reload(); }, "Profile saved")}>Save profile</button>
         </div>
       </section>
 
+      <MyApplications />
+
+      {changeEmail && me.email && <ChangeEmailDialog mode="self" current={me.email} name={me.name} submit={requestEmailChange} onClose={() => setChangeEmail(false)} />}
       {preview && <ProfileDrawer r={me} onClose={() => setPreview(false)} />}
     </div>
+  );
+}
+
+const APP_STATUS: Record<MyApplication["status"], [string, string]> = {
+  in_review: ["In review", "chip--blue"],
+  interview: ["Invited to interview", "chip--purple"],
+  accepted:  ["Accepted", "chip--green"],
+  rejected:  ["Not accepted", "chip--gray"],
+  withdrawn: ["Withdrawn", "chip--gray"],
+};
+
+/** Your applications to OneAIM programs and events; only you see this. */
+function MyApplications() {
+  const [apps, setApps] = useState<MyApplication[] | null>(null);
+  const [error, setError] = useState(false);
+  const [open, setOpen] = useState<MyApplication | null>(null);
+  useEffect(() => { fetchMyApplications().then(setApps).catch(() => setError(true)); }, []);
+  return (
+    <section class="card stack-s">
+      <div class="row row--between"><h2 style="font-size:1.15rem">My applications</h2><span class="muted small">Only you see this</span></div>
+      {error ? <p class="muted small">Your applications couldn't be loaded. Please reload the page.</p>
+        : apps === null ? <div class="loading" role="status" aria-label="Loading"><span /></div>
+        : apps.length === 0 ? <p class="muted small">No applications yet.</p>
+        : <div class="stack-s">
+            {apps.map(a => (
+              <button type="button" class="row my-app" style="flex-wrap:nowrap" onClick={() => setOpen(a)} aria-label={`Show your application: ${a.title}`}>
+                <div style="flex:1;min-width:0">
+                  <strong style="color:var(--color-text-heading)">{a.title}</strong>
+                  <div class="muted small">Applied {fmtDate(a.submittedAt.slice(0, 10))}</div>
+                </div>
+                <span class={`chip ${APP_STATUS[a.status][1]}`}>{APP_STATUS[a.status][0]}</span>
+                <span class="muted small" aria-hidden="true">View →</span>
+              </button>
+            ))}
+          </div>}
+      {open && (
+        <Drawer onClose={() => setOpen(null)}
+          head={<div class="stack-s" style="min-width:0">
+            <h2 style="font-size:1.2rem">{open.title}</h2>
+            <span class="muted small">Applied {fmtDate(open.submittedAt.slice(0, 10))} · <span class={`chip ${APP_STATUS[open.status][1]}`}>{APP_STATUS[open.status][0]}</span></span>
+          </div>}>
+          <p class="muted small">Everything you submitted with this application.</p>
+          <FieldAnswers fields={open.fields} answers={open.answers} at={open.submittedAt} />
+        </Drawer>
+      )}
+    </section>
   );
 }

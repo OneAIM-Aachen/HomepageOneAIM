@@ -1,7 +1,9 @@
-// Landing page of the welcome / password email: redeems the one-time link,
-// then the member sets a password and goes on to complete their profile.
+// Landing page of the welcome / password emails.
+// • Welcome email (?invite=…): already logged in → network; password already set →
+//   login; otherwise set the first password (the link works until then).
+// • "Forgot password?" email (?token_hash=…): one-time link, then a new password.
 import { useEffect, useState } from "preact/hooks";
-import { currentMember, redeemMemberLink, setMemberPassword, type Member } from "../../lib/members";
+import { acceptWelcome, currentMember, redeemMemberLink, setMemberPassword, welcomeStatus, type Member } from "../../lib/members";
 import { Field } from "../ui/Ui";
 import { areaHref } from "../../lib/areas";
 
@@ -12,10 +14,27 @@ export default function MembersWelcome() {
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
   const [busy, setBusy] = useState(false);
+  const [inviteToken, setInviteToken] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
       const q = new URLSearchParams(location.search);
+      const invite = q.get("invite");
+      if (invite) {
+        try {
+          if (await currentMember()) { window.location.replace(areaHref("network")); return; }
+          const st = await welcomeStatus(invite);
+          if (st.state === "login") { window.location.replace(areaHref("network", `/login${st.email ? `?email=${encodeURIComponent(st.email)}` : ""}`)); return; }
+          if (st.state === "invalid") throw new Error("This link is not valid, or your account is not part of the OneAIM network.");
+          setInviteToken(invite);
+          setKind("invite");
+          setMe({ name: st.name, email: st.email } as Member);
+        } catch (e) {
+          setError(e instanceof Error ? e.message : String(e));
+          setMe(null);
+        }
+        return;
+      }
       const token = q.get("token_hash");
       const type = q.get("type") === "recovery" ? "recovery" : "invite";
       setKind(type);
@@ -35,7 +54,11 @@ export default function MembersWelcome() {
     e.preventDefault();
     setBusy(true);
     try {
-      await setMemberPassword(pw);
+      if (inviteToken) {
+        if ((await acceptWelcome(inviteToken, pw)) === "login") { window.location.href = areaHref("network", "/login"); return; }
+      } else {
+        await setMemberPassword(pw);
+      }
       window.location.href = kind === "invite" ? areaHref("network", "/me?welcome=1") : areaHref("network");
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));

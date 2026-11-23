@@ -7,6 +7,7 @@ import type { ComponentChildren } from "preact";
 import type { CompanyEntry, Publication, ResearchGroupEntry, RoleEntry, TeamMember } from "../../lib/types";
 import { companyPeriod, researchGroupName } from "../apply/CompanyInput";
 import { Avatar, Drawer } from "../ui/Ui";
+import { webUrl } from "../../lib/fields";
 import { fmtMonth, roleLabel } from "../team/MemberDrawer";
 
 export interface Participation {
@@ -78,7 +79,7 @@ export function ProfileDrawer({ r, onClose, foot }: { r: NetworkProfile; onClose
             <div><dt>{k}</dt><dd>{!v ? "–"
               : kind === "mail" ? <a href={`mailto:${v}`}>{v}</a>
               : kind === "tel" ? <a href={`tel:${v.replace(/\s+/g, "")}`}>{v}</a>
-              : <a href={v} target="_blank" rel="noopener">{v.replace(/^https?:\/\/(www\.)?/, "")}</a>}</dd></div>
+              : webUrl(v) ? <a href={webUrl(v)} target="_blank" rel="noopener noreferrer">{v.replace(/^https?:\/\/(www\.)?/, "")}</a> : v}</dd></div>
           ))}
         </dl>
       </section>

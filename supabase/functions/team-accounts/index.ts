@@ -14,11 +14,17 @@
 //   yearly "still active?" emails, one reminder after 14 days
 // • checkin_now {member_id}                                   (team only) asks right away
 // Network site (/network):
+// • welcome_status / welcome_set_password {token[, password]}  (public)
+//   welcome link of the network: works until the password is set, then → login
 // • network_queue                                             (public, pg_cron every 5 min)
 //   welcome emails for people who just joined the network
 // • network_invite {person_id}                                (team only)
 // • reset {email, site: "members"}                            (public) password link for the
 //   network site; also creates the login if someone in the network has none yet
+// Changing an email address (login, network profile, team profile together):
+// • email_change_request {email}            (signed in, own account) confirmation link to the new address
+// • email_change_confirm {token}            (public) the link's page; changes it, notice to the old address
+// • change_email {person_id, email}         (team only) changes it directly, notice to the new address
 //
 // Links are one-time tokens that the team area's /welcome page redeems
 // (supabase.auth.verifyOtp), so no redirect URL has to be allowed in Supabase.
@@ -59,11 +65,11 @@ async function makeLink(db: SupabaseClient, email: string, kind: Kind) {
   return { userId: data.user.id, token: data.properties.hashed_token };
 }
 
-async function sendMail(db: SupabaseClient, to: { email: string; name: string }, kind: Kind, token: string) {
+async function sendMail(db: SupabaseClient, to: { email: string; name: string; first_name?: string | null }, kind: Kind, token: string) {
   const { data: s } = await db.from("email_settings").select("apply_base_url, team_url, apply_url, network_url").single();
   if (!s) throw new Error("email_settings missing");
   const link = areaLink(s, "team", `/welcome?token_hash=${encodeURIComponent(token)}&type=${kind}`);
-  const first = to.name.split(" ")[0];
+  const first = to.first_name?.trim() || to.name.split(" ")[0];
   const subject = kind === "invite" ? "Your OneAIM team account" : "Set a new password for the OneAIM team portal";
   const body = kind === "invite"
     ? `Hi ${first},\n\nwelcome to the OneAIM team! You now have your own account for the team portal.\n\nSet your password here:\n${link}\n\nThe link works once and expires after a while. If it has expired, use "Forgot password?" on the login page.\n\nSee you in the portal!\nOneAIM`
@@ -71,29 +77,53 @@ async function sendMail(db: SupabaseClient, to: { email: string; name: string },
   await brevo(db, to, subject, body);
 }
 
-/** Welcome to the network (new login) or password link (existing login), for /network. */
-async function sendNetworkMail(db: SupabaseClient, to: { email: string; name: string }, kind: Kind, token: string, welcome: boolean) {
+/** Password link for the network ("Forgot password?"): one-time link, /network/welcome?token_hash=… */
+async function sendNetworkMail(db: SupabaseClient, to: { email: string; name: string; first_name?: string | null }, kind: Kind, token: string) {
   const { data: s } = await db.from("email_settings").select("apply_base_url, team_url, apply_url, network_url, test_mode, test_recipient").single();
   if (!s) throw new Error("email_settings missing");
   const link = areaLink(s, "network", `/welcome?token_hash=${encodeURIComponent(token)}&type=${kind}`);
-  const first = to.name.split(" ")[0];
-  const subject = welcome ? "Welcome to the OneAIM network!" : "Your login for the OneAIM network";
-  const body = welcome
-    ? `Hi ${first},\n\ncongratulations, you are now a member of the OneAIM network!\n\nOneAIM brings together students and young professionals from medicine, engineering, computer science, business and beyond who want to shape the future of healthcare. As a member you are part of a community full of amazing people: participants of our programs, our city teams and alumni, together with our partners from industry, research and the startup world.\n\nOn the OneAIM network site you can find the other members, see who studies what and where, and get in touch with each other.\n\nSet your password and log in here:\n${link}\n\nAfter logging in, take a minute to complete your profile (photo, studies, LinkedIn), so others can find you.\n\nThe link works once and expires after a while. If it has expired, use "Forgot password?" on the login page.\n\nWelcome aboard!\nYour OneAIM team`
-    : `Hi ${first},\n\nset your password for the OneAIM network here:\n${link}\n\nThe link works once and expires after a while. If you didn't ask for this, you can ignore this email.\n\nYour OneAIM team`;
-  // Like all applicant emails: in test mode everything goes to the test address
+  const first = to.first_name?.trim() || to.name.split(" ")[0];
+  const subject = "Your login for the OneAIM network";
+  const body = `Hi ${first},\n\nset your password for the OneAIM network here:\n${link}\n\nThe link works once and expires after a while. If you didn't ask for this, you can ignore this email.\n\nYour OneAIM team`;
+  await sendNetwork(db, s, to, subject, body);
+}
+
+/** Welcome to the network. The link (personal invite code) works until the password is set,
+ *  then leads to the login, or straight into the network when already logged in. */
+async function sendNetworkWelcome(db: SupabaseClient, to: { email: string; name: string; first_name?: string | null }, inviteToken: string) {
+  const { data: s } = await db.from("email_settings").select("apply_base_url, team_url, apply_url, network_url, test_mode, test_recipient").single();
+  if (!s) throw new Error("email_settings missing");
+  const link = areaLink(s, "network", `/welcome?invite=${encodeURIComponent(inviteToken)}`);
+  const first = to.first_name?.trim() || to.name.split(" ")[0];
+  const subject = "Welcome to the OneAIM network!";
+  const body = `Hi ${first},\n\ncongratulations, you are now a member of the OneAIM network!\n\nOneAIM brings together students and young professionals from medicine, engineering, computer science, business and beyond who want to shape the future of healthcare. As a member you are part of a community full of amazing people: participants of our programs, our city teams and alumni, together with our partners from industry, research and the startup world.\n\nOn the OneAIM network site you can find the other members, see who studies what and where, and get in touch with each other.\n\nSet your password and log in here:\n${link}\n\nAfter logging in, take a minute to complete your profile (photo, studies, LinkedIn), so others can find you.\n\nThe link stays valid until you've set your password; afterwards it takes you to the login.\n\nWelcome aboard!\nYour OneAIM team`;
+  await sendNetwork(db, s, to, subject, body);
+}
+
+// Like all applicant emails: in test mode everything goes to the test address
+async function sendNetwork(db: SupabaseClient, s: { test_mode: boolean; test_recipient: string | null }, to: { email: string; name: string }, subject: string, body: string) {
   const target = s.test_mode ? { email: s.test_recipient ?? "", name: to.name } : to;
   if (!target.email) throw new Error("test mode without test recipient");
   await brevo(db, target, s.test_mode ? `[TEST → ${to.email}] ${subject}` : subject, body);
 }
 
-/** Login + welcome email for a person in the network; links the login to them. */
-async function inviteToNetwork(db: SupabaseClient, personId: string, welcome: boolean) {
-  const { data: p } = await db.from("people").select("id, email, name").eq("id", personId).single();
+/** Login (without password yet) + welcome email for a person in the network. */
+async function inviteToNetwork(db: SupabaseClient, personId: string) {
+  const { data: p } = await db.from("people").select("id, email, name, first_name").eq("id", personId).single();
   if (!p) throw new Error("not_found");
-  const link = await linkFor(db, p.email);
-  await db.from("network_accounts").upsert({ person_id: p.id, user_id: link.userId, invited_at: new Date().toISOString() });
-  await sendNetworkMail(db, p, link.kind, link.token, welcome);
+  const { data: acc } = await db.from("network_accounts").select("user_id").eq("person_id", p.id).maybeSingle();
+  let userId: string | null = acc?.user_id ?? null;
+  if (!userId) userId = ((await db.rpc("auth_user_id", { p_email: p.email })).data as string | null) ?? null;
+  if (!userId) {
+    const { data, error } = await db.auth.admin.createUser({ email: p.email, email_confirm: true });
+    if (error || !data.user) throw new Error(error?.message ?? "user_failed");
+    userId = data.user.id;
+  }
+  const { data: row, error } = await db.from("network_accounts")
+    .upsert({ person_id: p.id, user_id: userId, invited_at: new Date().toISOString() })
+    .select("invite_token").single();
+  if (error || !row) throw new Error(error?.message ?? "account_failed");
+  await sendNetworkWelcome(db, p, row.invite_token);
 }
 
 async function brevo(db: SupabaseClient, to: { email: string; name: string }, subject: string, body: string) {
@@ -120,8 +150,42 @@ async function brevo(db: SupabaseClient, to: { email: string; name: string }, su
   }
 }
 
+const EMAIL_CHANGE_VALID_MS = 24 * 3600 * 1000;
+const EMAIL_CHANGES_PER_HOUR = 3;
+
+/** Login (auth) + network/team profile get the new address. Returns the person as before. */
+async function applyEmailChange(db: SupabaseClient, personId: string, email: string) {
+  const { data: p } = await db.from("people").select("id, email, name, first_name").eq("id", personId).maybeSingle();
+  if (!p) throw new Error("not_found");
+  const { data: tm } = await db.from("team_members").select("user_id").eq("person_id", personId).maybeSingle();
+  const { data: acc } = await db.from("network_accounts").select("user_id").eq("person_id", personId).maybeSingle();
+  const userId: string | null = tm?.user_id ?? acc?.user_id ?? null;
+  if (userId) {
+    const { data: city } = await db.from("team_accounts").select("user_id").eq("user_id", userId).maybeSingle();
+    if (city) throw new Error("city_login");
+  }
+  const other = (await db.rpc("auth_user_id", { p_email: email })).data as string | null;
+  if (other && other !== userId) throw new Error("email_taken");
+  if (userId) {
+    const { error } = await db.auth.admin.updateUserById(userId, { email, email_confirm: true });
+    if (error) throw new Error(error.message);
+  }
+  const { error } = await db.rpc("change_person_email", { p_person: personId, p_email: email });
+  if (error) {
+    if (userId) await db.auth.admin.updateUserById(userId, { email: p.email, email_confirm: true });
+    throw new Error(error.message);
+  }
+  return { ...p, hasLogin: !!userId } as { email: string; name: string; first_name: string | null; hasLogin: boolean };
+}
+
+const EMAIL_ERRORS = ["invalid_email", "same_email", "email_taken", "city_login", "not_found"];
+const emailError = (e: unknown) => {
+  const msg = String(e instanceof Error ? e.message : e);
+  return EMAIL_ERRORS.find(x => msg.includes(x)) ?? null;
+};
+
 type CheckMember = {
-  id: string; email: string; name: string; check_token: string | null; check_sent_at: string | null; locations: { name: string } | null;
+  id: string; email: string; name: string; first_name?: string | null; check_token: string | null; check_sent_at: string | null; locations: { name: string } | null;
 };
 const deadlineFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin" });
 
@@ -131,7 +195,7 @@ async function sendCheck(db: SupabaseClient, m: CheckMember, reminder: boolean) 
   const token = m.check_token ?? crypto.randomUUID();
   const link = s ? areaLink(s, "team", `/checkin?t=${token}`) : `/checkin?t=${token}`;
   const city = m.locations?.name ?? "";
-  const first = m.name.split(" ")[0];
+  const first = (m as { first_name?: string | null }).first_name?.trim() || m.name.split(" ")[0];
   // No answer within one month of the first email → alumni (database job expire_team_checkins)
   const deadline = new Date(reminder && m.check_sent_at ? m.check_sent_at : Date.now());
   deadline.setMonth(deadline.getMonth() + 1);
@@ -160,7 +224,7 @@ Deno.serve(async req => {
     // ── Public: forgot password. Always answers ok, so it reveals nothing.
     if (action === "reset" && input.site === "members") {
       const email = String(input.email ?? "").trim().toLowerCase();
-      const { data: p } = await db.from("people").select("id, email, name").eq("email", email).maybeSingle();
+      const { data: p } = await db.from("people").select("id, email, name, first_name").eq("email", email).maybeSingle();
       const { data: inNetwork } = p ? await db.rpc("person_in_network", { p_person: p.id }) : { data: false };
       if (p && inNetwork === true) {
         const { data: acc } = await db.from("network_accounts").select("user_id, reset_sent_at").eq("person_id", p.id).maybeSingle();
@@ -170,10 +234,85 @@ Deno.serve(async req => {
           // Team members keep their team login; others get (or keep) a network login
           if (!tm?.user_id) await db.from("network_accounts").upsert({ person_id: p.id, user_id: link.userId, reset_sent_at: new Date().toISOString() });
           else await db.from("network_accounts").upsert({ person_id: p.id, user_id: null, reset_sent_at: new Date().toISOString() });
-          await sendNetworkMail(db, p, link.kind, link.token, false);
+          await sendNetworkMail(db, p, link.kind, link.token);
         }
       }
       return json({ ok: true });
+    }
+
+    // ── Public: welcome link of the network (/network/welcome?invite=…)
+    //    set_password while the account has no password, then login.
+    if (action === "welcome_status" || action === "welcome_set_password") {
+      const token = String(input.token ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(token)) return json({ state: "invalid" });
+      const { data: rows } = await db.rpc("network_welcome_info", { p_token: token });
+      const info = (rows as { user_id: string | null; email: string; name: string; has_password: boolean }[] | null)?.[0];
+      if (!info?.user_id) return json({ state: "invalid" });
+      if (info.has_password) return json({ state: "login", email: info.email });
+      if (action === "welcome_status") return json({ state: "set_password", email: info.email, name: info.name });
+      const password = String(input.password ?? "");
+      if (password.length < 10) return json({ error: "password_too_short" }, 400);
+      const { error } = await db.auth.admin.updateUserById(info.user_id, { password, email_confirm: true });
+      if (error) return json({ error: error.message }, 400);
+      return json({ ok: true, email: info.email });
+    }
+
+    // ── Signed in (network or team): confirmation link to the new address
+    if (action === "email_change_request") {
+      const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+      const caller = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+        global: { headers: { Authorization: `Bearer ${jwt}` } },
+      });
+      const { data: personId } = await caller.rpc("my_person_id");
+      if (!personId) return json({ error: "not_allowed" }, 403);
+      const email = String(input.email ?? "").trim().toLowerCase();
+      if (!validEmail(email)) return json({ error: "invalid_email" }, 400);
+      const { data: p } = await db.from("people").select("id, email, name, first_name").eq("id", personId).single();
+      if (!p) return json({ error: "not_found" }, 404);
+      if (p.email.toLowerCase() === email) return json({ error: "same_email" }, 400);
+      const { data: takenP } = await db.from("people").select("id").eq("email", email).neq("id", p.id).maybeSingle();
+      const { data: takenM } = await db.from("team_members").select("id, person_id").eq("email", email).maybeSingle();
+      const takenU = (await db.rpc("auth_user_id", { p_email: email })).data as string | null;
+      const { data: own } = await caller.auth.getUser(jwt);
+      if (takenP || (takenM && takenM.person_id !== p.id) || (takenU && takenU !== own.user?.id)) return json({ error: "email_taken" }, 409);
+      const { count } = await db.from("email_changes").select("token", { count: "exact", head: true })
+        .eq("person_id", p.id).gte("created_at", new Date(Date.now() - 3600_000).toISOString());
+      if ((count ?? 0) >= EMAIL_CHANGES_PER_HOUR) return json({ error: "too_many" }, 429);
+      const { data: row, error } = await db.from("email_changes").insert({ person_id: p.id, new_email: email }).select("token").single();
+      if (error || !row) throw new Error(error?.message ?? "insert_failed");
+      const { data: s } = await db.from("email_settings").select("apply_base_url, team_url, apply_url, network_url").single();
+      if (!s) throw new Error("email_settings missing");
+      const link = areaLink(s, "network", `/confirm-email?t=${row.token}`);
+      const first = p.first_name?.trim() || p.name.split(" ")[0];
+      await brevo(db, { email, name: p.name }, "Confirm your new email address for OneAIM",
+        `Hi ${first},\n\nyou asked to use this address for your OneAIM account from now on, instead of ${p.email}.\n\nConfirm it here:\n${link}\n\nThe link works for 24 hours. Until you confirm, nothing changes. If you didn't ask for this, you can ignore this email.\n\nYour OneAIM team`);
+      return json({ ok: true });
+    }
+
+    // ── Public: the confirmation link's page
+    if (action === "email_change_confirm") {
+      const token = String(input.token ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(token)) return json({ state: "invalid" });
+      const { data: c } = await db.from("email_changes").select("token, person_id, new_email, created_at, confirmed_at").eq("token", token).maybeSingle();
+      if (!c) return json({ state: "invalid" });
+      if (c.confirmed_at) return json({ state: "done", email: c.new_email });
+      const { data: newer } = await db.from("email_changes").select("token").eq("person_id", c.person_id).gt("created_at", c.created_at).limit(1);
+      if (Date.now() - Date.parse(c.created_at) > EMAIL_CHANGE_VALID_MS || newer?.length) return json({ state: "expired" });
+      let before;
+      try {
+        before = await applyEmailChange(db, c.person_id, c.new_email);
+      } catch (e) {
+        const code = emailError(e);
+        if (code === "email_taken") return json({ state: "taken" });
+        throw e;
+      }
+      await db.from("email_changes").update({ confirmed_at: new Date().toISOString() }).eq("token", c.token);
+      const first = before.first_name?.trim() || before.name.split(" ")[0];
+      try {
+        await brevo(db, { email: before.email, name: before.name }, "Your OneAIM email address was changed",
+          `Hi ${first},\n\nthe email address of your OneAIM account was changed to ${c.new_email}. From now on, you log in with it and our emails go there.\n\nIf you didn't do this, please reply to this email right away.\n\nYour OneAIM team`);
+      } catch (e) { console.error(e); }
+      return json({ state: "changed", email: c.new_email });
     }
 
     if (action === "network_queue") {
@@ -181,7 +320,7 @@ Deno.serve(async req => {
       let sent = 0, failed = 0;
       for (const i of due ?? []) {
         try {
-          await inviteToNetwork(db, i.person_id, true);
+          await inviteToNetwork(db, i.person_id);
           await db.from("network_invites").update({ sent_at: new Date().toISOString() }).eq("id", i.id);
           sent++;
         } catch (e) {
@@ -194,7 +333,7 @@ Deno.serve(async req => {
 
     if (action === "reset") {
       const email = String(input.email ?? "").trim().toLowerCase();
-      const { data: m } = await db.from("team_members").select("id, name, email, reset_sent_at").eq("email", email).maybeSingle();
+      const { data: m } = await db.from("team_members").select("id, name, first_name, email, reset_sent_at").eq("email", email).maybeSingle();
       if (m && (!m.reset_sent_at || Date.now() - Date.parse(m.reset_sent_at) > RESET_PAUSE_MS)) {
         await db.from("team_members").update({ reset_sent_at: new Date().toISOString() }).eq("id", m.id);
         const { token } = await makeLink(db, m.email, "recovery");
@@ -205,7 +344,7 @@ Deno.serve(async req => {
 
     // ── Public (cron): due yearly checks and reminders
     if (action === "checkins") {
-      const sel = "id, email, name, check_token, check_sent_at, locations(name)";
+      const sel = "id, email, name, first_name, check_token, check_sent_at, locations(name)";
       const now = new Date();
       const { data: due } = await db.from("team_members").select(sel).eq("status", "active").not("email", "is", null)
         .not("user_id", "is", null).is("check_sent_at", null).lte("next_check_at", now.toISOString());
@@ -234,13 +373,39 @@ Deno.serve(async req => {
       if (inNetwork !== true) return json({ error: "not_in_network" }, 400);
       const { data: tm } = await db.from("team_members").select("user_id").eq("person_id", input.person_id).maybeSingle();
       if (tm?.user_id) return json({ error: "team_has_login" }, 400);
-      await inviteToNetwork(db, String(input.person_id), true);
+      await inviteToNetwork(db, String(input.person_id));
+      return json({ ok: true });
+    }
+
+    if (action === "change_email") {
+      const email = String(input.email ?? "").trim().toLowerCase();
+      if (!validEmail(email)) return json({ error: "invalid_email" }, 400);
+      let before;
+      try {
+        before = await applyEmailChange(db, String(input.person_id ?? ""), email);
+      } catch (e) {
+        const code = emailError(e);
+        if (code) return json({ error: code }, code === "not_found" ? 404 : 409);
+        throw e;
+      }
+      // Open requests from the person no longer apply
+      await db.from("email_changes").delete().eq("person_id", String(input.person_id)).is("confirmed_at", null);
+      const first = before.first_name?.trim() || before.name.split(" ")[0];
+      try {
+        await brevo(db, { email, name: before.name }, "Your OneAIM email address was changed",
+          `Hi ${first},\n\nthe OneAIM team changed the email address of your OneAIM account to this address (before: ${before.email}). From now on${before.hasLogin ? ", you log in with it (your password stays the same) and" : ","} our emails come here.\n\nIf you didn't expect this, please reply to this email.\n\nYour OneAIM team`);
+      } catch (e) {
+        return json({ ok: true, mailError: String(e instanceof Error ? e.message : e) });
+      }
       return json({ ok: true });
     }
 
     if (action === "invite") {
       const email = String(input.email ?? "").trim().toLowerCase();
-      const name = String(input.name ?? "").trim();
+      // First + last name (older portal versions: one full name, split by the database)
+      const firstName = String(input.first_name ?? "").trim().replace(/\s+/g, " ");
+      const lastName = String(input.last_name ?? "").trim().replace(/\s+/g, " ");
+      const name = (firstName || lastName ? `${firstName} ${lastName}` : String(input.name ?? "")).trim();
       if (!name || !validEmail(email)) return json({ error: "missing_field" }, 400);
       if (!ROLES.includes(input.role)) return json({ error: "invalid_option" }, 400);
       const { data: exists } = await db.from("team_members").select("id").eq("email", email).maybeSingle();
@@ -253,20 +418,21 @@ Deno.serve(async req => {
 
       const link = await linkFor(db, email);
       const { data: member, error } = await db.from("team_members").insert({
-        user_id: link.userId, email, name, location_id: input.location_id, role: input.role,
+        user_id: link.userId, email, name, ...(firstName || lastName ? { first_name: firstName, last_name: lastName } : {}),
+        location_id: input.location_id, role: input.role,
         department_id: input.department_id || null, position: input.position || null,
         invited_at: new Date().toISOString(),
       }).select("id").single();
       if (error) throw new Error(error.message);
       try {
-        await sendMail(db, { email, name }, link.kind, link.token);
+        await sendMail(db, { email, name, first_name: firstName || null }, link.kind, link.token);
       } catch (e) {
         return json({ id: member.id, mailError: String(e instanceof Error ? e.message : e) });
       }
       return json({ id: member.id });
     }
 
-    const { data: m } = await db.from("team_members").select("id, user_id, email, name").eq("id", input.member_id ?? "").maybeSingle();
+    const { data: m } = await db.from("team_members").select("id, user_id, email, name, first_name").eq("id", input.member_id ?? "").maybeSingle();
     if (!m) return json({ error: "not_found" }, 404);
 
     if (action === "activate") {
@@ -284,7 +450,7 @@ Deno.serve(async req => {
         .update({ email, user_id: link.userId, invited_at: new Date().toISOString() }).eq("id", m.id);
       if (error) throw new Error(error.message);
       try {
-        await sendMail(db, { email, name: m.name }, link.kind, link.token);
+        await sendMail(db, { email, name: m.name, first_name: m.first_name }, link.kind, link.token);
       } catch (e) {
         return json({ ok: true, mailError: String(e instanceof Error ? e.message : e) });
       }
@@ -292,7 +458,7 @@ Deno.serve(async req => {
     }
 
     if (action === "checkin_now") {
-      const { data: c } = await db.from("team_members").select("id, email, name, check_token, check_sent_at, status, locations(name)").eq("id", m.id).single();
+      const { data: c } = await db.from("team_members").select("id, email, name, first_name, check_token, check_sent_at, status, locations(name)").eq("id", m.id).single();
       if (!c?.email || c.status !== "active") return json({ error: "missing_field" }, 400);
       await db.from("team_members").update({ check_reminded_at: null }).eq("id", m.id);
       await sendCheck(db, c as unknown as CheckMember, false);

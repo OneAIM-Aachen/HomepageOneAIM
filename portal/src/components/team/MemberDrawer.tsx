@@ -3,12 +3,15 @@
 // Opened from the Team overview and from "my profile" in the sidebar.
 import { useState } from "preact/hooks";
 import type { Account, Department, RoleEntry, TeamMember, TeamRole } from "../../lib/types";
-import { activateMember, checkinNow, formOptionsFromState, removeMember, removeRoleEntry, resendInvite, saveRoleEntry, setMemberStatus, ROLE_LABEL, updateMember, updatePersonDetails, uploadImage, useStore } from "../../lib/store";
+import { activateMember, changePersonEmail, checkinNow, formOptionsFromState, removeMember, removeRoleEntry, resendInvite, saveRoleEntry, setMemberStatus, ROLE_LABEL, updateMember, updatePersonDetails, uploadImage, useStore } from "../../lib/store";
 import { isDemoId } from "../../lib/demo";
 import { DEGREE_OPTIONS, fmtDate, SEMESTER_OPTIONS } from "../../lib/fields";
 import { act, Avatar, confirmDialog, Drawer, Field } from "../ui/Ui";
 import { IconPlus, IconTrash } from "../ui/Icons";
 import { ListPicker } from "../apply/ListPicker";
+import { PhoneInput } from "../ui/ContactInputs";
+import { ChangeEmailDialog } from "../ui/ChangeEmail";
+import { storedPhoneProblem } from "../../lib/contact";
 import { CompanyInput, companyProblem, PublicationsInput, publicationProblem, ResearchGroupInput, researchGroupProblem } from "../apply/CompanyInput";
 
 const monthFmt = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric" });
@@ -54,17 +57,18 @@ export function MemberDrawer({ member: m, acc, onClose }: { member: TeamMember; 
   const person = s.people.find(p => p.id === m.personId);
   const demo = isDemoId(m.id);
   const [d, setD] = useState({
-    name: m.name, city: m.city, role: m.role, departmentId: m.departmentId, position: m.position ?? "",
+    firstName: m.firstName, lastName: m.lastName, city: m.city, role: m.role, departmentId: m.departmentId, position: m.position ?? "",
     memberSince: m.memberSince ?? "", about: m.about ?? "", linkedin: m.linkedin ?? "",
   });
   const [email, setEmail] = useState("");
+  const [changeEmail, setChangeEmail] = useState(false);
   const [p, setP] = useState({
     universities: person?.universities ?? [], studyPrograms: person?.studyPrograms ?? [], companies: person?.companies ?? [],
     researchGroups: person?.researchGroups ?? [], publications: person?.publications ?? [], semester: person?.semester ?? "",
     degree: person?.degree ?? "", phone: person?.phone ?? "", linkedin: person?.linkedin ?? "",
   });
   const dirty = JSON.stringify(d) !== JSON.stringify({
-    name: m.name, city: m.city, role: m.role, departmentId: m.departmentId, position: m.position ?? "", memberSince: m.memberSince ?? "", about: m.about ?? "", linkedin: m.linkedin ?? "",
+    firstName: m.firstName, lastName: m.lastName, city: m.city, role: m.role, departmentId: m.departmentId, position: m.position ?? "", memberSince: m.memberSince ?? "", about: m.about ?? "", linkedin: m.linkedin ?? "",
   }) || (!!person && JSON.stringify(p) !== JSON.stringify({
     universities: person.universities, studyPrograms: person.studyPrograms, companies: person.companies,
     researchGroups: person.researchGroups, publications: person.publications, semester: person.semester ?? "",
@@ -74,7 +78,7 @@ export function MemberDrawer({ member: m, acc, onClose }: { member: TeamMember; 
   const apps = s.submissions.filter(x => x.personId === m.personId).length;
 
   const save = () => act(async () => {
-    const problem = companyProblem(p.companies, false) ?? researchGroupProblem(p.researchGroups, false) ?? publicationProblem(p.publications, false);
+    const problem = storedPhoneProblem(p.phone) ?? companyProblem(p.companies, false) ?? researchGroupProblem(p.researchGroups, false) ?? publicationProblem(p.publications, false);
     if (problem) throw new Error(problem);
     await updateMember(m.id, d);
     if (person) await updatePersonDetails(person.id, p);
@@ -137,7 +141,10 @@ export function MemberDrawer({ member: m, acc, onClose }: { member: TeamMember; 
             ? <span class="chip chip--green">Active{m.lastSignInAt ? ` · last login ${fmtDate(m.lastSignInAt)}` : ""}</span>
             : <span class="chip chip--amber">Invited{m.invitedAt ? ` ${fmtDate(m.invitedAt)}` : ""} · no password yet</span>}
           {!demo && !m.active && <button class="btn btn--secondary btn--sm" onClick={() => act(() => resendInvite(m.id), `Invitation sent again to ${m.email}`)}>Send invitation again</button>}
+          {!demo && m.personId && <button class="btn btn--ghost btn--sm" onClick={() => setChangeEmail(true)}>Change email</button>}
         </div>}
+        {changeEmail && m.email && m.personId && <ChangeEmailDialog mode="team" current={m.email} name={m.name}
+          submit={e => changePersonEmail(m.personId!, e)} onClose={() => setChangeEmail(false)} />}
       </section>
 
       {!demo && <StatusSection m={m} />}
@@ -155,7 +162,10 @@ export function MemberDrawer({ member: m, acc, onClose }: { member: TeamMember; 
             {m.photo && <button class="btn btn--ghost btn--sm" onClick={() => act(() => updateMember(m.id, { photo: undefined }), "Photo removed")}>Remove photo</button>}
           </div>
           <div class="grid-2">
-            <Field label="Name" required><input class="input" value={d.name} onInput={e => setD({ ...d, name: e.currentTarget.value })} /></Field>
+            <Field label="First name(s)" required><input class="input" value={d.firstName} onInput={e => setD({ ...d, firstName: e.currentTarget.value })} /></Field>
+            <Field label="Last name" required><input class="input" value={d.lastName} onInput={e => setD({ ...d, lastName: e.currentTarget.value })} /></Field>
+          </div>
+          <div class="grid-2">
             <Field label="City" required>
               <select class="input" value={d.city} onChange={e => setD({ ...d, city: e.currentTarget.value, departmentId: undefined })}>
                 {s.tagLists.locations.map(c => <option>{c}</option>)}
@@ -217,7 +227,7 @@ export function MemberDrawer({ member: m, acc, onClose }: { member: TeamMember; 
                   <option value="">–</option>{DEGREE_OPTIONS.map(x => <option>{x}</option>)}
                 </select>
               </Field>
-              <Field label="Phone"><input class="input" type="tel" value={p.phone} onInput={e => setP({ ...p, phone: e.currentTarget.value })} /></Field>
+              <Field label="Phone"><PhoneInput value={p.phone ?? ""} onChange={v => setP({ ...p, phone: v })} /></Field>
               <Field label="LinkedIn"><input class="input" type="url" placeholder="https://linkedin.com/in/…" value={p.linkedin} onInput={e => setP({ ...p, linkedin: e.currentTarget.value })} /></Field>
             </div>
           </section>

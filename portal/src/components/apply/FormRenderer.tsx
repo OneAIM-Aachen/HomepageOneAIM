@@ -1,6 +1,8 @@
 // Renders an application form from its field list. Used on one-aim.org/apply
 // and as a preview in the team area.
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
+import { EmailInput, PhoneInput } from "../ui/ContactInputs";
+import { emailProblem, storedPhoneProblem } from "../../lib/contact";
 import type { Answer, CompanyEntry, Field as FieldT, FileRef } from "../../lib/types";
 import { Field } from "../ui/Ui";
 import { ListPicker } from "./ListPicker";
@@ -30,6 +32,7 @@ export function FormRenderer({ fields, preview, onSubmit, submitLabel = "Submit 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
 
   const set = (id: string, v: Answer) => {
     setAnswers(a => ({ ...a, [id]: v }));
@@ -54,6 +57,7 @@ export function FormRenderer({ fields, preview, onSubmit, submitLabel = "Submit 
       if (f.required && empty && f.kind !== "yesno") e[f.id] = "This field is required.";
       if (f.required && f.kind === "yesno" && v === undefined) e[f.id] = "Please answer yes or no.";
       if (!empty && f.kind === "email" && !EMAIL_RE.test(String(v))) e[f.id] = "Please enter a valid email address.";
+      if (!empty && f.kind === "phone") { const p = storedPhoneProblem(String(v)); if (p) e[f.id] = p; }
       if (!empty && (f.kind === "url" || f.kind === "linkedin") && !/^https?:\/\/\S+\.\S+/.test(String(v))) e[f.id] = "Please enter a full link starting with https://";
       if (!empty && f.kind === "longText" && f.maxWords && words(String(v)) > f.maxWords) e[f.id] = `Please stay within ${f.maxWords} words.`;
     }
@@ -66,11 +70,27 @@ export function FormRenderer({ fields, preview, onSubmit, submitLabel = "Submit 
     ev.preventDefault();
     if (preview) return;
     setFormError("");
-    if (!validate()) {
+    const showFirstError = () => {
       setFormError("Please check the highlighted fields.");
-      return;
-    }
+      // After the error messages are shown: scroll to the uppermost one and put the cursor there
+      requestAnimationFrame(() => {
+        const err = formRef.current?.querySelector<HTMLElement>(".field__error");
+        if (!err) return;
+        const box = err.closest<HTMLElement>(".field, .consent, label, div") ?? err;
+        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        box.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+        box.querySelector<HTMLElement>("input:not([type=hidden]):not([type=file]), textarea, select, button")?.focus({ preventScroll: true });
+      });
+    };
+    if (!validate()) { showFirstError(); return; }
+    // Email domains: does the part after the @ exist and receive email?
     setBusy(true);
+    const mailIssues: Record<string, string> = {};
+    for (const f of fields.filter(x => x.kind === "email" && answers[x.id])) {
+      const p = await emailProblem(String(answers[f.id]));
+      if (p) mailIssues[f.id] = p;
+    }
+    if (Object.keys(mailIssues).length) { setBusy(false); setErrors(mailIssues); showFirstError(); return; }
     const err = await onSubmit?.(answers, files);
     if (err) { setFormError(err); setBusy(false); }
   };
@@ -177,8 +197,12 @@ export function FormRenderer({ fields, preview, onSubmit, submitLabel = "Submit 
           </label>
         );
       }
+      case "email":
+        return <EmailInput invalid={!!errors[f.id]} value={(v as string) ?? ""} onChange={x => set(f.id, x)} />;
+      case "phone":
+        return <PhoneInput invalid={!!errors[f.id]} value={(v as string) ?? ""} onChange={x => set(f.id, x)} />;
       default: {
-        const type = f.kind === "email" ? "email" : f.kind === "phone" ? "tel" : f.kind === "number" ? "number"
+        const type = f.kind === "number" ? "number"
           : f.kind === "date" ? "date" : f.kind === "url" || f.kind === "linkedin" ? "url" : "text";
         const ph = f.kind === "linkedin" ? "https://linkedin.com/in/…" : f.kind === "url" ? "https://…" : "";
         return <input class={`input ${invalid}`} type={type as "text"} placeholder={ph} min={type === "number" ? 0 : undefined}
@@ -191,7 +215,7 @@ export function FormRenderer({ fields, preview, onSubmit, submitLabel = "Submit 
   const grouped = (f: FieldT) => ["single", "multi", "yesno", "cv", "file", "university", "studyProgram", "researchGroup", "publications"].includes(f.kind);
 
   return (
-    <form class="stack" style="gap:22px" onSubmit={submit} noValidate>
+    <form ref={formRef} class="stack" style="gap:22px" onSubmit={submit} noValidate>
       {fields.map(f =>
         grouped(f) ? (
           <div class="field">

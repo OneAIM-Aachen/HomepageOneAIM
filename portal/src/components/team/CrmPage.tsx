@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Account, Application, FileRef, Person, Submission, SubmissionStatus } from "../../lib/types";
-import { actorLabel, applicantScore, inviteToNetworkSite, loadEmailSettings, personalize, ROLE_LABEL, sendGroupEmail, useStore, type EmailSettings } from "../../lib/store";
+import { actorLabel, applicantScore, changePersonEmail, inviteToNetworkSite, loadEmailSettings, personalize, ROLE_LABEL, sendGroupEmail, useStore, type EmailSettings } from "../../lib/store";
 import { appTitle, DEGREE_OPTIONS, fmtDate, SEMESTER_OPTIONS, STATUS_LABEL, TEMPLATE_LABEL } from "../../lib/fields";
 import { TeamShell, PageHead } from "./TeamShell";
 import { act, Avatar, confirmDialog, Drawer, Field, Modal, StatusChip, useParam } from "../ui/Ui";
@@ -9,6 +9,7 @@ import { Answers, FileCard, isFile, openFile } from "./Answers";
 import { companyPeriod, researchGroupText } from "../apply/CompanyInput";
 import { publicationText } from "./Answers";
 import { FilterSearch, matchesFilter } from "../apply/ListPicker";
+import { ChangeEmailDialog } from "../ui/ChangeEmail";
 
 // CRM: everyone who ever applied, one profile per email address.
 // (The curated network is its own site: /members.)
@@ -203,12 +204,17 @@ export function PersonDrawer({ person: p, subs, onClose }: { person: Person; sub
   const [latest, ...older] = cvs;
   const member = useStore(x => x.team.find(m => m.personId === p.id));
   const dept = useStore(x => x.departments.find(d => d.id === member?.departmentId));
+  const [changeEmail, setChangeEmail] = useState(false);
 
   return (
     <Drawer onClose={onClose}
       head={<div class="row" style="flex-wrap:nowrap"><Avatar name={p.name} large /><div><h2 style="font-size:1.25rem">{p.name}</h2><span class="muted small">First applied {fmtDate(p.firstSeen)} · {subs.length} application{subs.length === 1 ? "" : "s"}</span></div></div>}
-      foot={<><a class="btn btn--secondary btn--sm" href={`/outbox?p=${p.id}`}>Emails with {p.name.split(" ")[0]}</a><NetworkSiteStatus person={p} /><span class="spacer" />
+      foot={<><a class="btn btn--secondary btn--sm" href={`/outbox?p=${p.id}`}>Emails with {p.name.split(" ")[0]}</a><NetworkSiteStatus person={p} />
+        {!p.id.startsWith("demo-") && <button class="btn btn--ghost btn--sm" onClick={() => setChangeEmail(true)}>Change email</button>}<span class="spacer" />
         <span class="muted small">Profile = newest answers from their applications</span></>}>
+
+      {changeEmail && <ChangeEmailDialog mode="team" current={p.email} name={p.name}
+        submit={e => changePersonEmail(p.id, e)} onClose={() => setChangeEmail(false)} />}
 
       {member && (
         <section class="team-note">

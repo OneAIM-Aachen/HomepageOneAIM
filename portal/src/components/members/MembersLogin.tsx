@@ -4,7 +4,8 @@ import { Field } from "../ui/Ui";
 import { areaHref } from "../../lib/areas";
 
 export default function MembersLogin() {
-  const [email, setEmail] = useState("");
+  // Prefilled when coming from a welcome link whose password is already set
+  const [email, setEmail] = useState(() => new URLSearchParams(location.search).get("email") ?? "");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");

@@ -149,6 +149,8 @@ export function ApplyForm() {
   const app = apps.find(a => a.slug === slug);
   if (!app) return <Frame><div class="empty">This application doesn't exist or isn't published. <a href={areaHref("apply")}>See open applications</a></div></Frame>;
 
+  // First name(s) for "Thanks, …!" (older forms: first word of the full name)
+  const firstField = app.fields.find(f => f.kind === "firstName");
   const nameField = app.fields.find(f => f.kind === "name");
 
   if (done) {
@@ -191,7 +193,7 @@ export function ApplyForm() {
                 onSubmit={async (answers, files) => {
                   const err = await submitApplication(app, answers, files, true);
                   if (err) return err;
-                  setDone(firstName(String((nameField && answers[nameField.id]) ?? "")));
+                  setDone(firstName(String((nameField && answers[nameField.id]) ?? ""), firstField ? String(answers[firstField.id] ?? "") : undefined));
                   window.scrollTo({ top: 0, behavior: "smooth" });
                 }} />
             </>

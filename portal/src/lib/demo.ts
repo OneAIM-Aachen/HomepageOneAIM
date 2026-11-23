@@ -178,7 +178,7 @@ export function withDemo(s: State): State {
     }
     const p: Person = {
       id: `demo-p${pid}`, email: `demo${pid}@example.com`,
-      name: `${FIRST[Math.floor(r() * FIRST.length)]} ${LAST[Math.floor(r() * LAST.length)]}`,
+      ...(() => { const f = FIRST[Math.floor(r() * FIRST.length)]!, l = LAST[Math.floor(r() * LAST.length)]!; return { name: `${f} ${l}`, firstName: f, lastName: l }; })(),
       universities: [...new Set(universities)], studyPrograms: [...new Set(studyPrograms)], companies, researchGroups: [], publications: [], semester, degree, firstSeen: "2026-03-01",
     };
     pid++;
@@ -271,7 +271,7 @@ export function withDemo(s: State): State {
       const [memberSince, from] = pick(r, [[["WS 24/25", "2024-10-01"], 2], [["SS 25", "2025-04-01"], 3], [["WS 25/26", "2025-10-01"], 4], [["SS 26", "2026-04-01"], 3]]);
       const id = `demo-m${team.length}`;
       team.push({
-        id, personId: person.id, email: person.email, name: person.name, city, role, departmentId, position, memberSince,
+        id, personId: person.id, email: person.email, name: person.name, firstName: person.firstName, lastName: person.lastName, city, role, departmentId, position, memberSince,
         active: r() > 0.1, status: "active",
         history: [{ id: `${id}-h`, city, role, departmentId, department: useDepts.find(d => d.id === departmentId)?.name, position, from }],
       });

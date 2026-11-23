@@ -16,6 +16,9 @@ export interface KindInfo {
 }
 
 export const KINDS: Record<FieldKind, KindInfo> = {
+  firstName:    { label: "First name(s)",    profile: true,  defaultLabel: "First name(s)" },
+  lastName:     { label: "Last name",        profile: true,  defaultLabel: "Last name" },
+  // forms from before first + last name; no longer added to new forms
   name:         { label: "Full name",        profile: true,  defaultLabel: "Full name" },
   email:        { label: "Email",            profile: true,  defaultLabel: "Email address" },
   cv:           { label: "CV upload",        profile: true,  defaultLabel: "CV (PDF)" },
@@ -97,18 +100,19 @@ export function newField(kind: FieldKind): Field {
     id: uid("f_"),
     kind,
     label: info.defaultLabel,
-    required: kind === "name" || kind === "email",
+    required: kind === "firstName" || kind === "lastName" || kind === "email",
     ...(info.hasOptions && kind !== "degree" ? { options: ["Option 1", "Option 2"] } : {}),
     ...(kind === "longText" ? { maxWords: 200 } : {}),
   };
 }
 
 /** Core fields: part of every form, always mandatory (enforced by the database too). */
-export const LOCKED_KINDS: FieldKind[] = ["name", "email", "university", "studyProgram", "company", "semester", "degree"];
+export const LOCKED_KINDS: FieldKind[] = ["firstName", "lastName", "email", "university", "studyProgram", "company", "semester", "degree"];
 
 export function baseFields(): Field[] {
   return [
-    { id: "name", kind: "name", label: "Full name", required: true },
+    { id: "firstName", kind: "firstName", label: "First name(s)", help: "Including middle names, e.g. Anna Lena", required: true },
+    { id: "lastName", kind: "lastName", label: "Last name", help: "Including prefixes, e.g. van der Berg", required: true },
     { id: "email", kind: "email", label: "Email address", required: true },
     { id: "university", kind: "university", label: "University affiliations", help: UNIVERSITY_HELP, required: true },
     { id: "studyProgram", kind: "studyProgram", label: "Study program(s)", required: true },
@@ -308,6 +312,16 @@ export function initials(name: string): string {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]!.toUpperCase()).join("");
 }
 
-export function firstName(name: string): string {
-  return name.trim().split(/\s+/)[0] ?? name;
+/** First name(s) for greetings: the stored first name, else the first word of the full name */
+export function firstName(name: string, first?: string | null): string {
+  return first?.trim() || (name.trim().split(/\s+/)[0] ?? name);
+}
+
+/** Link to another website as entered by people ("www.linkedin.com/in/x", "linkedin.com/in/x"):
+ *  adds https:// when missing; anything that isn't a web address gives undefined. */
+export function webUrl(v: string | undefined | null): string | undefined {
+  const t = String(v ?? "").trim();
+  if (!t) return undefined;
+  const url = /^https?:\/\//i.test(t) ? t : `https://${t.replace(/^\/+/, "")}`;
+  try { const u = new URL(url); return /\./.test(u.hostname) ? u.href : undefined; } catch { return undefined; }
 }

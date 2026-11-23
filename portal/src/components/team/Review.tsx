@@ -114,7 +114,8 @@ export function ScoreSheetForm({ card, sheet, onSave, onCancel }: {
   const [note, setNote] = useState(sheet?.note ?? "");
   const [busy, setBusy] = useState(false);
   const total = sheetScore(card, { scores });
-  const complete = card.criteria.every(c => scores[c.id]);
+  const missing = card.criteria.filter(c => !scores[c.id]).length;
+  const complete = missing === 0;
   return (
     <div class="stack-s scoresheet">
       {card.criteria.map(c => (
@@ -133,10 +134,10 @@ export function ScoreSheetForm({ card, sheet, onSave, onCancel }: {
       ))}
       <textarea class="input" style="min-height:60px" placeholder="Short justification (optional)" value={note} onInput={e => setNote(e.currentTarget.value)} />
       <div class="row">
-        <span class="small"><strong>Total {fmtScore(total)}</strong> <span class="muted">/ 5{complete ? "" : " · not all categories rated"}</span></span>
+        <span class="small"><strong>Total {fmtScore(total)}</strong> <span class="muted">/ 5</span>{!complete && <span class="muted"> · rate all categories to save ({missing} missing)</span>}</span>
         <span class="spacer" />
         {onCancel && <button type="button" class="btn btn--ghost btn--sm" onClick={onCancel}>Cancel</button>}
-        <button type="button" class="btn btn--primary btn--sm" disabled={busy || !Object.keys(scores).length}
+        <button type="button" class="btn btn--primary btn--sm" disabled={busy || !complete} title={complete ? undefined : "Rate every category to save"}
           onClick={async () => { setBusy(true); await onSave(scores, note); setBusy(false); }}>Save scorecard</button>
       </div>
     </div>

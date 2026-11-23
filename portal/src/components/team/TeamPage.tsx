@@ -210,12 +210,12 @@ function CityOrg({ city, members, departments, onOpen }: {
 
 function InviteModal({ acc, city: preset, onClose, onDone }: { acc: Account; city: string; onClose: () => void; onDone: (id: string) => void }) {
   const cities = useStore(x => x.tagLists.locations);
-  const [d, setD] = useState({ name: "", email: "", city: preset || acc.city || cities[0] || "", role: "member" as TeamRole, departmentId: undefined as string | undefined, position: "" });
+  const [d, setD] = useState({ firstName: "", lastName: "", email: "", city: preset || acc.city || cities[0] || "", role: "member" as TeamRole, departmentId: undefined as string | undefined, position: "" });
   const [busy, setBusy] = useState(false);
   // Imported profiles without login: invite them from their profile instead of creating a second one
   const same = (a: string, b: string) => a.trim().replace(/\s+/g, " ").toLowerCase() === b.trim().replace(/\s+/g, " ").toLowerCase();
-  const existing = useStore(x => x.team.find(m => !m.email && m.status === "active" && d.name.trim() && same(m.name, d.name)));
-  const valid = d.name.trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email.trim()) && d.city;
+  const existing = useStore(x => x.team.find(m => !m.email && m.status === "active" && d.firstName.trim() && same(m.name, `${d.firstName} ${d.lastName}`)));
+  const valid = d.firstName.trim() && d.lastName.trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email.trim()) && d.city;
 
   const submit = async (e: Event) => {
     e.preventDefault();
@@ -230,7 +230,10 @@ function InviteModal({ acc, city: preset, onClose, onDone }: { acc: Account; cit
       <form class="stack" onSubmit={submit}>
         <p class="muted small">They get an email with a link to set their own password. If they already applied to OneAIM, use the same email and name, so their team profile is linked to their CRM profile.</p>
         <div class="grid-2">
-          <Field label="Full name" required><input class="input" value={d.name} onInput={e => setD({ ...d, name: e.currentTarget.value })} /></Field>
+          <Field label="First name(s)" required><input class="input" value={d.firstName} onInput={e => setD({ ...d, firstName: e.currentTarget.value })} /></Field>
+          <Field label="Last name" required><input class="input" value={d.lastName} onInput={e => setD({ ...d, lastName: e.currentTarget.value })} /></Field>
+        </div>
+        <div class="grid-2">
           <Field label="Email" required><input class="input" type="email" value={d.email} onInput={e => setD({ ...d, email: e.currentTarget.value })} /></Field>
         </div>
         <div class="grid-2">

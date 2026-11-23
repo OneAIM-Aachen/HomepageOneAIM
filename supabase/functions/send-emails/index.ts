@@ -159,8 +159,10 @@ Deno.serve(async req => {
         : fb
         ? { subject: fb.subject || defaults(a.pipeline).feedback.subject, body: fb.body || defaults(a.pipeline).feedback.body }
         : { ...defaults(a.pipeline)[mail.template as Exclude<TemplateKey, "reply">], ...(a.templates?.[mail.template] ?? {}) };
+      // First name(s) as stored in the profile ("Anna Lena"); else the first word of the name
+      const { data: who } = await db.from("people").select("first_name").eq("email", String(mail.to_email).toLowerCase()).maybeSingle();
       const vars: Record<string, string> = {
-        "{first_name}": mail.to_name.trim().split(/\s+/)[0] ?? mail.to_name,
+        "{first_name}": who?.first_name?.trim() || (mail.to_name.trim().split(/\s+/)[0] ?? mail.to_name),
         "{full_name}": mail.to_name,
         "{application}": title,
         "{program}": program,

@@ -966,3 +966,15 @@ img.receipt { max-height: 340px; background: #fff; }
 .bug-shot { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .bug-shot img { max-height: 220px; max-width: 100%; border-radius: 10px; border: 1px solid #DCE1F5; }
 @media (prefers-reduced-motion: reduce) { .bug-fab { transition: none; } }
+
+/* Members network → My applications: one clickable row per application */
+.my-app { width: 100%; text-align: left; border: 0; cursor: pointer; font: inherit; color: inherit;
+  padding: 10px 12px; border-radius: 12px; background: #F8FAFF; transition: background .15s ease; }
+.my-app:hover { background: #EDF2FF; }
+.my-app:focus-visible { outline: 2px solid var(--color-brand-blue); outline-offset: 2px; }
+
+/* Email and phone fields (components/ui/ContactInputs.tsx) */
+.field__hint { font-size: 13px; color: var(--color-text-muted); }
+.field__hint .link-btn { color: var(--color-brand-blue); font-weight: 700; text-decoration: underline; }
+.phone-input { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: 8px; }
+@media (max-width: 520px) { .phone-input { grid-template-columns: 1fr; } }

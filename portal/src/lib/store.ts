@@ -247,7 +247,7 @@ export async function loadAll(): Promise<void> {
         hist.set(r.member_id, list);
       }
       return (check(members) as any[]).map(m => ({
-        id: m.id, personId: m.person_id ?? undefined, email: m.email ?? undefined, linkedin: m.linkedin ?? undefined, name: m.name, city: label(maps.location, m.location_id),
+        id: m.id, personId: m.person_id ?? undefined, email: m.email ?? undefined, linkedin: m.linkedin ?? undefined, name: m.name, firstName: m.first_name ?? "", lastName: m.last_name ?? "", city: label(maps.location, m.location_id),
         role: m.role, departmentId: m.department_id ?? undefined, position: m.position ?? undefined, photo: m.photo_url ?? undefined,
         memberSince: m.member_since ?? undefined, about: m.about ?? undefined, invitedAt: m.invited_at ?? undefined,
         active: !!st.get(m.id)?.has_password, lastSignInAt: st.get(m.id)?.last_sign_in_at ?? undefined,
@@ -275,7 +275,7 @@ export async function loadAll(): Promise<void> {
       id: f.id, feedbackId: f.feedback_id, submissionId: f.submission_id, answers: f.answers ?? {}, submittedAt: f.submitted_at,
     }) as FeedbackResponse),
     people: (check(people) as any[]).map(p => ({
-      id: p.id, email: p.email, name: p.name, phone: p.phone ?? undefined, linkedin: p.linkedin ?? undefined,
+      id: p.id, email: p.email, name: p.name, firstName: p.first_name ?? "", lastName: p.last_name ?? "", phone: p.phone ?? undefined, linkedin: p.linkedin ?? undefined,
       universities: p.universities ?? [], studyPrograms: p.study_programs ?? [], companies: p.companies ?? [],
       researchGroups: p.research_groups ?? [], publications: p.publications ?? [], semester: p.semester ?? undefined,
       degree: p.degree ?? undefined, cv: p.cv ?? undefined, firstSeen: p.first_seen_at,
@@ -550,9 +550,9 @@ function interviewVars(app: Application, sub?: Submission): Record<string, strin
   };
 }
 
-export function renderTemplate(text: string, app: Application, person: Pick<Person, "name">, sub?: Submission): string {
+export function renderTemplate(text: string, app: Application, person: Pick<Person, "name"> & { firstName?: string }, sub?: Submission): string {
   const vars: Record<string, string> = {
-    "{first_name}": firstName(person.name),
+    "{first_name}": firstName(person.name, person.firstName),
     "{full_name}": person.name,
     "{application}": appTitle(app),
     "{program}": app.tags.program,
@@ -874,8 +874,8 @@ export async function sendReply(r: ReplyInput, city: string): Promise<{ sent?: n
 }
 
 /** Fills {first_name} / {full_name} for one recipient of a group email. */
-export function personalize(text: string, p: Pick<Person, "name">): string {
-  return text.replace(/\{first_name\}/g, firstName(p.name)).replace(/\{full_name\}/g, p.name);
+export function personalize(text: string, p: Pick<Person, "name"> & { firstName?: string }): string {
+  return text.replace(/\{first_name\}/g, firstName(p.name, p.firstName)).replace(/\{full_name\}/g, p.name);
 }
 
 /**
@@ -967,13 +967,13 @@ async function teamCall<T>(body: Record<string, unknown>): Promise<T> {
 }
 
 export interface InviteInput {
-  name: string; email: string; city: string; role: TeamMember["role"]; departmentId?: string; position?: string;
+  firstName: string; lastName: string; email: string; city: string; role: TeamMember["role"]; departmentId?: string; position?: string;
 }
 
 /** Creates the login + team profile and emails the invitation. */
 export async function inviteMember(i: InviteInput): Promise<{ id: string; mailError?: string }> {
   const r = await teamCall<{ id: string; mailError?: string }>({
-    action: "invite", name: i.name.trim(), email: i.email.trim().toLowerCase(), location_id: idOf(maps.location, i.city),
+    action: "invite", first_name: i.firstName.trim(), last_name: i.lastName.trim(), name: `${i.firstName.trim()} ${i.lastName.trim()}`, email: i.email.trim().toLowerCase(), location_id: idOf(maps.location, i.city),
     role: i.role, department_id: i.departmentId || null, position: i.position?.trim() || null,
   });
   await loadAll();
@@ -998,11 +998,11 @@ export async function removeMember(memberId: string) {
   await loadAll();
 }
 
-export type MemberPatch = Partial<Pick<TeamMember, "name" | "city" | "role" | "departmentId" | "position" | "photo" | "memberSince" | "about" | "linkedin">>;
+export type MemberPatch = Partial<Pick<TeamMember, "firstName" | "lastName" | "city" | "role" | "departmentId" | "position" | "photo" | "memberSince" | "about" | "linkedin">>;
 
 export async function updateMember(id: string, p: MemberPatch) {
   const row: Record<string, unknown> = {};
-  if (p.name !== undefined) row.name = p.name.trim();
+  if (p.firstName !== undefined || p.lastName !== undefined) { row.first_name = p.firstName?.trim() ?? ""; row.last_name = p.lastName?.trim() ?? ""; }
   if (p.city !== undefined) row.location_id = idOf(maps.location, p.city);
   if (p.role !== undefined) row.role = p.role;
   if ("departmentId" in p) row.department_id = p.departmentId || null;
@@ -1032,6 +1032,13 @@ export async function updatePersonDetails(personId: string, p: Partial<Pick<Pers
 }
 
 /** Login for the members site + welcome email ("you're part of the OneAIM network"). */
+/** Changes a person's email right away: login, network profile and team profile. */
+export async function changePersonEmail(personId: string, email: string): Promise<{ mailError?: string }> {
+  const r = await teamCall<{ mailError?: string }>({ action: "change_email", person_id: personId, email: email.trim().toLowerCase() });
+  await loadAll();
+  return r;
+}
+
 export async function inviteToNetworkSite(personId: string) {
   await teamCall({ action: "network_invite", person_id: personId });
   await loadAll();
