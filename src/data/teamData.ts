@@ -270,6 +270,8 @@ export const teamMembers: TeamMember[] = [
     photo: "/images/team/alexander-mladenov.jpg" },
   { name: "Yujin Song",         team: "Kickoff",            teamLead: true, president: false, city: "aachen", linkedIn: "https://www.linkedin.com/in/yujin-song-b341433a7/",
     photo: "/images/team/yujin-song.jpg" },
+  { name: "Esther Hund",         team: "Sponsorship",            teamLead: true, president: false, city: "aachen", linkedIn: "https://www.linkedin.com/in/e-hund/",
+    photo: "/images/team/esther-hund.jpeg" },
 
   // ── Aachen – Advisors ──────────────────────────────────────────────────
   { name: "Karl Kindermann",   team: "General", teamLead: false, president: false, city: "aachen", position: "Member", linkedIn: "https://www.linkedin.com/in/karlkindermann/",
