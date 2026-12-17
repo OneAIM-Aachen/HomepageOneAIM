@@ -138,6 +138,32 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
 
   {canApply && <div id="apply-panel" class="site-header__panel" hidden><WhatsOnBar /></div>}
 
+  {/* Switching pages folds the banner up: if it was open on the page before, this page starts
+      with it open and closes it (script below). Coming from another page, the homepage starts
+      with its banner folded; opened directly or reloaded, it is extended. Runs before the
+      first paint, so nothing flickers. */}
+  {canApply && (
+    <script is:inline>
+      (() => {
+        const toggle = document.getElementById("apply-toggle");
+        const panel = document.getElementById("apply-panel");
+        const from = document.referrer ? new URL(document.referrer) : null;
+        if (from?.origin !== location.origin || from.pathname === location.pathname) return;
+        if (performance.getEntriesByType("navigation")[0]?.type === "reload") return;
+        let wasOpen = false;
+        try {
+          wasOpen = Date.now() - Number(sessionStorage.getItem("banner-open")) < 5000;
+          sessionStorage.removeItem("banner-open");
+        } catch { /* storage blocked: starts closed */ }
+        document.documentElement.classList.add("banner-folded");
+        panel.hidden = !wasOpen;
+        panel.style.animation = "none";
+        toggle.classList.toggle("is-joined", wasOpen);
+        toggle.setAttribute("aria-expanded", String(wasOpen));
+      })();
+    </script>
+  )}
+
   <!-- Mobile navigation (via burger menu) -->
   <nav
     id="mobile-nav"
@@ -378,6 +404,7 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
     box-shadow:          0 16px 40px rgba(6, 10, 30, 0.22);
     animation:           panel-down 0.28s ease-in-out;
   }
+  :global(html.banner-folded main .whats-on) { display: none; }
   @keyframes panel-down { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 -60px 0); } }
   @media (prefers-reduced-motion: reduce) { .site-header__panel { animation: none; } }
 
@@ -532,9 +559,11 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
 
   // Homepage: the banner at the top of the page, which the button can fold away
   const banner = document.querySelector<HTMLElement>("main .whats-on");
-  let bannerShown = !!banner;   // in view and not folded away
-  let folded = false;
-  let panelOpen = false;
+  let folded = !!banner && document.documentElement.classList.contains("banner-folded");
+  let bannerShown = !!banner && !folded;   // in view and not folded away
+  if (banner) banner.hidden = folded;
+  document.documentElement.classList.remove("banner-folded");
+  let panelOpen = !!applyPanel && !applyPanel.hidden;   // still open from the page before
 
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   const motion = (ms: number) => ({ duration: calm.matches ? 0 : ms, easing: "ease-in-out" });
@@ -552,6 +581,7 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
     joinButton();
     applyPanel.getAnimations().forEach(a => a.cancel());
     if (open || instant) {
+      applyPanel.style.animation = "";
       applyPanel.hidden = !open;
     } else {
       applyPanel.animate({ clipPath: ["inset(0 0 -60px 0)", "inset(0 0 100% 0)"] }, motion(280)).onfinish = () => {
@@ -604,6 +634,19 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
     sizes.observe(document.documentElement);
   }
 
+  // Switching pages: the next page opens with the banner and folds it up
+  if (panelOpen) setTimeout(() => setPanel(false), 150);
+  window.addEventListener("pagehide", () => {
+    if (!panelOpen && !bannerShown) return;
+    try { sessionStorage.setItem("banner-open", String(Date.now())); } catch { /* storage blocked */ }
+  });
+  window.addEventListener("pageshow", event => { if (event.persisted) setPanel(false); });
+
+  /** Does the click lead to another page of the website (in this tab)? */
+  const leaves = (event: MouseEvent, link: HTMLAnchorElement | null) =>
+    !!link && !event.defaultPrevented && !link.target && !event.metaKey && !event.ctrlKey && !event.shiftKey
+    && link.origin === location.origin && link.pathname !== location.pathname;
+
   // Closes on a click beside it, and after choosing a line (form or pop-up)
   document.addEventListener("click", event => {
     const target = event.target as Element;
@@ -613,7 +656,10 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
       setPanel(true);
       return;
     }
-    if (!applyToggle?.contains(target) && (!applyPanel?.contains(target) || target.closest("a"))) setPanel(false);
+    if (!applyToggle?.contains(target) && (!applyPanel?.contains(target) || target.closest("a"))) {
+      // Afterwards, because lines with a pop-up cancel the link
+      setTimeout(() => { if (!leaves(event, target.closest("a"))) setPanel(false); });
+    }
   });
 
   // Homepage: once the banner has scrolled away the button is a normal button again
