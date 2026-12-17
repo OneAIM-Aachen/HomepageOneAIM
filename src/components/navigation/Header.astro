@@ -148,6 +148,29 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
         const toggle = document.getElementById("apply-toggle");
         const panel = document.getElementById("apply-panel");
 
+        // First the state, then the drawing: measuring in between would make the tab fade out visibly
+        if (matchMedia("(max-width: 560px)").matches) {
+          toggle.classList.remove("is-joined");
+          toggle.setAttribute("aria-expanded", "false");
+        }
+
+        const arrive = () => {
+          const from = document.referrer ? new URL(document.referrer) : null;
+          if (from?.origin !== location.origin || from.pathname === location.pathname) return;
+          if (performance.getEntriesByType("navigation")[0]?.type === "reload") return;
+          let wasOpen = false;
+          try {
+            wasOpen = Date.now() - Number(sessionStorage.getItem("banner-open")) < 5000;
+            sessionStorage.removeItem("banner-open");
+          } catch { /* storage blocked: starts closed */ }
+          document.documentElement.classList.add("banner-folded");
+          panel.hidden = !wasOpen;
+          panel.style.animation = "none";
+          toggle.classList.toggle("is-joined", wasOpen);
+          toggle.setAttribute("aria-expanded", String(wasOpen));
+        };
+        arrive();
+
         // The tab continues the banner's gradient, so it needs its own position in it, and its outline
         const tab = toggle.querySelector(".site-header__tab");
         const draw = () => {
@@ -162,20 +185,6 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
         const sizes = new ResizeObserver(draw);
         sizes.observe(toggle);
         sizes.observe(document.documentElement);
-
-        const from = document.referrer ? new URL(document.referrer) : null;
-        if (from?.origin !== location.origin || from.pathname === location.pathname) return;
-        if (performance.getEntriesByType("navigation")[0]?.type === "reload") return;
-        let wasOpen = false;
-        try {
-          wasOpen = Date.now() - Number(sessionStorage.getItem("banner-open")) < 5000;
-          sessionStorage.removeItem("banner-open");
-        } catch { /* storage blocked: starts closed */ }
-        document.documentElement.classList.add("banner-folded");
-        panel.hidden = !wasOpen;
-        panel.style.animation = "none";
-        toggle.classList.toggle("is-joined", wasOpen);
-        toggle.setAttribute("aria-expanded", String(wasOpen));
       })();
     </script>
   )}
@@ -386,7 +395,8 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
     cursor:        pointer;
     transition:    background var(--transition-fast);
   }
-  .site-header__apply:hover { background: var(--color-brand-blue-dark); }
+  /* Only with a mouse: phones keep :hover after a tap */
+  @media (hover: hover) { .site-header__apply:hover { background: var(--color-brand-blue-dark); } }
   .site-header__apply-label { position: relative; }
 
   /* While the banner is open the button is a folder tab of it: rounded at the top,
@@ -420,6 +430,8 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
     animation:           panel-down 0.28s ease-in-out;
   }
   :global(html.banner-folded main .whats-on) { display: none; }
+  /* Phones: the homepage starts without the banner, "Apply" opens it like on every other page */
+  @media (max-width: 560px) { :global(body:has(#apply-toggle) main .whats-on) { display: none; } }
   @keyframes panel-down { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 -60px 0); } }
   @media (prefers-reduced-motion: reduce) { .site-header__panel { animation: none; } }
 
@@ -575,7 +587,8 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
   // Homepage: the banner at the top of the page, which the button can fold away
   const banner = document.querySelector<HTMLElement>("main .whats-on");
   let folded = !!banner && document.documentElement.classList.contains("banner-folded");
-  let bannerShown = !!banner && !folded;   // in view and not folded away
+  const phone = window.matchMedia("(max-width: 560px)");   // no banner on the homepage itself
+  let bannerShown = !!banner && !folded && !phone.matches;   // in view and not folded away
   if (banner) banner.hidden = folded;
   document.documentElement.classList.remove("banner-folded");
   let panelOpen = !!applyPanel && !applyPanel.hidden;   // still open from the page before
@@ -628,13 +641,19 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
     else if (panelOpen) setPanel(false);
     else {
       closeMenu();
-      if (folded && window.scrollY < 40) foldBanner(false);
+      if (folded && !phone.matches && window.scrollY < 40) foldBanner(false);
       else setPanel(true);
     }
   });
 
   // Switching pages: the next page opens with the banner and folds it up
   if (panelOpen) setTimeout(() => setPanel(false), 150);
+  // A reload extends the banner again. With the page at the top it has to stay there: the browser
+  // would restore the position of the text below, past the banner.
+  window.addEventListener("load", () => setTimeout(() => { history.scrollRestoration = "auto"; }, 300));
+  window.addEventListener("beforeunload", () => {
+    if (folded && window.scrollY < 40) history.scrollRestoration = "manual";
+  });
   window.addEventListener("pagehide", () => {
     if (!panelOpen && !bannerShown) return;
     try { sessionStorage.setItem("banner-open", String(Date.now())); } catch { /* storage blocked */ }

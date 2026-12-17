@@ -1,7 +1,7 @@
 ---
 // src/components/sections/WhatsOnBar.astro
 //
-// Banner with everything that is on: at the very top of the homepage, and on every page
+// Banner with everything that is on: at the very top of the homepage (not on phones), and on every page
 // behind the "Apply" button in the menu bar (Header). Filled by itself. One line each, city first:
 //   • Programs – all open rounds (nearest deadline first; the line opens the form),
 //                then the announced ones ("Tell me": reminder by email);
@@ -143,8 +143,8 @@ const groups = [
     .whats-on__item  { grid-template-columns: 82px minmax(0, 1fr) auto; gap: 0 10px; align-items: center; }
     .whats-on__city, .whats-on__action { grid-row: 1 / 3; }
     .whats-on__action { grid-column: 3; }
-    .whats-on__title { grid-column: 2; grid-row: 1; }
-    .whats-on__name  { white-space: normal; }
+    .whats-on__title { display: block; grid-column: 2; grid-row: 1; }
+    .whats-on__name  { margin-right: 6px; white-space: normal; }   /* "Info" follows the last word */
     .whats-on__date  { grid-column: 2; grid-row: 2; font-size: 12px; line-height: 16px; }
   }
 </style>
