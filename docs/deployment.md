@@ -54,7 +54,7 @@ team invitations / password / yearly check `team_url`, network welcome `network_
 1. **Main website test site**: Netlify → Add new site → Import from GitHub
    `OneAIM-Aachen/HomepageOneAIM`, branch `branchLucas`, base directory *(empty)*,
    build command `npm run build`, publish `dist`. Name e.g. `oneaim-test`.
-   Environment: `PUBLIC_APPLY_URL`, `PUBLIC_NETWORK_URL`, `PUBLIC_NOINDEX = true`,
+   Environment: `PUBLIC_APPLY_URL`, `PUBLIC_NETWORK_URL`, `PUBLIC_TEAM_URL`, `PUBLIC_NOINDEX = true`,
    `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`.
 2. **Apply site**: same import, base directory `deploy/apply` (build command and
    publish directory come from its `netlify.toml`). Name e.g. `oneaim-test-apply`.

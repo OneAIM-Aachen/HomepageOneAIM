@@ -4,11 +4,14 @@
 const year = new Date().getFullYear();
 
 const networkUrl = import.meta.env.PUBLIC_NETWORK_URL?.replace(/\/$/, "");
+// Internal team area (separate address); only where it's set up
+const teamUrl = import.meta.env.PUBLIC_TEAM_URL?.replace(/\/$/, "");
 const footerLinks = [
   ...(networkUrl ? [{ label: "Members network", href: `${networkUrl}/`, external: false }] : []),
   { label: "Contact Us",    href: "/contact",      external: false },
   { label: "Privacy Policy", href: "/datenschutz",  external: false },
   { label: "Legal Notice",   href: "/impressum",    external: false },
+  ...(teamUrl ? [{ label: "Team portal", href: `${teamUrl}/`, external: false }] : []),
 ];
 ---
 

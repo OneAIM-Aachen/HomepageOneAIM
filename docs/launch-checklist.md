@@ -12,7 +12,7 @@ First make the test sites complete (parts 1–3), then switch to the real addres
 4. Project name `oneaim-test-apply`.
 5. Repeat with base directory `deploy/network`, name `oneaim-test-network`.
 6. Cloudflare → R2 → bucket `oneaim-files` → Settings → CORS policy: add `https://oneaim-test-apply.netlify.app` to `AllowedOrigins` (otherwise CV uploads fail there).
-7. On the projects `lambent-rolypoly-19b487` and `oneaim-test`: set `PUBLIC_APPLY_URL` = `https://oneaim-test-apply.netlify.app` and `PUBLIC_NETWORK_URL` = `https://oneaim-test-network.netlify.app`. On lambent also check `PUBLIC_SITE_URL` = `https://oneaim-test.netlify.app` and `PUBLIC_TEAM_URL` = `https://lambent-rolypoly-19b487.netlify.app`. Then Deploys → Trigger deploy on both.
+7. On the project `oneaim-test`: set `PUBLIC_TEAM_URL` = `https://lambent-rolypoly-19b487.netlify.app` (“Team portal” link in the footer). On the projects `lambent-rolypoly-19b487` and `oneaim-test`: set `PUBLIC_APPLY_URL` = `https://oneaim-test-apply.netlify.app` and `PUBLIC_NETWORK_URL` = `https://oneaim-test-network.netlify.app`. On lambent also check `PUBLIC_SITE_URL` = `https://oneaim-test.netlify.app` and `PUBLIC_TEAM_URL` = `https://lambent-rolypoly-19b487.netlify.app`. Then Deploys → Trigger deploy on both.
 8. Supabase → Table Editor → `email_settings`: `apply_url` and `network_url` = the same two addresses.
 
 ### 1.1b Website images on Cloudflare
@@ -64,7 +64,7 @@ First make the test sites complete (parts 1–3), then switch to the real addres
    | `network.one-aim.org` | `deploy/network` | `PORTAL_URL=https://team.one-aim.org` |
 2. Strato → DNS: one CNAME each for `team`, `apply`, `network` to the addresses Netlify shows. Change nothing else (MX = email). Wait for HTTPS.
 3. Test the three addresses, including a CV upload.
-4. Existing project of `one-aim.org`: set `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`, `PUBLIC_APPLY_URL`, `PUBLIC_NETWORK_URL`. Not `PUBLIC_NOINDEX`.
+4. Existing project of `one-aim.org`: set `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`, `PUBLIC_APPLY_URL`, `PUBLIC_NETWORK_URL`, `PUBLIC_TEAM_URL` (`https://team.one-aim.org`). Not `PUBLIC_NOINDEX`.
 5. GitHub: pull request `branchLucas` → `main`, merge. This is the launch. Then set the three new projects to `main`.
 6. Supabase `email_settings`: `team_url`, `apply_url`, `network_url` = the real addresses. Check sender and test mode.
 7. Enable Banking: add the redirect `https://team.one-aim.org/bank-callback`, connect the accounts.

@@ -6,6 +6,7 @@
 #                       rounds published in the team area are shown (needs the two below)
 #   PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY   same public values as on the portal site
 #   PUBLIC_NETWORK_URL  "Member network" link in the menu and footer
+#   PUBLIC_TEAM_URL     "Team portal" link in the footer
 #   PUBLIC_NOINDEX      "true" on test copies: keep out of search engines
 
 [build]
