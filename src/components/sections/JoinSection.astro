@@ -1,24 +1,19 @@
 ---
 // src/components/sections/JoinSection.astro
-// Closing banner of the homepage ("Sounds interesting?").
+// Closing banner of the homepage ("Want to work with us?").
 // Implementation of draft 9A from the Claude design project
 // ("What is OneAIM Options.dc.html", section 9A):
 // gradient surface with two glass cards – students on the left, partners on the right.
 //
-// LINK TARGETS: "Apply for a program" opens the form or the overview of open
-// applications (getApplyLink); nothing open: the programs on the homepage.
-// The other buttons lead to the contact page.
-
-import { getApplyLink } from "../../data/applications";
+// Programs are applied for with "Apply" in the menu bar, so this is only about
+// joining the team and partnerships. Both buttons lead to the contact page.
 
 interface Props {
-  applyHref?: string;
   memberHref?: string;
   partnerHref?: string;
 }
 
 const {
-  applyHref   = getApplyLink() ?? "/#programs",
   memberHref  = "/contact",
   partnerHref = "/contact",
 } = Astro.props as Props;
@@ -30,7 +25,7 @@ const {
       <div class="join__banner">
 
         <div class="join__head">
-          <h2 id="join-heading" class="join__title">Sounds interesting?</h2>
+          <h2 id="join-heading" class="join__title">Want to work with us?</h2>
           <p class="join__lead">
             Whether you're a student or a potential partner, here's your way into OneAIM.
           </p>
@@ -40,11 +35,10 @@ const {
           <div class="join__card">
             <p class="join__label">For students</p>
             <p class="join__text">
-              Join one of our programs as a participant, or help run OneAIM as part of the team.
+              Help run OneAIM in your city: organize programs and events as part of the team.
             </p>
-            <div class="join__actions">
-              <a class="join__btn" href={applyHref}>Apply for a program →</a>
-              <a class="join__btn join__btn--ghost" href={memberHref}>Join the team →</a>
+            <div class="join__actions join__actions--bottom">
+              <a class="join__btn" href={memberHref}>Join the team →</a>
             </div>
           </div>
 
@@ -113,7 +107,7 @@ const {
      cards run out of the grid on narrow displays. */
   .join__grid {
     display:               grid;
-    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap:                   20px;
     width:                 100%;
   }
@@ -154,7 +148,7 @@ const {
     flex-wrap: wrap;
   }
 
-  /* Pushes the buttons of the second card down, so both cards
+  /* Pushes the buttons down, so both cards
      end at the same level despite texts of different lengths. */
   .join__actions--bottom { margin-top: auto; }
 
@@ -175,17 +169,6 @@ const {
   .join__btn:hover {
     background:      var(--color-brand-blue-light);
     text-decoration: none;
-  }
-
-  .join__btn--ghost {
-    color:        var(--color-text-on-dark);
-    background:   transparent;
-    border-color: rgba(255, 255, 255, 0.6);
-  }
-
-  .join__btn--ghost:hover {
-    background:   rgba(255, 255, 255, 0.1);
-    border-color: #fff;
   }
 
   .join__btn:focus-visible {
