@@ -25,7 +25,6 @@ export function MembersShell({ active, children }: { active: "directory" | "boar
         <nav class="members__nav" aria-label="Network">
           <a href={areaHref("network")} class={active === "directory" ? "is-active" : ""} aria-current={active === "directory" ? "page" : undefined}>Members</a>
           <a href={areaHref("network", "/board")} class={active === "board" ? "is-active" : ""} aria-current={active === "board" ? "page" : undefined}>Board</a>
-          <a href={areaHref("network", "/me")} class={active === "me" ? "is-active" : ""} aria-current={active === "me" ? "page" : undefined}>My profile</a>
         </nav>
         <span class="spacer" />
         {demoAvailable() && (
