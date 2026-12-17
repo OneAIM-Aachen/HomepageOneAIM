@@ -490,6 +490,7 @@ export const cityData: Record<CitySlug, CityData> = {
         "Professor for AI in Medicine, University Hospital RWTH Aachen",
         "From January 2027 also Director of the Centre for AI in Oncology, The Institute of Cancer Research, London",
       ],
+      photo: "/images/advisors/daniel-truhn.jpg",
       linkedIn: "https://www.linkedin.com/in/daniel-truhn-03a315287/",
     },
     instagram:     "@oneaimaachen",
@@ -611,6 +612,7 @@ export const cityData: Record<CitySlug, CityData> = {
       affiliations: [
         "Director of the Institute for Medical AI (IMAI), Heidelberg University Hospital",
       ],
+      photo: "/images/advisors/jakob-nikolas-kather.jpg",
       linkedIn: "https://www.linkedin.com/in/jnkath/",
     },
     instagram:     "@oneaim.heidelberg",
