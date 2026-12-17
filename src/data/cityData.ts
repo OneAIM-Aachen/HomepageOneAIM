@@ -45,7 +45,7 @@ export interface SecuredPartner {
 }
 
 /** Canonical location slugs – the same everywhere in the project. */
-export type CitySlug = "munich" | "aachen" | "frankfurt";
+export type CitySlug = "munich" | "aachen" | "frankfurt" | "heidelberg";
 
 /** One day of the AIM Code course schedule (cityData → codeSchedule). */
 export interface CodeScheduleDay {
@@ -541,6 +541,46 @@ export const cityData: Record<CitySlug, CityData> = {
     instagram:     "@oneaim.frankfurt",
     instagramHref: "https://www.instagram.com/oneaim.frankfurt/",
     contactEmail:  "frankfurt@one-aim.org",
+  },
+  // DRAFT – still needed before this goes live: founding story, universities with
+  // logos, Instagram, email address, own photo for AIM Connect, first partners.
+  heidelberg: {
+    slug:        "heidelberg",
+    showCode:    false,
+    // Photo of another chapter until Heidelberg has its own
+    connectImage:    "/images/cities/frankfurt-connect.jpg",
+    connectImageAlt: "The OneAIM cohort at the kickoff event",
+    introHeading: "OneAIM is coming to Heidelberg",
+    introText:
+      "Heidelberg is our next chapter. We are bringing students of medicine, " +
+      "technology and business together here to shape the future of healthcare, " +
+      "as part of a network that spans several cities. The first programs are " +
+      "being planned.",
+    connectPastToggleLabel: "Example program",
+    connectPastNote:
+      "This will be the first AIM Connect batch in Heidelberg, so there is no past " +
+      "batch to look back on yet. The timeline below shows the program of other " +
+      "cities as an example: it is representative of the general structure of " +
+      "AIM Connect, but Heidelberg will run its sessions with local partners.",
+    connectExampleFrom: ["munich", "aachen"],
+    connectShowSecuredPartners: false,
+    connectUpcomingEvents: [
+      { date: "TBA", dot: "filled", title: "Kickoff Weekend",
+        text: "Get to know your cohort: team building and intro talks." },
+      { date: "Week 1–8", dot: "filled", title: "Partner visits & workshops",
+        text: "One visit or workshop per week with our partners: hospitals, labs, MedTech companies and startups." },
+      { date: "TBA", dot: "accent", title: "Makeathon",
+        text: "An intensive build weekend. Your team turns its project into a prototype." },
+      { date: "TBA", dot: "accent", title: "Summit",
+        text: "The closing event: final pitches in front of partners and guests." },
+    ],
+    displayName: "Heidelberg",
+    coords:      { lon: 8.6724, lat: 49.3988 },
+    uniShort:    "Heidelberg Uni",
+    // Image: "Heidelberg from Philosophenweg" by MontanNito, cropped
+    // (Wikimedia Commons, CC BY-SA 3.0) – image credit see the imprint page.
+    heroImage:    "/images/cities/heidelberg-hero.jpg",
+    heroImageAlt: "Heidelberg with the castle and the Old Bridge in autumn light",
   },
 };
 
