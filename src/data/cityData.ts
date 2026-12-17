@@ -559,8 +559,7 @@ export const cityData: Record<CitySlug, CityData> = {
       "Cancer Research Center (DKFZ) and the University Hospital with its new " +
       "Institute for Medical AI (IMAI). Biotech startups grow right next door, and the " +
       "MedTech and diagnostics industry around Mannheim, with companies like Roche, " +
-      "is only a short train ride away. We bring these worlds together to turn ideas " +
-      "into better healthcare.",
+      "is only a short train ride away.",
     connectPastToggleLabel: "Example program",
     connectPastNote:
       "This will be the first AIM Connect batch in Heidelberg, so there is no past " +
