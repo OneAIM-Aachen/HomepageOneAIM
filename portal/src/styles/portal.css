@@ -1062,3 +1062,13 @@ img.receipt { max-height: 340px; background: #fff; }
 .logo-version span { font-size: 12px; font-weight: 600; color: var(--color-text-body); text-align: center; line-height: 1.25; overflow-wrap: anywhere; }
 .logo-version:hover { border-color: var(--color-brand-blue); }
 .logo-version.is-active { border-color: var(--color-brand-blue); box-shadow: var(--focus-ring); }
+
+/* AIM Connect partners: one box per application */
+.batch-boxes { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.batch-box { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 16px 18px; text-align: left; font: inherit; color: inherit;
+  background: var(--p-surface); border: 1px solid var(--p-line); border-radius: var(--radius-lg); cursor: pointer; }
+.batch-box strong { color: var(--color-text-heading); }
+.batch-box:hover { border-color: var(--color-brand-blue); box-shadow: 0 4px 16px rgba(0, 82, 233, .08); }
+.batch-box:focus-visible { outline: 2px solid var(--color-brand-blue); outline-offset: 2px; }
+.batch-box__logos { display: flex; align-items: center; gap: 10px; min-height: 26px; margin-top: 4px; flex-wrap: wrap; }
+.batch-box__logos img { height: 22px; max-width: 70px; object-fit: contain; }

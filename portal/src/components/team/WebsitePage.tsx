@@ -33,6 +33,8 @@ const TABS: { table: Table; label: string; one: string; note: string; page: (slu
 ];
 
 type Editing = { table: Table; id?: string };
+/** AIM Connect partners: the application (city + semester) whose partners are shown */
+type Batch = { city: string; semester: string };
 
 function Website() {
   const [data, setData] = useState<WebsiteData | null>(null);
@@ -43,12 +45,13 @@ function Website() {
   });
   const [editing, setEditing] = useState<Editing | null>(null);
   const [search, setSearch] = useState("");
+  const [batch, setBatch] = useState<Batch | null>(null);
   const reload = async () => setData(await loadWebsite());
   useEffect(() => { reload().catch(e => setError(e instanceof Error ? e.message : String(e))); }, []);
 
   const tab = TABS.find(t => t.table === table)!;
   const open = (t: Table) => {
-    setTable(t); setSearch("");
+    setTable(t); setSearch(""); setBatch(null);
     history.replaceState(null, "", `?tab=${t.replace("website_", "")}`);
   };
 
@@ -63,13 +66,17 @@ function Website() {
       : editing.table === "website_publications" ? <PublicationForm {...props} row={find(data.website_publications)} />
       : editing.table === "website_events" ? <EventForm {...props} row={find(data.website_events)} />
       : editing.table === "website_partners" ? <PartnerForm {...props} row={find(data.website_partners)} />
-      : <BatchPartnerForm {...props} row={find(data.website_batch_partners)} />;
+      : <BatchPartnerForm {...props} row={find(data.website_batch_partners)} preset={batch} />;
   }
 
   const cityName = (id: string) => data.locations.find(l => l.id === id)?.name ?? id;
   const programName = (id: string) => data.programs.find(p => p.id === id)?.name ?? id;
+  const inBatch = (r: { id: string }) => !batch || data.website_batch_partners.some(x => x.id === r.id && x.city === batch.city && x.semester_id === batch.semester);
   const list = rowsFor(data, table, cityName, programName)
+    .filter(r => table !== "website_batch_partners" || inBatch(r))
     .filter(r => `${r.title} ${r.meta.join(" ")}`.toLowerCase().includes(search.trim().toLowerCase()));
+  const batchLabel = (b: Batch) => `AIM Connect ${cityName(b.city)} · ${data.semesters.find(x => x.id === b.semester)?.label ?? b.semester}`;
+  const choosing = table === "website_batch_partners" && !batch;
 
   return (
     <div class="stack">
@@ -77,7 +84,7 @@ function Website() {
         sub="News, publications, events and partners on one-aim.org. Changes show on the website within about 5 minutes."
         actions={<>
           <a class="btn btn--secondary" href={areaHref("site", tab.page("").replace(/\/$/, ""))} target="_blank" rel="noopener">View on website</a>
-          <button class="btn btn--primary" onClick={() => setEditing({ table })}><IconPlus width={18} />{tab.table === "website_news" ? "Write news" : `New ${tab.one}`}</button>
+          {!choosing && <button class="btn btn--primary" onClick={() => setEditing({ table })}><IconPlus width={18} />{tab.table === "website_news" ? "Write news" : batch ? "Add partner" : `New ${tab.one}`}</button>}
         </>} />
       <MoveImages onMoved={reload} />
 
@@ -89,10 +96,17 @@ function Website() {
         ))}
       </div>
       <p class="muted small">{tab.note} The team list is edited in the <a href="/team">team overview</a>.</p>
-      {data[table].length > 8 && <input class="input" type="search" style="max-width:340px" placeholder="Search…" aria-label="Search" value={search} onInput={e => setSearch(e.currentTarget.value)} />}
+      {choosing && <BatchBoxes data={data} label={batchLabel} onOpen={setBatch} />}
+      {batch && (
+        <div class="row" style="gap:12px">
+          <button type="button" class="btn btn--ghost btn--sm" onClick={() => { setBatch(null); setSearch(""); }}>← All applications</button>
+          <h2 style="font-size:1.2rem">{batchLabel(batch)}</h2>
+        </div>
+      )}
+      {!choosing && data[table].length > 8 && list.length > 8 && <input class="input" type="search" style="max-width:340px" placeholder="Search…" aria-label="Search" value={search} onInput={e => setSearch(e.currentTarget.value)} />}
 
-      {list.length === 0 && <div class="empty">{search ? "Nothing found." : "Nothing here yet."}</div>}
-      <ul class="web-list">
+      {!choosing && list.length === 0 && <div class="empty">{search ? "Nothing found." : batch ? "No partners yet. Add the first one with “Add partner”." : "Nothing here yet."}</div>}
+      {!choosing && <ul class="web-list">
         {list.map(r => (
           <li key={r.id}>
             <button class="web-row" onClick={() => setEditing({ table, id: r.id })}>
@@ -102,7 +116,7 @@ function Website() {
             </button>
           </li>
         ))}
-      </ul>
+      </ul>}
     </div>
   );
 }
@@ -486,6 +500,35 @@ function PartnerForm(p: FormProps<PartnerRow>) {
   );
 }
 
+/** AIM Connect partners: one box per application (round), latest first */
+export function BatchBoxes({ data, label, onOpen }: { data: WebsiteData; label: (b: Batch) => string; onOpen: (b: Batch) => void }) {
+  const order = data.semesters.map(x => x.id);
+  const keys = [...new Set([
+    ...data.batches.map(b => `${b.location_id}|${b.semester_id}`),
+    ...data.website_batch_partners.map(x => `${x.city}|${x.semester_id}`),
+  ])].map(k => { const [city = "", semester = ""] = k.split("|"); return { city, semester }; })
+    .sort((a, b) => order.indexOf(b.semester) - order.indexOf(a.semester) || a.city.localeCompare(b.city));
+  if (!keys.length) return <div class="empty">No AIM Connect application yet. Create one under <a href="/applications">Applications</a>, then add its partners here.</div>;
+  return (
+    <div class="batch-boxes">
+      {keys.map(b => {
+        const partners = data.website_batch_partners.filter(x => x.city === b.city && x.semester_id === b.semester);
+        const hasRound = data.batches.some(x => x.location_id === b.city && x.semester_id === b.semester);
+        return (
+          <button type="button" class="batch-box" onClick={() => onOpen(b)}>
+            <strong>{label(b)}</strong>
+            <span class="muted small">{partners.length ? `${partners.length} partner${partners.length === 1 ? "" : "s"}` : "No partners yet"}{hasRound ? "" : " · no application"}</span>
+            <span class="batch-box__logos">
+              {partners.filter(x => x.logo_url).slice(0, 6).map(x => <img src={imageUrl(x.logo_url!)} alt="" loading="lazy" />)}
+              {partners.length > 6 && <span class="muted small">+{partners.length - 6}</span>}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /** Logos we already have, with a preview: each company once, really different versions side by side
  *  (copies of the same file count once) */
 export function LogoPicker({ logos, value, onPick }: { logos: { name: string; url: string }[]; value: string | null; onPick: (url: string) => void }) {
@@ -526,12 +569,13 @@ export function LogoPicker({ logos, value, onPick }: { logos: { name: string; ur
   );
 }
 
-function BatchPartnerForm(p: FormProps<BatchPartnerRow>) {
+function BatchPartnerForm(p: FormProps<BatchPartnerRow> & { preset?: Batch | null }) {
   const inBatch = (city: string, semester: string) => p.data.website_batch_partners.filter(x => x.city === city && x.semester_id === semester);
-  const [position, setPosition] = useState(p.row ? inBatch(p.row.city, p.row.semester_id).findIndex(x => x.id === p.row!.id) + 1 : 0);
+  const [position, setPosition] = useState(p.row ? inBatch(p.row.city, p.row.semester_id).findIndex(x => x.id === p.row!.id) + 1
+    : p.preset ? inBatch(p.preset.city, p.preset.semester).length + 1 : 0);
   const [now] = useState(position);
   const e = useEntry("website_batch_partners", p, {
-    city: "", semester_id: "", program_date: null, name: "", text: "", logo_url: null, wide: false, sort_order: 0,
+    city: p.preset?.city ?? "", semester_id: p.preset?.semester ?? "", program_date: null, name: "", text: "", logo_url: null, wide: false, sort_order: 0,
   }, {
     image: "logo_url", folder: d => `partners/aim-connect/${d.semester_id}/${d.city}`, name: d => d.name, changed: position !== now,
     after: id => movePartner(id, position, "batch"),
