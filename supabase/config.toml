@@ -392,6 +392,9 @@ verify_jwt = false
 [functions.bank]
 verify_jwt = false
 
+[functions.team-accounts]
+verify_jwt = false
+
 [functions.send-emails]
 enabled = true
 verify_jwt = false
