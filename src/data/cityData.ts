@@ -619,6 +619,7 @@ export const cityData: Record<CitySlug, CityData> = {
         "Hopp Foundation Professor of Artificial Intelligence in Medicine. The Kather " +
         "Lab works on clinical AI, from computational pathology to language models " +
         "and autonomous agents.",
+      linkedIn: "https://www.linkedin.com/in/jnkath/",
       href: "https://imai-heidelberg.de/",
     },
     instagram:     "@oneaim.heidelberg",
