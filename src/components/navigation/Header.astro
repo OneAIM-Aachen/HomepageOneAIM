@@ -100,10 +100,10 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
         <button
           type="button"
           id="apply-toggle"
-          class:list={["site-header__apply", currentPath === "/" && "is-away"]}
-          aria-expanded="false"
+          class:list={["site-header__apply", currentPath === "/" && "is-joined"]}
+          aria-expanded={currentPath === "/" ? "true" : "false"}
           aria-controls="apply-panel"
-        >Apply</button>
+        ><span class="site-header__tab" aria-hidden="true"></span><span class="site-header__apply-label">Apply</span></button>
       )}
       <a
         href="https://www.linkedin.com/company/oneaimmunich"
@@ -331,6 +331,7 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
   }
 
   .site-header__apply {
+    position:      relative;
     padding:       8px 20px;
     border:        0;
     border-radius: var(--radius-pill);
@@ -341,11 +342,38 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
     font-weight:   800;
     line-height:   20px;
     cursor:        pointer;
-    transition:    background var(--transition-fast), opacity var(--transition-fast), visibility var(--transition-fast);
+    transition:    background var(--transition-fast);
   }
-  .site-header__apply:hover, .site-header__apply[aria-expanded="true"] { background: var(--color-brand-blue-dark); }
-  /* Homepage: hidden while the banner itself is in view */
-  .site-header__apply.is-away { opacity: 0; visibility: hidden; }
+  .site-header__apply:hover { background: var(--color-brand-blue-dark); }
+  .site-header__apply-label { position: relative; display: inline-block; transition: transform 0.2s ease-out; }
+
+  /* While the banner is open the button is a folder tab of it: rounded at the top,
+     curving out into the banner at the bottom (the mask), in the banner's colour at
+     this spot (--banner-w and --tab-x from the script below). Closed, the tab is
+     clipped to the round button. */
+  .site-header__tab {
+    --out:               10px;   /* wider than the button, per side */
+    --curve:             14px;
+    --corner:            16px;
+    position:            absolute;
+    inset:               -7px calc(-1 * (var(--out) + var(--curve))) calc((var(--header-height) - 36px) / -2 - 1px);
+    background:          linear-gradient(90deg, var(--color-brand-blue), var(--color-accent-purple)) no-repeat calc(-1 * var(--tab-x, 85vw)) 0 / var(--banner-w, 100vw) 100%;
+    mask:
+      radial-gradient(circle at 0 0, transparent var(--curve), #000 calc(var(--curve) + 0.5px)) left bottom / calc(var(--curve) + 0.5px) var(--curve) no-repeat,
+      radial-gradient(circle at 100% 0, transparent var(--curve), #000 calc(var(--curve) + 0.5px)) right bottom / calc(var(--curve) + 0.5px) var(--curve) no-repeat,
+      radial-gradient(circle at 100% 100%, #000 var(--corner), transparent calc(var(--corner) + 0.5px)) var(--curve) 0 / calc(var(--corner) + 0.5px) calc(var(--corner) + 0.5px) no-repeat,
+      radial-gradient(circle at 0 100%, #000 var(--corner), transparent calc(var(--corner) + 0.5px)) calc(100% - var(--curve)) 0 / calc(var(--corner) + 0.5px) calc(var(--corner) + 0.5px) no-repeat,
+      linear-gradient(#000, #000) center top / calc(100% - 2 * (var(--curve) + var(--corner))) 100% no-repeat,
+      linear-gradient(#000, #000) center bottom / calc(100% - 2 * var(--curve)) calc(100% - var(--corner)) no-repeat;
+    clip-path:           inset(7px calc(var(--out) + var(--curve)) calc((var(--header-height) - 36px) / 2 + 1px) round 18px);
+    opacity:             0;
+    pointer-events:      none;
+    transition:          clip-path 0.2s ease-out, opacity 0.12s ease-out;
+  }
+  .site-header__apply.is-joined .site-header__tab { clip-path: inset(0 round 0); opacity: 1; }
+  .site-header__apply.is-joined .site-header__apply-label { transform: translateY(3px); }
+  .site-header:has(.is-joined) { box-shadow: none; }
+  @media (prefers-reduced-motion: reduce) { .site-header__tab, .site-header__apply-label { transition: none; } }
 
   /* The banner, dropping down from the menu bar */
   .site-header__panel {
@@ -357,7 +385,7 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
     overflow-y:          auto;
     overscroll-behavior: contain;
     box-shadow:          0 16px 40px rgba(6, 10, 30, 0.22);
-    animation:           panel-down 0.22s ease-out;
+    animation:           panel-down 0.26s ease-out 0.08s both;
   }
   @keyframes panel-down { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 -60px 0); } }
   @media (prefers-reduced-motion: reduce) { .site-header__panel { animation: none; } }
@@ -451,6 +479,7 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
   @media (max-width: 360px) {
     .site-header__inner, .site-header__actions { gap: var(--space-2); }
     .site-header__apply { padding-inline: 14px; }
+    .site-header__tab { --out: 4px; --curve: 10px; }
   }
 
   @media (min-width: 981px) {
@@ -510,17 +539,75 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
   const applyToggle = document.getElementById("apply-toggle");
   const applyPanel  = document.getElementById("apply-panel");
 
-  function setPanel(open: boolean) {
-    if (!applyPanel) return;
-    applyPanel.hidden = !open;
+  // Homepage: the banner at the top of the page, which the button can fold away
+  const banner = document.querySelector<HTMLElement>("main .whats-on");
+  let bannerShown = !!banner;   // in view and not folded away
+  let panelOpen = false;
+
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const motion = (ms: number) => ({ duration: calm.matches ? 0 : ms, easing: "ease-in-out" });
+
+  /** The button is joined to the banner while one is visible */
+  function joinButton() {
+    const open = panelOpen || bannerShown;
+    applyToggle?.classList.toggle("is-joined", open);
     applyToggle?.setAttribute("aria-expanded", String(open));
   }
 
+  function setPanel(open: boolean, instant = false) {
+    if (!applyPanel || open === panelOpen) return;
+    panelOpen = open;
+    applyPanel.getAnimations().forEach(a => a.cancel());
+    if (open) {
+      applyPanel.hidden = false;
+      joinButton();
+    } else if (instant) {
+      applyPanel.hidden = true;
+      joinButton();
+    } else {
+      applyPanel.animate({ clipPath: ["inset(0 0 0 0)", "inset(0 0 100% 0)"] }, motion(180)).onfinish = () => {
+        applyPanel.hidden = true;
+        joinButton();   // the tab turns back into the button last
+      };
+    }
+  }
+
+  function foldBanner(fold: boolean) {
+    if (!banner) return;
+    banner.hidden = false;
+    banner.style.overflow = "hidden";
+    const height = ["0px", `${banner.scrollHeight}px`];
+    bannerShown = !fold;
+    if (!fold) joinButton();
+    banner.getAnimations().forEach(a => a.cancel());
+    banner.animate({ height: fold ? height.reverse() : height }, motion(260)).onfinish = () => {
+      banner.hidden = fold;
+      banner.style.overflow = "";
+      joinButton();
+    };
+  }
+
   applyToggle?.addEventListener("click", () => {
-    const open = applyPanel!.hidden;
-    if (open) closeMenu();
-    setPanel(open);
+    if (bannerShown) foldBanner(true);
+    else if (panelOpen) setPanel(false);
+    else {
+      closeMenu();
+      if (banner?.hidden && window.scrollY < 40) foldBanner(false);
+      else setPanel(true);
+    }
   });
+
+  // The button continues the banner's gradient, so it needs its own position in it
+  if (applyToggle) {
+    const place = () => {
+      applyToggle.style.setProperty("--banner-w", `${document.documentElement.clientWidth}px`);
+      applyToggle.style.setProperty("--tab-x", `${applyToggle.querySelector(".site-header__tab")!.getBoundingClientRect().left}px`);
+    };
+    const sizes = new ResizeObserver(place);
+    sizes.observe(applyToggle);
+    sizes.observe(document.documentElement);
+  }
+
   // Closes on a click beside it, and after choosing a line (form or pop-up)
   document.addEventListener("click", event => {
     const target = event.target as Element;
@@ -533,20 +620,20 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
     if (!applyToggle?.contains(target) && (!applyPanel?.contains(target) || target.closest("a"))) setPanel(false);
   });
 
-  // Homepage: the button appears once the banner at the top is out of view
-  const banner = document.querySelector("main .whats-on");
-  if (applyToggle && banner) {
+  // Homepage: once the banner has scrolled away the button is a normal button again
+  if (banner) {
     new IntersectionObserver(entries => {
-      const inView = entries[entries.length - 1].isIntersecting;
-      applyToggle.classList.toggle("is-away", inView);
-      if (inView) setPanel(false);
-    }, { rootMargin: "-72px 0px 0px" }).observe(banner);
+      if (banner.hidden || banner.getAnimations().length) return;
+      bannerShown = entries[entries.length - 1].isIntersecting;
+      if (bannerShown) setPanel(false, true);
+      joinButton();
+    }, { rootMargin: "-88px 0px 0px" }).observe(banner);
   }
 
   // ── Burger toggle ──────────────────────────────────────────
 
   function openMenu() {
-    setPanel(false);
+    setPanel(false, true);
     mobileNav?.removeAttribute("hidden");
     toggle?.setAttribute("aria-expanded", "true");
     toggle?.setAttribute("aria-label", "Menü schließen");
@@ -589,9 +676,9 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
       closeMenu();
       toggle?.focus();   // Focus back on the toggle button
     }
-    if (applyToggle?.getAttribute("aria-expanded") === "true") {
+    if (panelOpen) {
       setPanel(false);
-      applyToggle.focus();
+      applyToggle?.focus();
     }
     closeDropdowns();
   });
