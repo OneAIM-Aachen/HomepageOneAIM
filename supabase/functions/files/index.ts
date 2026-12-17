@@ -203,7 +203,7 @@ const IMAGE_FOLDER = /^(team\/[a-z0-9-]+|news\/\d{4}|events\/\d{4}|publications|
 /** Where image addresses are saved */
 const IMAGE_COLUMNS = [
   ["website_news", "image_url"], ["website_events", "image_url"], ["website_publications", "image_url"],
-  ["website_partners", "logo_url"], ["team_members", "photo_url"], ["applications", "image_path"],
+  ["website_partners", "logo_url"], ["website_batch_partners", "logo_url"], ["team_members", "photo_url"], ["applications", "image_path"],
 ] as const;
 /** The images that came with the website's code; the first address that has the file is used */
 const WEBSITE_ORIGINS = ["https://oneaim-test.netlify.app", "https://one-aim.org"];
@@ -245,6 +245,7 @@ async function imagesElsewhere(db: SupabaseClient): Promise<ImageRow[]> {
   for (const r of await rows("website_events", "id, slug, date, image_url")) out.push({ table: "website_events", column: "image_url", id: r.id, url: r.image_url, folder: `events/${r.date.slice(0, 4)}`, name: r.slug });
   for (const r of await rows("website_publications", "id, slug, image_url")) out.push({ table: "website_publications", column: "image_url", id: r.id, url: r.image_url, folder: "publications", name: r.slug });
   for (const r of await rows("website_partners", "id, slug, logo_url")) out.push({ table: "website_partners", column: "logo_url", id: r.id, url: r.logo_url, folder: "partners", name: r.slug });
+  for (const r of await rows("website_batch_partners", "id, slug, logo_url")) out.push({ table: "website_batch_partners", column: "logo_url", id: r.id, url: r.logo_url, folder: "partners", name: r.slug });
   for (const r of await rows("team_members", "id, name, location_id, photo_url")) out.push({ table: "team_members", column: "photo_url", id: r.id, url: r.photo_url, folder: `team/${r.location_id}`, name: r.name });
   for (const r of await rows("applications", "id, slug, image_path")) out.push({ table: "applications", column: "image_path", id: r.id, url: r.image_path, folder: "applications", name: r.slug });
   return out.filter(r => here(r.url));

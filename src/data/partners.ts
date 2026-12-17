@@ -19,3 +19,16 @@ export const getSponsors = () => partners.filter(p => p.type === "sponsor");
 export const getPartnersOnly = () => partners.filter(p => p.type === "partner");
 /** Logo band on the home page */
 export const getLandingPartners = () => partners.filter(p => p.onLanding);
+
+/** "Already on board for the upcoming batch" on a city page (team area: Website → AIM Connect partners) */
+export interface BatchPartner {
+  city: string;
+  name: string;
+  text: string;
+  logo: string;
+  /** Wide tile for logos that are a word */
+  wide?: boolean;
+}
+
+/** Filled by liveContent(), in the order of each city's list */
+export const batchPartners: BatchPartner[] = [];

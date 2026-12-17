@@ -33,17 +33,6 @@ export interface TimelineRow {
   partners?: { name: string; detail?: string; logo?: string; wide?: boolean }[];
 }
 
-/** Confirmed partner of the upcoming round (Connect panel, "Already on board"). */
-export interface SecuredPartner {
-  name: string;
-  text: string;
-  /** White chips in the detail card, e.g. ["Company visit", "Name · Position"] */
-  chips?: string[];
-  logo?: string;
-  /** true = wide logo tile for wordmarks (instead of square) */
-  wide?: boolean;
-}
-
 /** Canonical location slugs – the same everywhere in the project. */
 export type CitySlug = "munich" | "aachen" | "frankfurt" | "heidelberg";
 
@@ -101,10 +90,6 @@ export interface CityData {
   connectExampleFrom?: CitySlug[];
   /** Semester of the last batch, e.g. "SS 26" – label above the recap */
   connectPastTerm?: string;
-  /** false = hide the "Already on board for the next batch" section */
-  connectShowSecuredPartners?: boolean;
-  /** "Already on board for the next batch" – confirmed partners of the upcoming round */
-  connectSecuredPartners?: SecuredPartner[];
   /**
    * true = show the AIM Innovate tab in the program panel (locations that
    * offer the program – currently Munich).
@@ -345,7 +330,6 @@ const aachenConnectTimeline: TimelineRow[] = [
 export const cityData: Record<CitySlug, CityData> = {
   munich: {
     slug:        "munich",
-    connectShowSecuredPartners: false,
     displayName: "Munich",
     coords:      { lon: 11.582, lat: 48.1351 },
     uniShort:    "LMU · TUM",
@@ -424,32 +408,6 @@ export const cityData: Record<CitySlug, CityData> = {
       },
     ],
     connectShowFee: true,
-    connectSecuredPartners: [
-      { name: "Harvard University",
-        text: "Session with Harvard/MIT professor for AI in critical care Leo Celi on the risks and benefits of AI in healthcare.",
-        chips: ["Presentation & discussion", "Prof. Leo Celi · Professor for AI in Critical Care"],
-        logo: "/images/partners/harvard-shield.svg" },
-      { name: "Uniklinik RWTH Aachen",
-        text: "OR visit at the Uniklinik: experience surgery and medical technology up close.",
-        chips: ["OR visit"],
-        logo: "/images/partners/uk-aachen.svg" },
-      { name: "Vivalyx",
-        text: "Startup visit at Vivalyx, the Aachen company developing organ perfusion technology for transplantation.",
-        chips: ["Startup visit", "Organ perfusion"],
-        logo: "/images/partners/vivalyx-icon.png" },
-      { name: "Virdx @ QuantCo",
-        text: "Session with Virdx, QuantCo's virtual diagnostics unit: they combine MRI physics and AI to detect prostate cancer from imaging, aiming to replace invasive biopsies with a “virtual biopsy”.",
-        chips: ["Talk & workshop"],
-        logo: "/images/partners/virdxinc_logo.jpg" },
-      { name: "Mirantus Health",
-        text: "Session with Mirantus Health, the Berlin startup bringing eye screenings to opticians: measurements are taken on site, ophthalmologists review them remotely via their telemedicine platform.",
-        chips: ["Startup session", "Telemedicine & eye health"],
-        logo: "/images/partners/mirantus-health-icon.svg" },
-      { name: "RWTH Aachen",
-        text: "MRI & AI session with professor for AI in Medicine Daniel Truhn: how AI is changing medical image analysis.",
-        chips: ["MRI & AI", "Prof. Daniel Truhn · Professor for AI in Medicine"],
-        logo: "/images/partners/rwth-aachen.svg" },
-    ],
     connectPastTerm: "SS 26",
     connectPastTimeline: aachenConnectTimeline,
     universities: "RWTH Aachen",
@@ -495,23 +453,6 @@ export const cityData: Record<CitySlug, CityData> = {
       "cities as an example: it is representative of the general structure of " +
       "AIM Connect, but Frankfurt will run its sessions with local partners.",
     connectExampleFrom: ["munich", "aachen"],
-    connectSecuredPartners: [
-      { name: "Cinven", wide: true,
-        text: "European private equity fund investing heavily in healthcare. Hear their vision for the field and lessons from investments like Stada.",
-        logo: "/images/partners/cinven.svg" },
-      { name: "Cardiopulmonary Institute", wide: true,
-        text: "Goethe University Excellence Cluster for fundamental cardiovascular research. Session on AI in research with the Head of Translational Cardiovascular Imaging.",
-        logo: "/images/partners/uniklinikum-frankfurt.svg" },
-      { name: "Futury",
-        text: "The Startup Factory: a leading hub helping startups build sustainable growth strategies. Connect with the heads of Futury and their operations.",
-        logo: "/images/partners/futury-icon.png" },
-      { name: "Hessian.AI", wide: true,
-        text: "The Hessian Center for Artificial Intelligence, uniting academia, industry and startups to accelerate applied AI. Explored up close in the batch program.",
-        logo: "/images/partners/hessian-ai.svg" },
-      { name: "Nordic Capital", wide: true,
-        text: "Leading private equity investor funding startups to scale, enter new markets and accelerate growth. Learn what investors look for before they commit.",
-        logo: "/images/partners/nordic-capital.svg" },
-    ],
     displayName: "Frankfurt",
     coords:      { lon: 8.6821, lat: 50.1109 },
     uniShort:    "Goethe Uni",
@@ -554,7 +495,6 @@ export const cityData: Record<CitySlug, CityData> = {
       "cities as an example: it is representative of the general structure of " +
       "AIM Connect, but Heidelberg will run its sessions with local partners.",
     connectExampleFrom: ["munich", "aachen"],
-    connectShowSecuredPartners: false,
     displayName: "Heidelberg",
     coords:      { lon: 8.6724, lat: 49.3988 },
     uniShort:    "Heidelberg Uni",

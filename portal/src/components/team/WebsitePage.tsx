@@ -11,14 +11,14 @@ import { fmtDate } from "../../lib/fields";
 import { IMAGE_ACCEPT, imageStatus, imageUrl, moveImages, removeOldImage, uploadImage } from "../../lib/images";
 import {
   deleteEntry, loadWebsite, movePartner, removeSignup, saveEntry, setPublished,
-  type Draft, type EventRow, type EventSignup, type NewsRow, type PartnerRow, type PublicationRow, type Table, type WebsiteData,
+  type BatchPartnerRow, type Draft, type EventRow, type EventSignup, type NewsRow, type PartnerRow, type PublicationRow, type Table, type WebsiteData,
 } from "../../lib/website";
 
 export default function WebsitePage() {
   return <TeamShell active="website">{() => <Website />}</TeamShell>;
 }
 
-const TABS: { table: Table; label: string; one: string; note: string; page: (slug: string) => string }[] = [
+const TABS: { table: Table; label: string; one: string; note: string; page: (slug: string, city?: string) => string }[] = [
   { table: "website_news", label: "News", one: "news post", page: s => `/news/${s}`,
     note: "The newest post is the big story on the news page. Posts also appear on the home page, and on the pages of the cities and programs you choose." },
   { table: "website_publications", label: "Publications", one: "publication", page: s => `/publications/${s}`,
@@ -27,6 +27,8 @@ const TABS: { table: Table; label: string; one: string; note: string; page: (slu
     note: "All events are on the Events page. Upcoming ones also appear on the homepage (without upcoming ones it shows photos of past events). After their date they move to “Past events” by themselves." },
   { table: "website_partners", label: "Partners", one: "partner", page: () => "/partners",
     note: "Partners and sponsors, in the order shown on the website." },
+  { table: "website_batch_partners", label: "AIM Connect partners", one: "AIM Connect partner", page: (_, city) => (city ? `/${city}#aim-connect-timeline` : "/"),
+    note: "“Already on board for the upcoming batch” on the city pages. Before a new semester: add the new partners and take off those who aren't part of it. A city without partners doesn't show this section." },
 ];
 
 type Editing = { table: Table; id?: string };
@@ -59,7 +61,8 @@ function Website() {
     return editing.table === "website_news" ? <NewsForm {...props} row={find(data.website_news)} />
       : editing.table === "website_publications" ? <PublicationForm {...props} row={find(data.website_publications)} />
       : editing.table === "website_events" ? <EventForm {...props} row={find(data.website_events)} />
-      : <PartnerForm {...props} row={find(data.website_partners)} />;
+      : editing.table === "website_partners" ? <PartnerForm {...props} row={find(data.website_partners)} />
+      : <BatchPartnerForm {...props} row={find(data.website_batch_partners)} />;
   }
 
   const cityName = (id: string) => data.locations.find(l => l.id === id)?.name ?? id;
@@ -92,7 +95,7 @@ function Website() {
         {list.map(r => (
           <li key={r.id}>
             <button class="web-row" onClick={() => setEditing({ table, id: r.id })}>
-              <span class={`web-thumb ${table === "website_partners" ? "web-thumb--logo" : ""}`}>{r.image && <img src={imageUrl(r.image)} alt="" loading="lazy" />}</span>
+              <span class={`web-thumb ${table.endsWith("partners") ? "web-thumb--logo" : ""}`}>{r.image && <img src={imageUrl(r.image)} alt="" loading="lazy" />}</span>
               <span class="web-row__text"><strong>{r.title}</strong><span class="muted small">{r.meta.filter(Boolean).join(" · ")}</span></span>
               <span class={`chip chip--dot ${r.published ? "chip--green" : "chip--gray"}`}>{r.published ? "Published" : "Draft"}</span>
             </button>
@@ -109,6 +112,7 @@ function rowsFor(data: WebsiteData, table: Table, city: (id: string) => string, 
     case "website_publications": return data.website_publications.map(p => ({ id: p.id, title: p.title, image: p.image_url, published: p.published, meta: [String(p.year), p.kind ?? "", p.authors.join(", ")] }));
     case "website_events": return data.website_events.map(e => ({ id: e.id, title: e.title, image: e.image_url, published: e.published, meta: [e.date_label ?? fmtDate(e.date), e.city ? city(e.city) : "All cities", e.signup ? `${data.signups.filter(x => x.event_id === e.id).length} signed up` : ""] }));
     case "website_partners": return data.website_partners.map((p, i) => ({ id: p.id, title: p.name, image: p.logo_url, published: p.published, meta: [`${i + 1}.`, p.type === "sponsor" ? "Sponsor" : "Partner", p.on_landing ? "On the home page" : ""] }));
+    case "website_batch_partners": return data.website_batch_partners.map(p => ({ id: p.id, title: p.name, image: p.logo_url, published: p.published, meta: [city(p.city), p.text] }));
   }
 }
 
@@ -147,7 +151,7 @@ interface FormProps<R> { data: WebsiteData; row?: R; reload: () => Promise<void>
 
 const linkProblem = (v: string | null) => (v?.trim() && !/^https?:\/\/[^\s]+\.[^\s]+$/.test(v.trim()) ? "Please enter a full link (https://…)." : undefined);
 
-/** Everything the four forms share: image upload on saving, publish / save / delete, leaving with unsaved changes */
+/** Everything the forms share: image upload on saving, publish / save / delete, leaving with unsaved changes */
 function useEntry<T extends Table>(table: T, p: FormProps<{ id: string; slug: string; published: boolean }>, empty: Draft<T>, opts: {
   image: "image_url" | "logo_url"; folder: (d: Draft<T>) => string; name: (d: Draft<T>) => string; after?: (id: string) => Promise<void>; changed?: boolean;
 }) {
@@ -196,7 +200,7 @@ function useEntry<T extends Table>(table: T, p: FormProps<{ id: string; slug: st
 type Entry = Pick<ReturnType<typeof useEntry>, "busy" | "dirty" | "save" | "leave" | "remove">;
 
 function Frame({ e, row, tab, missing, children }: {
-  e: Entry; row?: { slug: string; published: boolean }; tab: Table; missing: string[]; children: ComponentChildren;
+  e: Entry; row?: { slug: string; published: boolean; city?: string | null }; tab: Table; missing: string[]; children: ComponentChildren;
 }) {
   const t = TABS.find(x => x.table === tab)!;
   const off = e.busy || missing.length > 0;
@@ -206,7 +210,7 @@ function Frame({ e, row, tab, missing, children }: {
         <button type="button" class="btn btn--ghost btn--sm" onClick={e.leave}>← {t.label}</button>
         <span class="spacer" />
         {row && <span class={`chip chip--dot ${row.published ? "chip--green" : "chip--gray"}`}>{row.published ? "Published" : "Draft"}</span>}
-        {row?.published && <a class="btn btn--ghost btn--sm" href={areaHref("site", t.page(row.slug))} target="_blank" rel="noopener"><IconExternal width={16} />View</a>}
+        {row?.published && <a class="btn btn--ghost btn--sm" href={areaHref("site", t.page(row.slug, row.city ?? undefined))} target="_blank" rel="noopener"><IconExternal width={16} />View</a>}
       </div>
       <h1 style="font-size:1.6rem">{row ? `Edit ${t.one}` : tab === "website_news" ? "Write news" : `New ${t.one}`}</h1>
       {children}
@@ -473,6 +477,54 @@ function PartnerForm(p: FormProps<PartnerRow>) {
         </div>
         <ImageField logo label="Logo *" help="SVG or PNG with a transparent or white background." url={d.logo_url} file={e.file} onFile={e.setFile} onRemove={() => set({ logo_url: null })} />
         <label class="check"><input type="checkbox" checked={d.on_landing} onChange={x => set({ on_landing: x.currentTarget.checked })} /><span>Show the logo on the home page</span></label>
+      </section>
+    </Frame>
+  );
+}
+
+function BatchPartnerForm(p: FormProps<BatchPartnerRow>) {
+  const inCity = (city: string) => p.data.website_batch_partners.filter(x => x.city === city);
+  const [position, setPosition] = useState(p.row ? inCity(p.row.city).findIndex(x => x.id === p.row!.id) + 1 : 0);
+  const [now] = useState(position);
+  const e = useEntry("website_batch_partners", p, {
+    city: "", name: "", text: "", logo_url: null, wide: false, sort_order: 0,
+  }, {
+    image: "logo_url", folder: () => "partners", name: d => d.name, changed: position !== now,
+    after: id => movePartner(id, position, "batch"),
+  });
+  const { d, set } = e;
+  const total = inCity(d.city).length + (p.row?.city === d.city ? 0 : 1);
+  const missing = [!d.city && "city", !d.name.trim() && "name", !d.text.trim() && "description", !d.logo_url && !e.file && "logo",
+    d.city && !(position >= 1 && position <= total) && "a valid position"].filter((x): x is string => !!x);
+  // Logos that are already there, e.g. from the partners page or another city
+  const logos = [...new Map([...p.data.website_partners, ...p.data.website_batch_partners].filter(x => x.logo_url).map(x => [x.logo_url!, x.name])).entries()]
+    .sort((a, b) => a[1].localeCompare(b[1]));
+  return (
+    <Frame e={e} row={p.row} tab="website_batch_partners" missing={missing}>
+      <section class="card stack">
+        <div class="grid-3">
+          <Field label="City" required>
+            <select class="input" value={d.city} onChange={x => {
+              const city = x.currentTarget.value;
+              set({ city });
+              setPosition(city === p.row?.city ? now : inCity(city).length + 1);   // last in the new list
+            }}>
+              <option value="">Please choose</option>
+              {p.data.locations.map(l => <option value={l.id}>{l.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Name" required><input class="input" maxLength={120} value={d.name} onInput={x => set({ name: x.currentTarget.value })} /></Field>
+          <Field label="Position in the list" help={d.city ? `1 = first, ${total} = last` : undefined}><input class="input" type="number" min={1} max={total} disabled={!d.city} value={position || ""} onInput={x => setPosition(Number(x.currentTarget.value))} /></Field>
+        </div>
+        <Field label="Description" required help="One or two sentences: who they are and what participants will experience with them."><textarea class="input" rows={3} maxLength={400} value={d.text} onInput={x => set({ text: x.currentTarget.value })} /></Field>
+        <ImageField logo label="Logo *" help="SVG or PNG with a transparent or white background." url={d.logo_url} file={e.file} onFile={e.setFile} onRemove={() => set({ logo_url: null })} />
+        <Field label="Or use a logo we already have">
+          <select class="input" style="max-width:340px" value={e.file ? "" : d.logo_url ?? ""} onChange={x => { e.setFile(null); set({ logo_url: x.currentTarget.value || null }); }}>
+            <option value="">Please choose</option>
+            {logos.map(([url, name]) => <option value={url}>{name}</option>)}
+          </select>
+        </Field>
+        <label class="check"><input type="checkbox" checked={d.wide} onChange={x => set({ wide: x.currentTarget.checked })} /><span>Wide logo (the name written out, not a symbol)</span></label>
       </section>
     </Frame>
   );

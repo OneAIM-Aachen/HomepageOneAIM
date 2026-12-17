@@ -23,6 +23,7 @@
 
 import { getApplicationFor, getCurrentRoundFor, getDeadlineLabel, getStatus, getTermLabel, type Application, type ProgramDate } from "../../data/applications";
 import { cityData, type CitySlug } from "../../data/cityData";
+import { batchPartners } from "../../data/partners";
 
 interface TimelineRow {
   date: string;
@@ -36,14 +37,6 @@ interface TimelineRow {
   partners?: { name: string; detail?: string; logo?: string; wide?: boolean }[];
 }
 
-interface SecuredPartner {
-  name: string;
-  text: string;
-  /** White chips in the detail card, e.g. ["OP visit", "Week 4", "Dr. X · Position"] */
-  chips?: string[];
-  logo?: string;
-}
-
 interface Props {
   city?: string;
   citySlug?: CitySlug;
@@ -52,15 +45,8 @@ interface Props {
   /** Recap timeline "How the last batch went" */
   pastTimeline?: TimelineRow[];
   fee?: { amount: string; note: string; includes: string[] };
-  securedPartners?: SecuredPartner[];
   codeRecap?: { term: string; text: string };
 }
-
-const SECURED_PLACEHOLDER: SecuredPartner[] = [1, 2, 3, 4, 5].map(n => ({
-  name: `[Partner ${n}]`,
-  text: "[1–2 sentences: who this partner is and what participants will experience with them.]",
-  chips: ["[Visit type]", "[Week]", "[Name · Position]"],
-}));
 
 // While no round with program dates is published
 const USUAL_DATES: ProgramDate[] = [
@@ -114,11 +100,8 @@ const {
   codeRecap    = { term: "[Term]", text: "[What the last edition looked like: courses, workshops, outcomes]" },
 } = Astro.props as Props;
 
-// Secured partners of the upcoming round: prop → location database → placeholder.
-const securedPartners =
-  (Astro.props as Props).securedPartners
-  ?? (citySlug ? cityData[citySlug]?.connectSecuredPartners : undefined)
-  ?? SECURED_PLACEHOLDER;
+// "Already on board" (team area: Website → AIM Connect partners); left out while empty
+const securedPartners = batchPartners.filter(p => p.city === citySlug);
 
 // Recap timeline: explicit prop → location database → placeholder.
 const pastTimeline =
@@ -201,9 +184,6 @@ const roundFacts = (r: Application) => [
   ...(r.schedule ?? []).map(p => `${p.title}: ${[p.from && dateOf(p), p.when].filter(Boolean).join(", ") || "TBA"}`),
   r.spots && `Spots: ${r.spots}`,
 ].filter(Boolean);
-
-// Show the "Already on board" section? (cityData.ts, default: yes)
-const showSecured = citySlug ? cityData[citySlug]?.connectShowSecuredPartners !== false : true;
 
 // Connect intro photo from the location database (cityData.ts).
 const connectImage    = citySlug ? cityData[citySlug]?.connectImage    : undefined;
@@ -359,7 +339,7 @@ const upcomingRows: TimelineRow[] = [
         )}
       </div>
 
-      {showSecured && (
+      {securedPartners.length > 0 && (
       <div class="cpp__secured">
         <div class="cpp__secured-head">
           <p class="cpp__label">Already on board for the upcoming batch</p>
@@ -375,7 +355,7 @@ const upcomingRows: TimelineRow[] = [
                 aria-pressed={i === 0 ? "true" : "false"}
               >
                 <span class={`cpp__prow-logo ${p.wide ? "cpp__prow-logo--wide" : ""}`}>
-                  {p.logo ? <img src={p.logo} alt="" loading="lazy" decoding="async" /> : "LOGO"}
+                  <img src={p.logo} alt="" loading="lazy" decoding="async" />
                 </span>
                 <span>{p.name}</span>
               </button>
@@ -385,7 +365,7 @@ const upcomingRows: TimelineRow[] = [
           {securedPartners.map((p, i) => (
             <div class="cpp__pdetail" data-ptcard={String(i)} hidden={i !== 0}>
               <span class={`cpp__pdetail-logo ${p.wide ? "cpp__pdetail-logo--wide" : ""}`}>
-                {p.logo ? <img src={p.logo} alt="" loading="lazy" decoding="async" /> : <span>LOGO</span>}
+                <img src={p.logo} alt="" loading="lazy" decoding="async" />
               </span>
               <h4>{p.name}</h4>
               <p>{p.text}</p>

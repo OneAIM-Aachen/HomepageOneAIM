@@ -73,8 +73,7 @@ is hidden.
   connectPastToggleLabel: "Example program",     // (optional) recap toggle label override
   connectPastNote: "Shown above the recap",      // (optional) note box
   connectExampleFrom: ["munich", "aachen"],      // (optional) show other cities as example
-  connectSecuredPartners: [ /* SecuredPartner[] */ ], // (optional) "Already on board"
-  connectShowSecuredPartners: false,             // (optional) hide that section entirely
+  // "Already on board": team area → Website → AIM Connect partners
   connectShowFee: true,                          // (optional) show the participation-fee card
 
   // Program availability flags
@@ -84,7 +83,7 @@ is hidden.
 }
 ```
 
-The two helper shapes used above:
+The helper shape used above:
 
 ```ts
 // One row in a timeline (upcoming events or past recap)
@@ -99,15 +98,6 @@ The two helper shapes used above:
       logo: "/images/partners/amboss-icon.svg",                 // logo optional
       wide: true },                      // (optional) wide tile for wordmark logos
   ],
-}
-
-// One secured partner in "Already on board for the next batch"
-{
-  name: "Cinven",
-  text: "Who this partner is and what participants will experience.",
-  logo: "/images/partners/cinven.svg",   // (optional)
-  wide: true,                            // (optional) wide tile for wordmark logos
-  chips: ["Company visit", "Name · Position"],  // (optional, currently not rendered)
 }
 ```
 
