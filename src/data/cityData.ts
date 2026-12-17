@@ -554,8 +554,13 @@ export const cityData: Record<CitySlug, CityData> = {
     universities: "Heidelberg University",
     introText:
       "OneAIM Heidelberg was founded in 2026 by students of medicine, natural " +
-      "sciences and business at Heidelberg University. We bring medicine, " +
-      "technology and entrepreneurship together to turn ideas into better healthcare.",
+      "sciences and business at Heidelberg University. The city is one of Europe's " +
+      "strongest places for biomedical and cancer research, home to the University " +
+      "Hospital, the German Cancer Research Center (DKFZ) and the European Molecular " +
+      "Biology Laboratory (EMBL). Biotech startups grow right next door, and the " +
+      "MedTech and diagnostics industry around Mannheim, with companies like Roche, " +
+      "is only a short train ride away. We bring these worlds together to turn ideas " +
+      "into better healthcare.",
     connectPastToggleLabel: "Example program",
     connectPastNote:
       "This will be the first AIM Connect batch in Heidelberg, so there is no past " +
