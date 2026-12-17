@@ -1,11 +1,11 @@
 ---
 // src/components/EventCard.astro
-// Card of an upcoming event (homepage and AIM Educate page).
+// Card of an upcoming event (homepage and events page).
 
 import { cityData } from "../data/cityData";
-import { getEventDateLabel, type EducateEvent } from "../data/eventsData";
+import { getEventDateLabel, type OneAimEvent } from "../data/eventsData";
 
-interface Props { event: EducateEvent }
+interface Props { event: OneAimEvent }
 const { event: e } = Astro.props;
 ---
 

@@ -22,7 +22,6 @@
 // Interactivity is pure inline JS (hidden attributes) – no framework.
 
 import { getApplicationFor, getCurrentRoundFor, getDeadlineLabel, getStatus, getTermLabel } from "../../data/applications";
-import { getUpcomingEvents, getEventDateLabel } from "../../data/eventsData";
 import { cityData, type CitySlug } from "../../data/cityData";
 
 interface TimelineRow {
@@ -204,11 +203,6 @@ const showCode = citySlug ? cityData[citySlug]?.showCode !== false : true;
 // Show the "Already on board" section? (cityData.ts, default: yes)
 const showSecured = citySlug ? cityData[citySlug]?.connectShowSecuredPartners !== false : true;
 
-// AIM Educate: upcoming events of this location (events without a city = everywhere)
-const educateEvents = citySlug
-  ? getUpcomingEvents().filter(e => !e.city || e.city === citySlug)
-  : [];
-
 // Connect intro photo from the location database (cityData.ts).
 const connectImage    = citySlug ? cityData[citySlug]?.connectImage    : undefined;
 const connectImageAlt = citySlug ? cityData[citySlug]?.connectImageAlt : "";
@@ -258,7 +252,9 @@ const upcomingRows = [...applicationSteps, ...upcomingEvents];
   <div class="cpp__head">
     <p class="cpp__overline">Our programs in {city}</p>
     <h2 id="cpp-heading">Know what you're signing up for</h2>
-    <p class="cpp__sub">Pick a program to see what it offers, and how a semester with us is built.</p>
+    <p class="cpp__sub">
+      {showCode || showInnovate ? "Pick a program to see what it offers, and how" : "See what AIM Connect offers, and how"} a semester with us is built.
+    </p>
   </div>
 
   <div class="cpp__pills" role="tablist" aria-label="Programs">
@@ -269,7 +265,6 @@ const upcomingRows = [...applicationSteps, ...upcomingEvents];
     {showInnovate && (
       <button type="button" class="cpp__pill" data-tab="innovate" aria-pressed="false">AIM Innovate Impact Hub</button>
     )}
-    <button type="button" class="cpp__pill" data-tab="educate" aria-pressed="false">AIM Educate</button>
   </div>
 
   <!-- ── AIM Connect ─────────────────────────────────────────── -->
@@ -559,48 +554,6 @@ const upcomingRows = [...applicationSteps, ...upcomingEvents];
     </div>
   )}
 
-  <!-- ── AIM Educate: open events from eventsData.ts ──────────── -->
-  <div class="cpp__panel cpp__panel--simple cpp__panel--single" data-panel="educate" hidden>
-    <div class="cpp__simple-copy">
-      <p class="cpp__text">
-        With AIM Educate, we host open events: summits, lecture series and
-        expert talks on Health AI and MedTech. Open to everyone, event by
-        event: no semester-long commitment, no application.
-      </p>
-      {educateEvents.length > 0 ? (
-        <>
-          <div class="cpp__events">
-            {educateEvents.map(e => (
-              <div class="cpp__event">
-                <span class="cpp__event-date">{getEventDateLabel(e)}</span>
-                <div class="cpp__event-body">
-                  <p class="cpp__event-title">{e.title}</p>
-                  {(e.location || e.text) && (
-                    <p class="cpp__event-text">{e.location ?? e.text}</p>
-                  )}
-                </div>
-                {e.registerUrl && (
-                  <a class="cpp__btn cpp__btn--outline" href={e.registerUrl} target="_blank" rel="noopener noreferrer">Register</a>
-                )}
-              </div>
-            ))}
-          </div>
-          <a class="cpp__btn cpp__btn--outline" href="/programs/aim-educate">All AIM Educate events →</a>
-        </>
-      ) : (
-        <div class="cpp__recap cpp__recap--soon">
-          <p class="cpp__recap-label">No upcoming events right now</p>
-          <p>
-            There are currently no open AIM Educate events in {city}. New
-            summits, lecture series and expert talks are announced as soon as
-            the dates are set: have a look at the overview page for all events.
-          </p>
-          <a class="cpp__btn cpp__btn--outline" href="/programs/aim-educate">All AIM Educate events →</a>
-        </div>
-      )}
-    </div>
-  </div>
-
   <script is:inline>
     (function () {
       var root = document.currentScript.closest(".cpp");
@@ -727,32 +680,6 @@ const upcomingRows = [...applicationSteps, ...upcomingEvents];
 </section>
 
 <style>
-  /* AIM Educate events on the city pages */
-  .cpp__events { display: flex; flex-direction: column; gap: 12px; }
-
-  .cpp__event {
-    display:       flex;
-    align-items:   center;
-    gap:           18px;
-    flex-wrap:     wrap;
-    background:    #F7F9FE;
-    border:        1px solid var(--color-border-subtle);
-    border-radius: 14px;
-    padding:       16px 20px;
-  }
-
-  .cpp__event-date {
-    font-size:   13px;
-    font-weight: 800;
-    color:       var(--color-brand-blue);
-    white-space: nowrap;
-    min-width:   110px;
-  }
-
-  .cpp__event-body  { display: flex; flex-direction: column; gap: 2px; flex: 1 1 220px; }
-  .cpp__event-title { font-size: 16px; font-weight: 800; color: var(--color-text-heading); }
-  .cpp__event-text  { font-size: 13px; line-height: 1.5; color: var(--color-text-muted); }
-
   .cpp {
     scroll-margin-top: calc(var(--header-height) + var(--space-4));
     display:        flex;

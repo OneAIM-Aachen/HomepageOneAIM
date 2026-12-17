@@ -1,10 +1,10 @@
-// Events of AIM Educate (summits, lecture series, expert talks): type and
+// Events (summits, lecture series, expert talks): type and
 // helpers. Maintained in the team area (Website → Events) and loaded by
 // liveContent(). An event moves from "upcoming" to "past" by its date.
 
 import type { CitySlug } from "./cityData";
 
-export interface EducateEvent {
+export interface OneAimEvent {
   /** Unique identifier (URL-safe) */
   id: string;
   title: string;
@@ -25,7 +25,7 @@ export interface EducateEvent {
 }
 
 /** Filled by liveContent() */
-export const events: EducateEvent[] = [];
+export const events: OneAimEvent[] = [];
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Derived helpers
@@ -44,7 +44,7 @@ const dayMonthYear = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "
 const dayOnly      = new Intl.DateTimeFormat("en-GB", { day: "2-digit" });
 
 /** Date display: "28 Feb 2025", "21 to 24 Nov 2024" or dateLabel. */
-export function getEventDateLabel(e: EducateEvent): string {
+export function getEventDateLabel(e: OneAimEvent): string {
   if (e.dateLabel) return e.dateLabel;
   if (!e.endDate) return dayMonthYear.format(new Date(e.date));
   const a = new Date(e.date), b = new Date(e.endDate);
@@ -55,7 +55,7 @@ export function getEventDateLabel(e: EducateEvent): string {
 }
 
 /** Upcoming events (end ≥ today), earliest first. */
-export function getUpcomingEvents(today?: Date): EducateEvent[] {
+export function getUpcomingEvents(today?: Date): OneAimEvent[] {
   const now = today
     ? new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()
     : todayBerlin();
@@ -65,7 +65,7 @@ export function getUpcomingEvents(today?: Date): EducateEvent[] {
 }
 
 /** Past events, most recent first. */
-export function getPastEvents(today?: Date): EducateEvent[] {
+export function getPastEvents(today?: Date): OneAimEvent[] {
   const now = today
     ? new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()
     : todayBerlin();

@@ -24,9 +24,6 @@ First make the test sites complete (parts 1–3), then switch to the real addres
 - [ ] Before launch: postal address of the responsible person in the imprint section "Heidelberg" (the rest is there) and Heidelberg in section 5 of the privacy policy.
 - [ ] Once OneAIM Heidelberg e.V. is in the register: full name, board, register court and number in the imprint.
 
-### 1.1d Imprint
-- [ ] Aachen's register number is still the placeholder "VR 00000".
-
 ### 1.2 Supabase
 - [ ] Authentication → Sign In / Providers → "Allow new users to sign up" **off**.
 - [ ] Backups: Organization → Billing → Pro plan, or a regular manual export.

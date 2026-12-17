@@ -1,9 +1,7 @@
 ---
-// src/pages/programs/aim-educate.astro
+// src/pages/events.astro
 //
-// Dedicated AIM Educate page (draft 1a, "AIM Educate Page Options":
-// light editorial, matching the other program pages). Replaces the
-// generic program page from [program].astro (excluded there).
+// All events, maintained in the team area (Website → Events).
 //
 // Bands:
 //   ① Hero            – light blue band, photo on the right, CTAs
@@ -13,11 +11,11 @@
 //   ④ Past events     – horizontally scrollable cards from the team area (Website → Events)
 //   ⑤ Never miss      – Instagram per location (cityData.ts) + LinkedIn
 
-import BaseLayout from "../../layouts/BaseLayout.astro";
-import { cities } from "../../data/cityData";
-import { getUpcomingEvents, getPastEvents, getEventDateLabel } from "../../data/eventsData";
-import { liveContent } from "../../data/liveContent";
-import EventCard from "../../components/EventCard.astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { cities } from "../data/cityData";
+import { getUpcomingEvents, getPastEvents, getEventDateLabel } from "../data/eventsData";
+import { liveContent } from "../data/liveContent";
+import EventCard from "../components/EventCard.astro";
 
 // Created when opened, with the content from the team area (see data/liveContent.ts)
 export const prerender = false;
@@ -32,22 +30,22 @@ const linkedInHref = "https://www.linkedin.com/company/oneaimmunich";
 ---
 
 <BaseLayout
-  title="AIM Educate"
-  description="AIM Educate: summits, lecture series and expert talks on Health AI and MedTech. Open to everyone, event by event, no application."
+  title="Events"
+  description="OneAIM events: summits, lecture series and expert talks on Health AI and MedTech. Open to everyone, event by event."
 >
-  <article class="ace" aria-label="AIM Educate program">
+  <article class="ace" aria-label="Events">
     <div class="container">
       <div class="ace__panel">
 
         <!-- ① Hero -->
         <header class="ace__hero">
           <div class="ace__hero-copy">
-            <p class="ace__overline">Open events, no commitment</p>
-            <h1 class="ace__title">AIM Educate</h1>
+            <p class="ace__overline">Open to everyone</p>
+            <h1 class="ace__title">Events</h1>
             <p class="ace__lead">
               Summits, lecture series and expert talks on Health AI and MedTech.
-              Open to everyone, event by event: no semester-long commitment, no
-              application.
+              Come to a single event or to all of them: no semester-long
+              commitment needed.
             </p>
             <div class="ace__hero-actions">
               <a class="ace__btn" href="#upcoming">Upcoming events</a>
@@ -56,7 +54,7 @@ const linkedInHref = "https://www.linkedin.com/company/oneaimmunich";
           </div>
           <img
             class="ace__hero-img"
-            src="/images/events/educate-hero.jpg"
+            src="/images/events/events-hero.jpg"
             alt="Audience in AIM Connect shirts following a talk at a OneAIM event"
             loading="eager"
             decoding="async"
@@ -72,10 +70,9 @@ const linkedInHref = "https://www.linkedin.com/company/oneaimmunich";
           <p class="ace__what-text">
             At OneAIM, we are dedicated to bringing you a diverse array of events
             designed to immerse you in the world of MedTech and Medical AI. Unlike
-            our structured AIM Connect batch program, AIM Educate lets you
-            participate on a voluntary basis in individual events or series:
-            engaging discussions, industry experts, and a community of peers and
-            AI enthusiasts.
+            our structured AIM Connect batch program, you pick individual events
+            or series: engaging discussions, industry experts, and a community
+            of peers and AI enthusiasts.
           </p>
         </section>
 

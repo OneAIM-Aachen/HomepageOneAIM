@@ -14,7 +14,7 @@ const events = getUpcomingEvents().slice(0, 3);
     <div class="container">
       <div class="levents__head">
         <h2 id="levents-heading">Upcoming events</h2>
-        <a class="levents__more" href="/programs/aim-educate#upcoming">All events →</a>
+        <a class="levents__more" href="/events">All events →</a>
       </div>
       <div class="levents__grid">
         {events.map(e => <EventCard event={e} />)}

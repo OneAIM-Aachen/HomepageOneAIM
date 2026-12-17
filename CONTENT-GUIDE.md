@@ -26,7 +26,7 @@ The rest (city pages, program pages, menu) is in `src/data/` and needs a commit.
 - Dates are ISO strings: `"2026-09-01"` (year-month-day).
 - City slugs are the keys in `cityData.ts`, e.g. `"munich"`.
 - Program slugs come from `programs.ts`: `"aim-connect"`, `"aim-code"`,
-  `"aim-innovate"`, `"aim-educate"`, `"aim-science"`.
+  `"aim-innovate"`.
 - Image paths are relative to `public/`, e.g. `"/images/cities/photo.jpg"`.
 - Fields marked `(optional)` below can simply be left out.
 

@@ -23,8 +23,8 @@ const TABS: { table: Table; label: string; one: string; note: string; page: (slu
     note: "The newest post is the big story on the news page. Posts also appear on the home page, and on the pages of the cities and programs you choose." },
   { table: "website_publications", label: "Publications", one: "publication", page: s => `/publications/${s}`,
     note: "Books, papers and course material. The newest one is highlighted at the top of the publications page." },
-  { table: "website_events", label: "Events", one: "event", page: () => "/programs/aim-educate",
-    note: "Open events on the AIM Educate page. Upcoming ones also appear on the homepage and the city pages. After their date they move to “Past events” by themselves." },
+  { table: "website_events", label: "Events", one: "event", page: () => "/events",
+    note: "All events are on the Events page. Upcoming ones also appear on the homepage. After their date they move to “Past events” by themselves." },
   { table: "website_partners", label: "Partners", one: "partner", page: () => "/partners",
     note: "Partners and sponsors, in the order shown on the website." },
 ];

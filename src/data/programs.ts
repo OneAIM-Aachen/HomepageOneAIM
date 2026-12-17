@@ -12,7 +12,7 @@
 // ╚══════════════════════════════════════════════════════════════╝
 
 /** Layout variant of the card in the bento grid on the home page. */
-export type ProgramVariant = "feature" | "photo" | "gradient" | "light" | "outline";
+export type ProgramVariant = "feature" | "photo" | "gradient";
 
 export interface Program {
   /** URL segment under /programs/ */
@@ -125,55 +125,6 @@ export const programs: Program[] = [
       {
         title: "Founders and investors",
         text: "Sessions with people who have built and financed MedTech companies.",
-      },
-    ],
-  },
-  {
-    slug: "aim-educate",
-    name: "AIM Educate",
-    variant: "light",
-    text: "Open format lectures, events and workshops. No commitment needed.",
-    intro:
-      "AIM Educate is our open format: talks on medical AI with no prerequisites and " +
-      "no registration. Come for a single evening, ask questions, and stay for the " +
-      "conversation afterwards.",
-    highlights: [
-      {
-        title: "Open to all",
-        text: "No application, no fee and no particular background required.",
-      },
-      {
-        title: "Informal by design",
-        text: "Short talks in a relaxed setting, built around discussion rather than slides.",
-      },
-      {
-        title: "Broad topics",
-        text: "From diagnostic models to ethics, data protection and clinical practice.",
-      },
-    ],
-  },
-  {
-    slug: "aim-science",
-    name: "AIM Science",
-    variant: "outline",
-    text:
-      "Advancing AI research in healthcare, from chatbots taking the medical state " +
-      "exam to generative patient imagery.",
-    intro:
-      "AIM Science is where members run their own research. Projects are student-led, " +
-      "supervised by researchers and clinicians, and aimed at results worth publishing.",
-    highlights: [
-      {
-        title: "Student-led projects",
-        text: "You propose and run the work, with supervision from research and clinical partners.",
-      },
-      {
-        title: "Real research questions",
-        text: "Past themes include language models on medical exams and generative patient imaging.",
-      },
-      {
-        title: "Towards publication",
-        text: "Projects are set up so results can be written up and submitted.",
       },
     ],
   },
