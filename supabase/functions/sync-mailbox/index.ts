@@ -118,6 +118,17 @@ async function sha256(text: string): Promise<string> {
   return Array.from(new Uint8Array(d), b => b.toString(16).padStart(2, "0")).join("");
 }
 
+/** Someone clicked "Yes" or "Maybe" on our interview invitation, without a note: nothing to read. A "No" stays visible. */
+// deno-lint-ignore no-explicit-any
+function plainCalendarReply(mail: any): boolean {
+  return (mail.attachments ?? []).some((a: { mimeType?: string; content?: ArrayBuffer | string }) => {
+    if (!/calendar|\/ics/i.test(a.mimeType ?? "") || !a.content) return false;
+    const ics = (typeof a.content === "string" ? a.content : new TextDecoder().decode(a.content)).replace(/\r?\n[ \t]/g, "");
+    return /^METHOD:REPLY/mi.test(ics) && /^UID:interview-[0-9a-f-]+@one-aim\.org/mi.test(ics)
+      && /PARTSTAT=(ACCEPTED|TENTATIVE)/i.test(ics) && !/^COMMENT[;:]/mi.test(ics);
+  });
+}
+
 const ids = (s?: string | null) => (s ?? "").match(/<[^>]+>/g) ?? [];
 
 Deno.serve(async req => {
@@ -177,7 +188,7 @@ Deno.serve(async req => {
           ? (await db.from("mailbox_messages").select("id").eq("message_id", messageId).limit(1)).data?.length
           : 0;
 
-        if (!exists) {
+        if (!exists && !plainCalendarReply(mail)) {
           const refs = [...ids(mail.inReplyTo), ...ids(mail.references)];
           const fromEmail: string | null = mail.from?.address?.toLowerCase() ?? null;
 

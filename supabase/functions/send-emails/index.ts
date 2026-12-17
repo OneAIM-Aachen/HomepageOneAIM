@@ -181,11 +181,14 @@ Deno.serve(async req => {
       };
       const subject = written ? tpl.subject : render(tpl.subject, vars);
       const body = written ? tpl.body : render(tpl.body, vars);
-      // Booked interview: calendar file with the meeting link
+      const to = settings.test_mode ? settings.test_recipient : mail.to_email;
+      const sender = { name: render(settings.sender_name, vars).replace(/\s+$/, "") || "OneAIM", email: settings.sender_email };
+      // Booked interview: calendar invitation with the meeting link
       const ics = mail.template === "interview_booked" && slot
         ? interviewIcs({
             uid: `interview-${mail.submission_id}`, title: `OneAIM interview: ${title}`, start: slot.starts_at, minutes: slot.duration_min,
             place: slot.location || "Online", link: slot.meeting_link, changeLink: vars["{booking_link}"],
+            organizer: sender, guest: { name: mail.to_name, email: to },
           })
         : null;
       // Keep replies in the same conversation in the recipient's mail program
@@ -193,19 +196,18 @@ Deno.serve(async req => {
       if (mail.in_reply_to) threadHeaders["In-Reply-To"] = mail.in_reply_to;
       if (mail.references_ids?.length) threadHeaders["References"] = mail.references_ids.join(" ");
 
-      const to = settings.test_mode ? settings.test_recipient : mail.to_email;
       const res = await fetch(BREVO_URL, {
         method: "POST",
         headers: { "api-key": apiKey, "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({
-          sender: { name: render(settings.sender_name, vars).replace(/\s+$/, "") || "OneAIM", email: settings.sender_email },
+          sender,
           ...(Object.keys(threadHeaders).length ? { headers: threadHeaders } : {}),
           to: [{ email: to, name: mail.to_name }],
           replyTo: { email: settings.reply_to || settings.sender_email },
           subject: settings.test_mode ? `[TEST → ${mail.to_email}] ${subject}` : subject,
           textContent: body,
           htmlContent: toHtml(body),
-          ...(ics ? { attachment: [{ name: "interview.ics", content: base64(ics) }] } : {}),
+          ...(ics ? { attachment: [{ name: "invite.ics", content: base64(ics) }] } : {}),
         }),
       });
       const out = await res.json().catch(() => ({}));
