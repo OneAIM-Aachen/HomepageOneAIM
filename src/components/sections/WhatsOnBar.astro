@@ -22,15 +22,15 @@ const open = rounds.filter(r => getStatus(r) === "open");
 const where = (list: typeof rounds) =>
   list.length > 2 ? `${list.length} cities` : list.map(r => getCityName(r.city)).join(" & ");
 
-function applyText(): string {
+function applyInfo(): { city: string; text: string } {
   if (open.length) {
     const deadlines = [...new Set(open.map(r => r.deadline))].sort();   // without a deadline: last
     const first = deadlines[0];
     const until = !first ? "open now" : deadlines.length === 1 ? `open until ${short(first)}` : `first deadline ${short(first)}`;
-    return `${where(open)} · ${until}`;
+    return { city: where(open), text: until };
   }
   const opens = rounds.map(r => r.opensAt).sort()[0];
-  return `${where(rounds.filter(r => r.opensAt === opens))} · opens on ${short(opens)}`;
+  return { city: where(rounds.filter(r => r.opensAt === opens)), text: `opens on ${short(opens)}` };
 }
 
 const [event, ...more] = getUpcomingEvents();
@@ -38,12 +38,13 @@ const [event, ...more] = getUpcomingEvents();
 const items = [
   rounds.length > 0 && {
     kind: "program", label: "Program", action: open.length ? "Apply" : "Learn more", href: "/programs/aim-connect#apply",
-    title: "AIM Connect", text: applyText(), more: false,
+    title: "AIM Connect", ...applyInfo(), more: false,
   },
   event && {
     kind: "event", label: "Event", action: "Attend", href: "#events",
     title: event.title,
-    text: [getEventDateLabel(event), event.city && cityData[event.city]?.displayName].filter(Boolean).join(" · "),
+    city: event.city ? cityData[event.city].displayName : "All cities",
+    text: getEventDateLabel(event),
     more: more.length > 0 && ` · + ${more.length} more`,
   },
 ].filter(x => !!x);
@@ -57,7 +58,7 @@ const items = [
           <span class:list={["whats-on__label", `whats-on__label--${i.kind}`]}>{i.label}</span>
           <span class="whats-on__body">
             <span class="whats-on__title">{i.title}</span>
-            <span class="whats-on__text">{i.text}{i.more && <span class="whats-on__more">{i.more}</span>}</span>
+            <span class="whats-on__text"><strong class="whats-on__city">{i.city}</strong> · {i.text}{i.more && <span class="whats-on__more">{i.more}</span>}</span>
           </span>
           <span class="whats-on__action">{i.action} <span class="whats-on__arrow" aria-hidden="true">→</span></span>
         </a>
@@ -117,6 +118,7 @@ const items = [
   }
 
   .whats-on__text  { font-size: 13px; line-height: 1.4; color: rgba(255, 255, 255, 0.92); }
+  .whats-on__city   { font-size: 14px; font-weight: 800; color: #fff; }
   .whats-on__action { flex-shrink: 0; font-size: 14px; font-weight: 800; color: #fff; white-space: nowrap; }
   .whats-on__arrow  { display: inline-block; transition: transform var(--transition-fast); }
 
