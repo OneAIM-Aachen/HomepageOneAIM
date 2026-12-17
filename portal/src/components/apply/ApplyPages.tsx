@@ -280,7 +280,7 @@ export function BookSlot() {
         <div class="stack-s">
           <p class="overline">Interview · {booking.application}</p>
           <h1>Hi {booking.first_name}, pick your interview slot</h1>
-          <p class="muted">About 15 minutes. After booking you get a confirmation email with all details(for online interviews incl. the meeting link). You can change your slot here until the interview.</p>
+          <p class="muted">About 15 minutes. After booking you get a confirmation email with all details and a calendar entry (for online interviews incl. the meeting link). You can change your slot here until the interview.</p>
         </div>
         {booking.status !== "invited" ? (
           <div class="empty">{booking.status === "accepted" || booking.status === "rejected" ? "The interviews for this application are finished." : "You haven't been invited to an interview for this application."}</div>

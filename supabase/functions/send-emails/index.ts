@@ -8,6 +8,7 @@
 //   the Brevo key from the function secret BREVO_API_KEY.
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { base64, interviewIcs } from "./ics.ts";
 
 const BREVO_URL = "https://api.brevo.com/v3/smtp/email";
 const MAX_ATTEMPTS = 5;
@@ -180,6 +181,13 @@ Deno.serve(async req => {
       };
       const subject = written ? tpl.subject : render(tpl.subject, vars);
       const body = written ? tpl.body : render(tpl.body, vars);
+      // Booked interview: calendar file with the meeting link
+      const ics = mail.template === "interview_booked" && slot
+        ? interviewIcs({
+            uid: `interview-${mail.submission_id}`, title: `OneAIM interview: ${title}`, start: slot.starts_at, minutes: slot.duration_min,
+            place: slot.location || "Online", link: slot.meeting_link, changeLink: vars["{booking_link}"],
+          })
+        : null;
       // Keep replies in the same conversation in the recipient's mail program
       const threadHeaders: Record<string, string> = {};
       if (mail.in_reply_to) threadHeaders["In-Reply-To"] = mail.in_reply_to;
@@ -197,6 +205,7 @@ Deno.serve(async req => {
           subject: settings.test_mode ? `[TEST → ${mail.to_email}] ${subject}` : subject,
           textContent: body,
           htmlContent: toHtml(body),
+          ...(ics ? { attachment: [{ name: "interview.ics", content: base64(ics) }] } : {}),
         }),
       });
       const out = await res.json().catch(() => ({}));
