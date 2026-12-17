@@ -338,11 +338,17 @@ const resolvedNews = news ?? (cityNews.length
               <h3 id="bp-advisor" class="bp__advisor-name">{advisor.name}</h3>
               <p class="bp__advisor-position">{advisor.position}</p>
               {advisor.text && <p class="bp__advisor-text">{advisor.text}</p>}
-              {advisor.href && (
-                <a class="bp__more" href={advisor.href} target="_blank" rel="noopener noreferrer">
-                  {new URL(advisor.href).hostname.replace(/^www\./, "")} ↗
-                </a>
-              )}
+              <div class="bp__advisor-links">
+                {advisor.linkedIn && (
+                  <a class="bp__more" href={advisor.linkedIn} target="_blank" rel="noopener noreferrer"
+                     aria-label={`${advisor.name} on LinkedIn (opens in a new tab)`}>LinkedIn ↗</a>
+                )}
+                {advisor.href && (
+                  <a class="bp__more" href={advisor.href} target="_blank" rel="noopener noreferrer">
+                    {new URL(advisor.href).hostname.replace(/^www\./, "")} ↗
+                  </a>
+                )}
+              </div>
             </div>
           </div>
         </section>
@@ -635,6 +641,7 @@ const resolvedNews = news ?? (cityNews.length
   .bp__advisor-copy     { display: flex; flex-direction: column; gap: var(--space-2); }
   .bp__advisor-name     { font-size: 22px; line-height: 1.25; }
   .bp__advisor-position { font-size: 15px; font-weight: var(--fw-bold); line-height: 1.5; }
+  .bp__advisor-links    { display: flex; flex-wrap: wrap; gap: 4px 20px; }
   .bp__advisor-text     { font-size: 15px; line-height: 1.6; max-width: 75ch; }
 
   /* ── ③ Programs ───────────────────────────────────────────── */

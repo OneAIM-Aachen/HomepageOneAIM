@@ -63,7 +63,7 @@ is hidden.
   introImage: "...", introImageAlt: "...",              // (optional) photo next to the text
 
   // Academic advisor, card below the intro (optional; without photo: initials)
-  advisor: { name: "Prof. Dr. ...", position: "...", text: "...", photo: "...", href: "https://..." },
+  advisor: { name: "Prof. Dr. ...", position: "...", text: "...", photo: "...", href: "https://...", linkedIn: "https://..." },
 
   // AIM Connect panel
   connectImage: "...", connectImageAlt: "...",   // (optional) photo next to the Connect intro

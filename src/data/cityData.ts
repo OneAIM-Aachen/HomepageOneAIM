@@ -173,6 +173,7 @@ export interface CityData {
     photo?: string;
     /** Website of the person or institute */
     href?: string;
+    linkedIn?: string;
   };
 }
 
