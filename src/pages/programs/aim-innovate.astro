@@ -19,6 +19,8 @@
 //   ⑥ News            – latest posts with programs: ["aim-innovate"]
 
 import BaseLayout from "../../layouts/BaseLayout.astro";
+import SignupDialog from "../../components/SignupDialog.astro";
+import { getOpenApplications } from "../../data/applications";
 import ApplicationCard from "../../components/ApplicationCard.astro";
 import { cities } from "../../data/cityData";
 import { getNewsByProgram } from "../../data/newsData";
@@ -32,6 +34,8 @@ import { liveContent } from "../../data/liveContent";
 // Created when opened, with the rounds published in the team area
 export const prerender = false;
 await liveContent(Astro);
+
+const openRounds = getOpenApplications(undefined, "aim-innovate");
 
 const dateFmt = new Intl.DateTimeFormat("en-GB", {
   day: "numeric", month: "long", year: "numeric",
@@ -147,9 +151,8 @@ const faqs: { q: string; a: string }[] = [
               startup. The extension of two successful AIM Innovate batches.
             </p>
             <div class="acv__hero-actions">
-              <!-- Jumps to "Open applications"; the form link (Tally) sits on the
-                   Munich card there, from applications.ts -->
-              <a class="acv__btn" href="#apply">Apply now!</a>
+              <!-- One open round: its form; otherwise the cards below -->
+              <a class="acv__btn" href={openRounds.length === 1 ? openRounds[0].applyUrl : "#apply"}>Apply now!</a>
               <!-- Opens the "Start-up Incubation" pillar (AIMcubate, "From idea
                    to venture") and scrolls to it, see the script below. -->
               <a class="acv__btn acv__btn--secondary" href="#incubation" data-open-pillar="0">How it works</a>
@@ -401,7 +404,7 @@ const faqs: { q: string; a: string }[] = [
           </div>
           <div class="acv__apply-grid">
             {cities.filter(c => c.showInnovate).map(city => (
-              <ApplicationCard city={city.slug} cityName={city.displayName} program="aim-innovate" hideEmptyCta directApply />
+              <ApplicationCard city={city.slug} cityName={city.displayName} program="aim-innovate" directApply />
             ))}
           </div>
         </section>
@@ -461,6 +464,8 @@ const faqs: { q: string; a: string }[] = [
       </div>
     </div>
   </article>
+
+  <SignupDialog />
 </BaseLayout>
 
 <style>

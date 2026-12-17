@@ -3,7 +3,8 @@
 //
 // THE standard application card – same design as the card in the top-right
 // corner of the city-page heroes (CityBlueprint): status dot, title,
-// data rows, button. Used in the "Apply in your city" grids of the
+// data rows, button. Open round: the button opens the form. Announced or none:
+// "Tell me when it opens" (SignupDialog, must be on the page). Used in the "Apply in your city" grids of the
 // program pages; the data comes from applications.ts.
 
 import type { CitySlug } from "../data/cityData";
@@ -17,6 +18,7 @@ import {
   getStatus,
   getTermLabel,
 } from "../data/applications";
+import { getProgram } from "../data/programs";
 
 interface Props {
   city: CitySlug;
@@ -27,22 +29,19 @@ interface Props {
    * Omit it to use the city's featured round (city-page hero).
    */
   program?: string;
-  /** Button verb while a round is open (default: "Apply" → "Apply here") */
+  /** Button verb while a round is open (default: "Apply" → "Apply now") */
   ctaVerb?: string;
   /** "hero" = strong shadow for the card sitting on the hero photo */
   variant?: "hero";
-  /** true = show no button in the empty state (no round) */
-  hideEmptyCta?: boolean;
   /**
-   * true = while the round is open, the button leads straight to the
-   * application form (applyUrl, new tab) and the card shows
+   * true = while the round is open, the card shows
    * "Application open until <date>" above it instead of the date rows.
    * Used on the AIM Innovate page.
    */
   directApply?: boolean;
 }
 
-const { city, cityName, program, ctaVerb = "Apply", variant, hideEmptyCta = false, directApply = false } = Astro.props as Props;
+const { city, cityName, program, ctaVerb = "Apply", variant, directApply = false } = Astro.props as Props;
 
 // Long date with ordinal, e.g. "1st November 2026" (for directApply)
 const ordinal = (n: number) =>
@@ -59,33 +58,19 @@ const dateFmt = { format: (x: Date) => shortDate.format(x).replace("Sept", "Sep"
 
 const app    = program ? getApplicationFor(city, program) : getFeaturedApplication(city);
 const status = app ? getStatus(app) : undefined;
-// Deep links into the city page's program panel: "More info" jumps to the
-// semester timeline, "Apply here" to the apply button. When the card is
-// already on that city's own page (hero), use only the hash – otherwise
-// the path change (/munich vs. /munich/) forces a full reload.
+// Open round: the button opens the form. Announced round: "More info" jumps to the
+// semester timeline on the city page. When the card is already on that page (hero),
+// use only the hash – otherwise the path change (/munich vs. /munich/) forces a reload.
 const prog = program ?? app?.program;
 const onOwnPage = Astro.url.pathname.replace(/\/$/, "") === `/${city}`;
-const base = onOwnPage ? "" : `/${city}`;
-const infoAnchor  = prog ? `${base}#${prog}-timeline` : "/contact";
-const applyAnchor = prog ? `${base}#${prog}-apply`    : "/contact";
+const infoAnchor = prog ? `${onOwnPage ? "" : `/${city}`}#${prog}-timeline` : "/contact";
 
-// Direct application: only while the round is open and a form link exists
-const direct = Boolean(directApply && app && status === "open" && app.applyUrl);
+// Compact version with just the deadline line
+const direct = Boolean(directApply && status === "open");
 
 // Open round with a deadline time ("12:00"): instead of the
 // "Application deadline" row the card says "Application open until 6 November 12:00".
 const untilLine = Boolean(app && status === "open" && app.deadline && app.deadlineTime);
-
-// Where does "Apply here" lead?
-//  • AIM Connect: always to the apply button in the city page's Connect tab.
-//  • AIM Code on its own city page (hero card): to the "Apply now" box in the
-//    city page's AIM Code tab (#aim-code-apply), which holds the form link.
-//  • Otherwise straight to the form (e.g. the Munich hero card while the
-//    AIM Innovate round is open, or the cards on the AIM Code page).
-const toPanel = prog === "aim-connect" || (prog === "aim-code" && onOwnPage);
-const external = Boolean(
-  app && status === "open" && app.applyUrl && (direct || !toPanel)
-);
 
 // City-page hero with SEVERAL open rounds: instead of the single card a compact
 // list, one line per round with its own button (at most 3, the rest in the
@@ -94,10 +79,6 @@ const openRounds = variant === "hero" && !program ? getOpenApplications(city) : 
 const multi = openRounds.length > 1;
 const MAX_ROWS = 3;
 const sameTerm = openRounds.every(a => getTermLabel(a) === getTermLabel(openRounds[0]!));
-const roundHref = (a: Application) => {
-  const panel = a.program === "aim-connect" || (a.program === "aim-code" && onOwnPage);
-  return { href: a.applyUrl && !panel ? a.applyUrl : `${base}#${a.program}-apply`, external: Boolean(a.applyUrl && !panel) };
-};
 const roundLine = (a: Application) => [
   sameTerm ? undefined : getTermLabel(a),
   a.deadline ? `until ${getDeadlineLabel(a)}` : "deadline to be announced",
@@ -128,8 +109,7 @@ const card = app
           // non-breaking spaces: "6 November 12:00" never splits across lines
           ? `Application open until ${getDeadlineLabel(app).replace(/ /g, "\u00A0")}`
           : undefined,
-      ctaLabel: direct ? "Apply now" : status === "open" ? `${ctaVerb} here` : "More info",
-      ctaHref:  external ? app.applyUrl! : status === "open" ? applyAnchor : infoAnchor,
+      ctaHref: status === "open" ? app.applyUrl : undefined,
     }
   : {
       status: "upcoming" as const,
@@ -137,10 +117,9 @@ const card = app
       title: variant === "hero" ? "New applications opening soon" : cityName,
       subtitle: variant === "hero" ? cityName : "New applications opening soon",
       rows: [],
-      note: "New rounds are announced here and on Instagram as soon as the dates are set.",
+      note: "The dates of the next round are not set yet.",
       deadlineLine: undefined,
-      ctaLabel: "Contact us",
-      ctaHref: "/contact",
+      ctaHref: undefined,
     };
 ---
 
@@ -152,23 +131,18 @@ const card = app
   </div>
   <p class="appc__subtitle appc__subtitle--multi">{cityName}{sameTerm ? ` · ${getTermLabel(openRounds[0]!)}` : ""}</p>
   <ul class="appc__list">
-    {openRounds.slice(0, MAX_ROWS).map(a => {
-      const t = roundHref(a);
-      return (
-        <li class="appc__item">
-          <div class="appc__item-text">
-            <strong>{getProgramName(a)}</strong>
-            <span>{roundLine(a)}</span>
-          </div>
-          <a class="appc__btn appc__btn--sm" href={t.href}
-            {...(t.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-            aria-label={`Apply for ${getProgramName(a)}`}>Apply</a>
-        </li>
-      );
-    })}
+    {openRounds.slice(0, MAX_ROWS).map(a => (
+      <li class="appc__item">
+        <div class="appc__item-text">
+          <strong>{getProgramName(a)}</strong>
+          <span>{roundLine(a)}</span>
+        </div>
+        <a class="appc__btn appc__btn--sm" href={a.applyUrl} aria-label={`Apply for ${getProgramName(a)}`}>Apply</a>
+      </li>
+    ))}
   </ul>
   {openRounds.length > MAX_ROWS && (
-    <a class="appc__more" href={`${base}#programs`}>+{openRounds.length - MAX_ROWS} more below</a>
+    <a class="appc__more" href="#programs">+{openRounds.length - MAX_ROWS} more below</a>
   )}
   <slot />
 </div>
@@ -192,10 +166,11 @@ const card = app
   )}
   {card.note && <p class="appc__note">{card.note}</p>}
   {card.deadlineLine && <p class="appc__deadline">{card.deadlineLine}</p>}
-  {!(hideEmptyCta && !app) && (
-    <a class="appc__btn" href={card.ctaHref}
-      {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{card.ctaLabel}</a>
-  )}
+  {card.ctaHref
+    ? <a class="appc__btn" href={card.ctaHref}>{ctaVerb} now</a>
+    : <button type="button" class="appc__btn appc__btn--alert" data-alert-city={city} data-alert-program={prog}
+              data-title={`${prog ? getProgram(prog)?.name : "OneAIM programs"} in ${cityName}`}>Tell me when it opens</button>}
+  {app && status !== "open" && <a class="appc__more" href={infoAnchor}>More info</a>}
   <slot />
 </div>
 )}
@@ -278,6 +253,8 @@ const card = app
     transition:      background var(--transition-fast), border-color var(--transition-fast);
   }
 
+  .appc__btn--alert { cursor: pointer; background: #EDF2FF; color: var(--color-brand-blue); }
+  .appc__btn--alert:hover { color: #fff; }
   .appc__btn:hover { background: var(--color-brand-blue-dark); text-decoration: none; }
 
   /* Several open rounds (hero): one line per round */

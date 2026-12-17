@@ -173,6 +173,18 @@ export function getOpenApplications(
     .sort((a, b) => (a.deadline ? day(a.deadline) : Infinity) - (b.deadline ? day(b.deadline) : Infinity));
 }
 
+/**
+ * Where a general "Apply" button leads (homepage, program pages): straight to
+ * the form while exactly one round is open, with several to the overview of open
+ * applications to choose from. Nothing open: undefined.
+ */
+export function getApplyLink(program?: string): string | undefined {
+  const open = getOpenApplications(undefined, program);
+  if (open.length < 2) return open[0]?.applyUrl;
+  const name = program && getProgram(program)?.name;
+  return `${APPLY_URL}/${name ? `?program=${encodeURIComponent(name)}` : ""}`;
+}
+
 /** Upcoming rounds, earliest opening first. */
 export function getUpcomingApplications(
   city?: CitySlug, program?: string, today?: Date,

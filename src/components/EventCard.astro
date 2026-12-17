@@ -2,8 +2,7 @@
 // src/components/EventCard.astro
 // Card of an upcoming event (homepage and events page).
 
-import { cityData } from "../data/cityData";
-import { getEventDateLabel, type OneAimEvent } from "../data/eventsData";
+import { getEventCity, getEventDateLabel, signupAttributes, type OneAimEvent } from "../data/eventsData";
 
 interface Props { event: OneAimEvent }
 const { event: e } = Astro.props;
@@ -13,15 +12,18 @@ const { event: e } = Astro.props;
   {e.image && <img class="event-card__img" src={e.image} alt={e.imageAlt ?? ""} loading="lazy" decoding="async" />}
   <div class="event-card__body">
     <div class="event-card__top">
-      <span class="event-card__city">{e.city ? cityData[e.city]?.displayName : "All cities"}</span>
+      <span class="event-card__city">{getEventCity(e)}</span>
       <span class="event-card__date">{getEventDateLabel(e)}</span>
     </div>
     <h3 class="event-card__title">{e.title}</h3>
     {e.text && <p class="event-card__text">{e.text}</p>}
     {e.location && <p class="event-card__text"><strong>Where:</strong> {e.location}</p>}
-    {e.registerUrl && (
+    {e.signup ? (
+      <button type="button" class="event-card__btn" {...signupAttributes(e)}
+              aria-label={`Sign up for ${e.title}`}>Sign up</button>
+    ) : e.registerUrl && (
       <a class="event-card__btn" href={e.registerUrl} target="_blank" rel="noopener noreferrer"
-         aria-label={`Register for ${e.title} (opens in a new tab)`}>Register</a>
+         aria-label={`Sign up for ${e.title} (opens in a new tab)`}>Sign up ↗</a>
     )}
   </div>
 </div>
@@ -66,6 +68,10 @@ const { event: e } = Astro.props;
     border-radius:   var(--radius-pill);
     background:      var(--color-brand-blue);
     color:           #fff;
+    border:          0;
+    cursor:          pointer;
+    font-family:     inherit;
+    line-height:     20px;
     font-size:       14px;
     font-weight:     800;
     text-decoration: none;

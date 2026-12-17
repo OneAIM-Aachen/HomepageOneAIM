@@ -5,7 +5,7 @@ shows on the website within about 5 minutes:
 
 | What | Where in the team area |
 |---|---|
-| News, publications, events, partners and sponsors | **Website** |
+| News, publications, events (with sign-up), partners and sponsors | **Website** |
 | Team list (names, photos, roles, LinkedIn) | **Team overview** → open a person; “Show on one-aim.org” |
 | Application rounds | **Applications** |
 

@@ -387,10 +387,10 @@ const upcomingRows = [...applicationSteps, ...upcomingEvents];
         <a
           class="cpp__apply"
           href={resolvedApplyHref}
-          {...resolvedApplyHref.startsWith("http")
-            ? { target: "_blank", rel: "noopener noreferrer" }
-            : {}}
         >Apply for AIM Connect →</a>
+      )}
+      {!applicationsOpen && citySlug && (
+        <button type="button" class="cpp__apply" data-alert-city={citySlug} data-alert-program="aim-connect" data-title={`AIM Connect in ${city}`}>Tell me when applications open</button>
       )}
     </div>
 
@@ -486,12 +486,12 @@ const upcomingRows = [...applicationSteps, ...upcomingEvents];
       )}
 
       {codeRound ? (
-        /* data-apply-box: target of the hero card's "Apply here" (#aim-code-apply) */
+        /* data-apply-box: target of links to #aim-code-apply */
         <div class="cpp__recap" data-apply-box>
           <p class="cpp__recap-label">Registration open ({getTermLabel(codeRound)})</p>
           <p><strong>Application open until {getDeadlineLabel(codeRound)}</strong></p>
           {codeRound.applyUrl && (
-            <a class="cpp__btn" href={codeRound.applyUrl} target="_blank" rel="noopener noreferrer">Apply now →</a>
+            <a class="cpp__btn" href={codeRound.applyUrl}>Apply now →</a>
           )}
         </div>
       ) : codeComingSoon ? (
@@ -502,6 +502,7 @@ const upcomingRows = [...applicationSteps, ...upcomingEvents];
             will be announced here as soon as they are set. Until then, have a look at
             what the courses are about.
           </p>
+          <button type="button" class="cpp__btn" data-alert-city={citySlug} data-alert-program="aim-code" data-title={`AIM Code in ${city}`}>Tell me when it opens</button>
           <a class="cpp__btn cpp__btn--outline" href="/programs/aim-code">About AIM Code →</a>
         </div>
       ) : (
@@ -510,7 +511,7 @@ const upcomingRows = [...applicationSteps, ...upcomingEvents];
             <p class="cpp__recap-label">Last semester ({codeRecap.term})</p>
             <p>{codeRecap.text}</p>
           </div>
-          <a class="cpp__btn" href={contactHref}>Join the next course</a>
+          <button type="button" class="cpp__btn" data-alert-city={citySlug} data-alert-program="aim-code" data-title={`AIM Code in ${city}`}>Tell me when it opens</button>
         </>
       )}
     </div>
@@ -537,7 +538,10 @@ const upcomingRows = [...applicationSteps, ...upcomingEvents];
               Applications {new Date() < new Date(innovateRound.opensAt) ? `open on ${innovateRound.opensAt}` : "are open"}.
               Details and the full program are on the Impact Hub page.
             </p>
-            <a class="cpp__btn" href="/programs/aim-innovate">About the Impact Hub →</a>
+            {getStatus(innovateRound) === "open"
+              ? <a class="cpp__btn" href={innovateRound.applyUrl}>Apply now →</a>
+              : <button type="button" class="cpp__btn" data-alert-city={citySlug} data-alert-program="aim-innovate" data-title={`AIM Innovate in ${city}`}>Tell me when it opens</button>}
+            <a class="cpp__btn cpp__btn--outline" href="/programs/aim-innovate">About the Impact Hub →</a>
           </div>
         ) : (
           <div class="cpp__recap cpp__recap--soon">
@@ -547,6 +551,7 @@ const upcomingRows = [...applicationSteps, ...upcomingEvents];
               the application will be announced here as soon as they are set.
               Until then, have a look at what the program is about.
             </p>
+            <button type="button" class="cpp__btn" data-alert-city={citySlug} data-alert-program="aim-innovate" data-title={`AIM Innovate in ${city}`}>Tell me when it opens</button>
             <a class="cpp__btn cpp__btn--outline" href="/programs/aim-innovate">About the Impact Hub →</a>
           </div>
         )}
@@ -1094,6 +1099,7 @@ const upcomingRows = [...applicationSteps, ...upcomingEvents];
     transition:      background var(--transition-fast);
   }
 
+  button.cpp__btn, button.cpp__apply { border: 0; cursor: pointer; font-family: inherit; }
   .cpp__btn:hover { background: var(--color-brand-blue-dark); text-decoration: none; }
 
   /* ── Recap: two columns ───────────────────────────────────── */

@@ -12,6 +12,7 @@
 //   ⑤ Never miss      – Instagram per location (cityData.ts) + LinkedIn
 
 import BaseLayout from "../layouts/BaseLayout.astro";
+import SignupDialog from "../components/SignupDialog.astro";
 import { cities } from "../data/cityData";
 import { getUpcomingEvents, getPastEvents, getEventDateLabel } from "../data/eventsData";
 import { liveContent } from "../data/liveContent";
@@ -150,6 +151,8 @@ const linkedInHref = "https://www.linkedin.com/company/oneaimmunich";
       </div>
     </div>
   </article>
+
+  <SignupDialog />
 </BaseLayout>
 
 <style>

@@ -17,6 +17,8 @@
 // automatically (open / opens on … / in planning).
 
 import BaseLayout from "../../layouts/BaseLayout.astro";
+import SignupDialog from "../../components/SignupDialog.astro";
+import { getCityName, getOpenApplications } from "../../data/applications";
 import ApplicationCard from "../../components/ApplicationCard.astro";
 import { cities } from "../../data/cityData";
 import {
@@ -29,6 +31,10 @@ import { liveContent } from "../../data/liveContent";
 // Created when opened, with the rounds published in the team area
 export const prerender = false;
 await liveContent(Astro);
+
+// Exactly one open round: the first button opens its form, otherwise it jumps to the cities
+const openRounds = getOpenApplications(undefined, "aim-code");
+const single = openRounds.length === 1 ? openRounds[0] : undefined;
 
 const dateFmt = new Intl.DateTimeFormat("en-GB", {
   day: "numeric", month: "long", year: "numeric",
@@ -59,7 +65,7 @@ type CardState = "open" | "upcoming" | "planned";
               your city's chapter.
             </p>
             <div class="acd__hero-actions">
-              <a class="acd__btn" href="#register">Join the next course</a>
+              <a class="acd__btn" href={single?.applyUrl ?? "#register"}>{single ? `Register in ${getCityName(single.city)}` : "Join the next course"}</a>
               <a class="acd__btn acd__btn--ghost" href="#courses">Our courses ↓</a>
             </div>
           </div>
@@ -158,7 +164,7 @@ type CardState = "open" | "upcoming" | "planned";
           </div>
           <div class="acd__register-grid">
             {cities.map(city => (
-              <ApplicationCard city={city.slug} cityName={city.displayName} program="aim-code" ctaVerb="Register" hideEmptyCta />
+              <ApplicationCard city={city.slug} cityName={city.displayName} program="aim-code" ctaVerb="Register" />
             ))}
           </div>
         </section>
@@ -167,6 +173,8 @@ type CardState = "open" | "upcoming" | "planned";
       </div>
     </div>
   </article>
+
+  <SignupDialog />
 </BaseLayout>
 
 <style>

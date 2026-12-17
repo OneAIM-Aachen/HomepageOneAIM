@@ -62,7 +62,7 @@ export interface Slot {
 
 export type TemplateKey = "confirmation" | "invite" | "interview_booked" | "rejection" | "acceptance" | "feedback";
 /** Email kinds in the log: templates plus free-text team replies */
-export type MailKind = TemplateKey | "reply";
+export type MailKind = TemplateKey | "reply" | "event_signup" | "round_alert";
 
 export interface EmailTemplate {
   subject: string;

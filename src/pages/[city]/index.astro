@@ -13,6 +13,7 @@
 // As long as fields are missing in cityData.ts, the blueprint shows placeholders.
 
 import BaseLayout     from "../../layouts/BaseLayout.astro";
+import SignupDialog from "../../components/SignupDialog.astro";
 import CityBlueprint  from "../../components/sections/CityBlueprint.astro";
 
 import { cities }     from "../../data/cityData";
@@ -30,4 +31,6 @@ if (!city) return new Response(null, { status: 404 });
   description={`OneAIM ${city.displayName} chapter overview.`}
 >
   <CityBlueprint citySlug={city.slug} />
+
+  <SignupDialog />
 </BaseLayout>

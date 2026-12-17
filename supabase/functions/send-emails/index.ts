@@ -13,7 +13,9 @@ const BREVO_URL = "https://api.brevo.com/v3/smtp/email";
 const MAX_ATTEMPTS = 5;
 const BATCH = 50;
 
-type TemplateKey = "confirmation" | "invite" | "interview_booked" | "rejection" | "acceptance" | "feedback" | "reply";
+type TemplateKey = "confirmation" | "invite" | "interview_booked" | "rejection" | "acceptance" | "feedback";
+// Already written when queued (by the team, or by the database: website sign-ups); sent as is
+const WRITTEN = ["reply", "event_signup", "round_alert"];
 type Tpl = { subject: string; body: string };
 
 // Same defaults as the team portal (portal/src/lib/fields.ts) – used when an
@@ -131,8 +133,9 @@ Deno.serve(async req => {
             .select("title, pipeline, templates, deadline, starts_at, programs(name), locations(name), semesters(label)")
             .eq("id", mail.application_id).single()
         : { data: null };
-      // Team replies may have no application; all other emails need one
-      if (!app && mail.template !== "reply") throw new Error("application not found");
+      // Already written emails may have no application; all others need one
+      const written = WRITTEN.includes(mail.template);
+      if (!app && !written) throw new Error("application not found");
       const { data: sub } = mail.submission_id
         ? await db.from("submissions")
             .select("booking_token, feedback_token, interview_slots(starts_at, duration_min, location, meeting_link)")
@@ -153,12 +156,11 @@ Deno.serve(async req => {
       const a = app as any;
       const program = a?.programs?.name ?? "", location = a?.locations?.name ?? "", semester = a?.semesters?.label ?? "";
       const title = a ? (a.title || `${program} ${location} – ${semester}`) : "";
-      // Team replies: the text written in the portal, sent as is
-      const tpl: Tpl = mail.template === "reply"
+      const tpl: Tpl = written
         ? { subject: mail.subject ?? "", body: mail.body ?? "" }
         : fb
         ? { subject: fb.subject || defaults(a.pipeline).feedback.subject, body: fb.body || defaults(a.pipeline).feedback.body }
-        : { ...defaults(a.pipeline)[mail.template as Exclude<TemplateKey, "reply">], ...(a.templates?.[mail.template] ?? {}) };
+        : { ...defaults(a.pipeline)[mail.template as TemplateKey], ...(a.templates?.[mail.template] ?? {}) };
       // First name(s) as stored in the profile ("Anna Lena"); else the first word of the name
       const { data: who } = await db.from("people").select("first_name").eq("email", String(mail.to_email).toLowerCase()).maybeSingle();
       const vars: Record<string, string> = {
@@ -176,8 +178,8 @@ Deno.serve(async req => {
         "{interview_place}": slot?.location || "Online",
         "{meeting_link}": slot?.meeting_link || "follows in a separate email",
       };
-      const subject = mail.template === "reply" ? tpl.subject : render(tpl.subject, vars);
-      const body = mail.template === "reply" ? tpl.body : render(tpl.body, vars);
+      const subject = written ? tpl.subject : render(tpl.subject, vars);
+      const body = written ? tpl.body : render(tpl.body, vars);
       // Keep replies in the same conversation in the recipient's mail program
       const threadHeaders: Record<string, string> = {};
       if (mail.in_reply_to) threadHeaders["In-Reply-To"] = mail.in_reply_to;

@@ -1,67 +1,72 @@
 ---
 // src/components/sections/WhatsOnBar.astro
 //
-// Slim bar at the very top of the homepage, filled by itself:
-//   • Program (Apply)  – AIM Connect rounds that are open or announced
-//   • Event   (Attend) – the next upcoming event (team area: Website → Events)
-// With only one of them it takes the full width; with neither the bar is left out.
+// Bar at the very top of the homepage, filled by itself. One line each, city first:
+//   • Programs – all open rounds (nearest deadline first; the line opens the form),
+//                then the announced ones ("Tell me": reminder by email)
+//   • Events   – the upcoming events (the line opens the sign-up)
+// Up to MAX lines per side, the rest behind "+ 2 more". With only one side it takes
+// the full width; with neither the bar is left out.
 
-import { cities, cityData } from "../../data/cityData";
-import { getApplicationFor, getCityName, getStatus } from "../../data/applications";
-import { getEventDateLabel, getUpcomingEvents } from "../../data/eventsData";
+import {
+  getApplyLink, getCityName, getOpenApplications, getProgramName, getUpcomingApplications,
+} from "../../data/applications";
+import { getEventCity, getEventDateLabel, getUpcomingEvents, signupAttributes } from "../../data/eventsData";
+
+const MAX = 5;
 
 const fmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 const short = (iso: string) => fmt.format(new Date(iso)).replace("Sept", "Sep");
 
-const rounds = cities
-  .map(c => getApplicationFor(c.slug, "aim-connect"))
-  .filter((r): r is NonNullable<typeof r> => Boolean(r));
-const open = rounds.filter(r => getStatus(r) === "open");
+const programs = [
+  ...getOpenApplications().map(r => ({
+    city: getCityName(r.city), title: getProgramName(r), date: r.deadline ? `until ${short(r.deadline)}` : "open now",
+    action: "Apply", attrs: { href: r.applyUrl },
+  })),
+  ...getUpcomingApplications().map(r => ({
+    city: getCityName(r.city), title: getProgramName(r), date: `opens ${short(r.opensAt)}`,
+    action: "Tell me", attrs: {
+      href: `/${r.city}`, "data-alert-city": r.city, "data-alert-program": r.program,
+      "data-title": `${getProgramName(r)} in ${getCityName(r.city)}`,
+    },
+  })),
+];
 
-/** "Aachen", "Aachen & Munich" or "3 cities" */
-const where = (list: typeof rounds) =>
-  list.length > 2 ? `${list.length} cities` : list.map(r => getCityName(r.city)).join(" & ");
+const events = getUpcomingEvents().map(e => ({
+  city: getEventCity(e), title: e.title,
+  date: e.dateLabel ?? (e.endDate && e.endDate !== e.date ? getEventDateLabel(e).replace(/ \d{4}/g, "") : short(e.date)),
+  action: e.signup || e.registerUrl ? "Sign up" : "Details",
+  attrs: e.signup ? { href: `/events#signup-${e.id}`, ...signupAttributes(e) }
+    : e.registerUrl ? { href: e.registerUrl, target: "_blank", rel: "noopener noreferrer" }
+    : { href: "/events" },
+}));
 
-function applyInfo(): { city: string; text: string } {
-  if (open.length) {
-    const deadlines = [...new Set(open.map(r => r.deadline))].sort();   // without a deadline: last
-    const first = deadlines[0];
-    const until = !first ? "open now" : deadlines.length === 1 ? `open until ${short(first)}` : `first deadline ${short(first)}`;
-    return { city: where(open), text: until };
-  }
-  const opens = rounds.map(r => r.opensAt).sort()[0];
-  return { city: where(rounds.filter(r => r.opensAt === opens)), text: `opens on ${short(opens)}` };
-}
-
-const [event, ...more] = getUpcomingEvents();
-
-const items = [
-  rounds.length > 0 && {
-    kind: "program", label: "Program", action: open.length ? "Apply" : "Learn more", href: "/programs/aim-connect#apply",
-    title: "AIM Connect", ...applyInfo(), more: false,
-  },
-  event && {
-    kind: "event", label: "Event", action: "Attend", href: "#events",
-    title: event.title,
-    city: event.city ? cityData[event.city].displayName : "All cities",
-    text: getEventDateLabel(event),
-    more: more.length > 0 && ` · + ${more.length} more`,
-  },
-].filter(x => !!x);
+const groups = [
+  { kind: "program", one: "Program", many: "Programs", rows: programs, all: getApplyLink() ?? "/#programs" },
+  { kind: "event",   one: "Event",   many: "Events",   rows: events,   all: "/events" },
+].filter(g => g.rows.length > 0);
 ---
 
-{items.length > 0 && (
+{groups.length > 0 && (
   <section class="whats-on" aria-label="What's on">
-    <div class:list={["container", "whats-on__row", items.length === 1 && "whats-on__row--single"]}>
-      {items.map(i => (
-        <a class="whats-on__item" href={i.href}>
-          <span class:list={["whats-on__label", `whats-on__label--${i.kind}`]}>{i.label}</span>
-          <span class="whats-on__body">
-            <span class="whats-on__title">{i.title}</span>
-            <span class="whats-on__text"><strong class="whats-on__city">{i.city}</strong> · {i.text}{i.more && <span class="whats-on__more">{i.more}</span>}</span>
-          </span>
-          <span class="whats-on__action">{i.action} <span class="whats-on__arrow" aria-hidden="true">→</span></span>
-        </a>
+    <div class:list={["container", "whats-on__groups", groups.length === 1 && "whats-on__groups--single"]}>
+      {groups.map(g => (
+        <div class="whats-on__group">
+          <span class:list={["whats-on__label", `whats-on__label--${g.kind}`]}>{g.rows.length > 1 ? g.many : g.one}</span>
+          <ul class="whats-on__list">
+            {g.rows.slice(0, MAX).map(r => (
+              <li>
+                <a class="whats-on__item" {...r.attrs}>
+                  <strong class="whats-on__city">{r.city}</strong>
+                  <span class="whats-on__title">{r.title}</span>
+                  <span class="whats-on__date">{r.date}</span>
+                  <span class="whats-on__action">{r.action} <span class="whats-on__arrow" aria-hidden="true">→</span></span>
+                </a>
+              </li>
+            ))}
+            {g.rows.length > MAX && <li><a class="whats-on__more" href={g.all}>+ {g.rows.length - MAX} more</a></li>}
+          </ul>
+        </div>
       ))}
     </div>
   </section>
@@ -70,65 +75,68 @@ const items = [
 <style>
   .whats-on { background: linear-gradient(90deg, var(--color-brand-blue), var(--color-accent-purple)); color: #fff; }
 
-  .whats-on__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .whats-on__row--single { display: flex; justify-content: center; }
+  .whats-on__groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .whats-on__groups--single { grid-template-columns: minmax(0, 760px); justify-content: center; }
+
+  .whats-on__group { display: flex; align-items: flex-start; gap: 16px; min-width: 0; padding-block: 10px; }
+  .whats-on__group:first-child:not(:last-child) { padding-right: var(--space-6); }
+  .whats-on__group + .whats-on__group { padding-left: var(--space-6); border-left: 1px solid rgba(255, 255, 255, 0.3); }
+
+  .whats-on__label {
+    flex:          none;
+    margin-top:    5px;
+    padding:       3px 12px;
+    border-radius: var(--radius-pill);
+    background:    #fff;
+    font-size:     12px;
+    font-weight:   800;
+  }
+  .whats-on__label--program { color: var(--color-brand-blue); }
+  .whats-on__label--event   { color: var(--color-accent-purple); }
+
+  .whats-on__list { flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; }
 
   .whats-on__item {
-    display:         flex;
-    align-items:     center;
-    gap:             14px;
-    min-width:       0;
-    padding-block:   12px;
-    text-decoration: none;
+    display:               grid;
+    grid-template-columns: 86px minmax(0, 1fr) auto 78px;
+    align-items:           baseline;
+    gap:                   12px;
+    padding-block:         6px;
+    color:                 #fff;
+    font-size:             14px;
+    line-height:           20px;
+    text-decoration:       none;
   }
+  li + li .whats-on__item { border-top: 1px solid rgba(255, 255, 255, 0.16); }
+
+  .whats-on__city   { font-weight: 800; }
+  .whats-on__title  { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .whats-on__date   { font-size: 13px; white-space: nowrap; opacity: 0.9; }
+  .whats-on__action { font-size: 13px; font-weight: 800; white-space: nowrap; text-align: right; }
+  .whats-on__arrow  { display: inline-block; transition: transform var(--transition-fast); }
 
   .whats-on__item:hover { text-decoration: none; }
   .whats-on__item:hover .whats-on__action { text-decoration: underline; text-underline-offset: 3px; }
   .whats-on__item:hover .whats-on__arrow { transform: translateX(3px); }
+  .whats-on__item:focus-visible, .whats-on__more:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
-  .whats-on__item:first-child:not(:last-child) { padding-right: var(--space-6); }
-  .whats-on__item + .whats-on__item { padding-left: var(--space-6); border-left: 1px solid rgba(255, 255, 255, 0.3); }
+  .whats-on__more { display: inline-block; padding-block: 4px; color: #fff; font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 
-  .whats-on__label {
-    flex-shrink:    0;
-    min-width:      82px;
-    padding:        5px 12px;
-    border-radius:  var(--radius-pill);
-    background:     #fff;
-    font-size:      12px;
-    font-weight:    800;
-    letter-spacing: 0.04em;
-    text-align:     center;
+  @media (max-width: 960px) {
+    .whats-on__groups { grid-template-columns: minmax(0, 1fr); }
+    .whats-on__group:first-child:not(:last-child) { padding-right: 0; }
+    .whats-on__group + .whats-on__group { padding-left: 0; border-left: 0; border-top: 1px solid rgba(255, 255, 255, 0.3); }
+    .whats-on__label { min-width: 84px; text-align: center; }
   }
 
-  .whats-on__label--program { color: var(--color-brand-blue); }
-  .whats-on__label--event   { color: var(--color-accent-purple); }
-
-  .whats-on__body { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
-
-  .whats-on__title {
-    font-family:   var(--font-display);
-    font-size:     15px;
-    font-weight:   800;
-    line-height:   1.35;
-    color:         #fff;
-    white-space:   nowrap;
-    overflow:      hidden;
-    text-overflow: ellipsis;
-  }
-
-  .whats-on__text  { font-size: 13px; line-height: 1.4; color: rgba(255, 255, 255, 0.92); }
-  .whats-on__city   { font-size: 14px; font-weight: 800; color: #fff; }
-  .whats-on__action { flex-shrink: 0; font-size: 14px; font-weight: 800; color: #fff; white-space: nowrap; }
-  .whats-on__arrow  { display: inline-block; transition: transform var(--transition-fast); }
-
-  @media (max-width: 760px) {
-    .whats-on__more { display: none; }
-    .whats-on__row { grid-template-columns: minmax(0, 1fr); }
-    .whats-on__item { padding-block: 10px; gap: 12px; }
-    .whats-on__label { min-width: 74px; padding-inline: 8px; }
-    .whats-on__row--single .whats-on__item { flex: 1; }
-    .whats-on__item:first-child:not(:last-child) { padding-right: 0; }
-    .whats-on__item + .whats-on__item { padding-left: 0; border-left: none; border-top: 1px solid rgba(255, 255, 255, 0.3); }
+  /* Phone: label above; title and date share the middle column */
+  @media (max-width: 560px) {
+    .whats-on__group { flex-direction: column; align-items: stretch; gap: 4px; }
+    .whats-on__label { align-self: flex-start; min-width: 0; margin-top: 0; }
+    .whats-on__item  { grid-template-columns: 82px minmax(0, 1fr) auto; gap: 0 10px; align-items: center; }
+    .whats-on__city, .whats-on__action { grid-row: 1 / 3; }
+    .whats-on__action { grid-column: 3; }
+    .whats-on__title { grid-column: 2; grid-row: 1; }
+    .whats-on__date  { grid-column: 2; grid-row: 2; font-size: 12px; line-height: 16px; }
   }
 </style>

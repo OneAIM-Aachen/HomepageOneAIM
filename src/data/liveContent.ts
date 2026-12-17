@@ -38,7 +38,7 @@ function apply(c: any) {
     id: e.slug, title: e.title, date: e.date, endDate: e.end_date ?? undefined, dateLabel: e.date_label ?? undefined,
     city: e.city ?? undefined, location: e.venue ?? undefined, text: e.text ?? undefined,
     image: imageSrc(e.image_url), imageAlt: e.image_alt ?? undefined,
-    registerUrl: e.register_url ?? undefined,
+    signup: e.signup === true, registerUrl: e.register_url ?? undefined,
   })));
   fill(partners, c.partners.filter((p: any) => p.logo_url).map((p: any) => ({
     id: p.slug, type: p.type, name: p.name, onLanding: p.on_landing, logo: imageSrc(p.logo_url)!, website: p.website ?? undefined,

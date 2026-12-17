@@ -70,7 +70,7 @@ function buildConversations(s: State): Conversation[] {
 
 /** Stored text once sent; before that a preview from the template. */
 function outContent(s: State, m: SentEmail): { subject: string; body: string } {
-  if (m.subject || m.type === "reply") return { subject: m.subject, body: m.body };
+  if (m.subject || m.type === "reply" || m.type === "event_signup" || m.type === "round_alert") return { subject: m.subject, body: m.body };
   const app = s.applications.find(a => a.id === m.applicationId);
   const sub = s.submissions.find(x => x.id === m.submissionId);
   if (!app) return { subject: "(application deleted)", body: "" };
@@ -78,7 +78,8 @@ function outContent(s: State, m: SentEmail): { subject: string; body: string } {
   return { subject: renderTemplate(t.subject, app, { name: m.toName }, sub), body: renderTemplate(t.body, app, { name: m.toName }, sub) };
 }
 
-const kindLabel = (m: SentEmail) => (m.type === "reply" ? "Team email" : TEMPLATE_LABEL[m.type]);
+const kindLabel = (m: SentEmail) => (
+  m.type === "reply" ? "Team email" : m.type === "event_signup" ? "Event sign-up" : m.type === "round_alert" ? "“Tell me when it opens”" : TEMPLATE_LABEL[m.type]);
 
 function linkify(text: string) {
   return text.split(/(https?:\/\/\S+)/g).map((part, i) => (i % 2 ? <a href={part} target="_blank" rel="noopener">{part}</a> : part));

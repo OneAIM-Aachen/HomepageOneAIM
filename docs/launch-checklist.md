@@ -1,7 +1,7 @@
 # Launch checklist
 
 **Where we are (17 Dec 2026)**
-- The newest version is only committed locally on `branchLucas`, not pushed: Heidelberg, Events page, news/publications/partners from the team area, the bar at the top, Cloudflare images. `one-aim.org` still shows the old website.
+- The newest version is only committed locally on `branchLucas`, not pushed: Heidelberg, Events page, news/publications/partners from the team area, the bar at the top, Cloudflare images, event sign-up and “Tell me when it opens”. `one-aim.org` still shows the old website.
 - **Before the next push: do 1.1.** The settings of both test sites already contain addresses that don't exist yet, so "Apply" and "Members network" links would break.
 - After the push: **Move images** (1.1b), then the full test (2).
 
@@ -48,6 +48,7 @@ Decide between A and B. In both cases trigger a deploy on `oneaim-test` and `lam
 - [ ] Decide whether network members may see each other's email address and phone number (they do now).
 - [ ] The board reads and approves `/datenschutz` and the consent text on the application form. Both are drafts.
 - [ ] Data processing agreements (AVV/DPA) exist with Netlify, Supabase, Cloudflare and Brevo. The policy says so.
+- [ ] New in section 5: event sign-up and “Tell me when it opens” (part of what the board reads).
 - [ ] People accepted before the new consent text: tell them their profile is visible to other members, or hide their contact details until they agree.
 
 ### 1.4 Sender address (later)
@@ -65,6 +66,8 @@ Until then the current sender and mailbox stay in use. Switching to `application
 - [ ] Apply with a CV → confirmation email → invitation → book a slot → accept → welcome email → set password → see the profile and "My applications".
 - [ ] The same once with a rejection.
 - [ ] Change the email address in "My profile".
+- [ ] Event sign-up: create a test event (team area → Website → Events, Sign-up “On our website”), sign up on the website, get the confirmation, cancel through the link. Check the list in the event. Delete the event.
+- [ ] “Tell me when it opens” for a city and program without a round: confirm through the link in the email, then open a test round there. The email comes within 15 minutes (only between about 8:00 and 21:00). The links in both emails need `apply_url` (1.1).
 - [ ] Feedback round: "Send now", fill in the form.
 - [ ] Invite a team member, set the password, "Forgot password?".
 - [ ] Finance: claim with receipt, approval by a second person, SEPA export.

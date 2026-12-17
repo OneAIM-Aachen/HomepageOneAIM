@@ -2,7 +2,7 @@
 // helpers. Maintained in the team area (Website → Events) and loaded by
 // liveContent(). An event moves from "upcoming" to "past" by its date.
 
-import type { CitySlug } from "./cityData";
+import { cityData, type CitySlug } from "./cityData";
 
 export interface OneAimEvent {
   /** Unique identifier (URL-safe) */
@@ -21,6 +21,9 @@ export interface OneAimEvent {
   text?: string;
   image?: string;
   imageAlt?: string;
+  /** Sign-up in the pop-up on our website (SignupDialog) … */
+  signup?: boolean;
+  /** … or on an external page */
   registerUrl?: string;
 }
 
@@ -52,6 +55,18 @@ export function getEventDateLabel(e: OneAimEvent): string {
   return sameMonth
     ? `${dayOnly.format(a)} to ${dayMonthYear.format(b)}`
     : `${dayMonthYear.format(a)} to ${dayMonthYear.format(b)}`;
+}
+
+export const getEventCity = (e: OneAimEvent): string => (e.city ? cityData[e.city].displayName : "All cities");
+
+/** Attributes that make a button or link open the sign-up pop-up (SignupDialog) */
+export function signupAttributes(e: OneAimEvent) {
+  return {
+    "data-signup-event": e.id,
+    "data-title": e.title,
+    "data-meta": `${getEventCity(e)} · ${getEventDateLabel(e)}`,
+    "data-text": [e.text, e.location && `Where: ${e.location}`].filter(Boolean).join("\n"),
+  };
 }
 
 /** Upcoming events (end ≥ today), earliest first. */

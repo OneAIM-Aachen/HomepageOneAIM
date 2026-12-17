@@ -14,7 +14,7 @@ export interface PublicationRow extends Entry {
 }
 export interface EventRow extends Entry {
   title: string; date: string; end_date: string | null; date_label: string | null; city: string | null; venue: string | null;
-  text: string | null; image_url: string | null; image_alt: string | null; register_url: string | null;
+  text: string | null; image_url: string | null; image_alt: string | null; register_url: string | null; signup: boolean;
 }
 export interface PartnerRow extends Entry {
   name: string; type: "partner" | "sponsor"; on_landing: boolean; logo_url: string | null; website: string | null; sort_order: number;
@@ -25,7 +25,10 @@ export interface Rows {
 export type Table = keyof Rows;
 export type Draft<T extends Table> = Omit<Rows[T], "id" | "slug" | "published"> & Partial<Entry>;
 
+export interface EventSignup { id: string; event_id: string; name: string; email: string; created_at: string }
+
 export interface WebsiteData {
+  signups: EventSignup[];
   website_news: NewsRow[]; website_publications: PublicationRow[]; website_events: EventRow[]; website_partners: PartnerRow[];
   locations: { id: string; name: string }[];
   programs: { id: string; name: string }[];
@@ -37,17 +40,19 @@ function check<T>(r: { data: T; error: unknown }): T {
 }
 
 export async function loadWebsite(): Promise<WebsiteData> {
-  const [news, pubs, events, partners, locations, programs] = await Promise.all([
+  const [news, pubs, events, partners, locations, programs, signups] = await Promise.all([
     supabase.from("website_news").select("*").order("date", { ascending: false }).order("created_at", { ascending: false }),
     supabase.from("website_publications").select("*").order("year", { ascending: false }).order("created_at", { ascending: false }),
     supabase.from("website_events").select("*").order("date", { ascending: false }),
     supabase.from("website_partners").select("*").order("sort_order").order("name"),
     supabase.from("locations").select("id, name").order("sort_order"),
     supabase.from("programs").select("id, name").order("sort_order"),
+    supabase.from("event_signups").select("id, event_id, name, email, created_at").order("created_at"),
   ]);
   return {
     website_news: check(news) ?? [], website_publications: check(pubs) ?? [], website_events: check(events) ?? [],
     website_partners: check(partners) ?? [], locations: check(locations) ?? [], programs: check(programs) ?? [],
+    signups: check(signups) ?? [],
   };
 }
 
@@ -84,4 +89,9 @@ export async function deleteEntry(table: Table, id: string) {
 /** Place in the partner list, 1 = first */
 export async function movePartner(id: string, position: number) {
   check(await supabase.rpc("move_website_partner", { p_id: id, p_position: position }));
+}
+
+/** Takes someone off the list of an event (no email is sent) */
+export async function removeSignup(id: string) {
+  check(await supabase.from("event_signups").delete().eq("id", id));
 }

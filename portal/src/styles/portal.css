@@ -484,6 +484,7 @@ select.input { appearance: none; padding-right: 36px;
 .apply-hero h1 { color: #fff; }
 .apply-hero p { color: rgba(255,255,255,0.86); max-width: 620px; }
 .apply-hero .overline { color: #D9B8FF; }
+.apply-hero__more { align-self: flex-start; color: #fff; font-size: 14px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 
 .facts { display: flex; flex-wrap: wrap; gap: 10px; }
 .fact { background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.22); border-radius: 12px; padding: 8px 14px; font-size: 13px; }
@@ -1004,3 +1005,8 @@ img.receipt { max-height: 340px; background: #fff; }
   position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   padding: 14px 76px 14px 0; background: var(--p-bg);  /* right: room for the bug report button */ border-top: 1px solid var(--p-line);
 }
+
+/* Website → Events: who signed up */
+.web-signups { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow: auto; }
+.web-signups li { display: flex; align-items: center; gap: 4px 14px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--p-line); font-size: 14px; }
+.web-signups li .btn { margin-left: auto; }

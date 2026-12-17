@@ -630,6 +630,7 @@ function defaultScorecards(pipeline: Pipeline): Application["scorecards"] {
 }
 
 export interface PublicApplication extends Application {
+  programId: string;
   phase: "upcoming" | "open" | "closed";
 }
 
@@ -639,7 +640,7 @@ export async function fetchPublishedApplications(): Promise<PublicApplication[]>
   return rows.map(r => ({
     id: r.id, slug: r.slug, title: r.display_title, blueprintName: "", fields: r.fields ?? [],
     tags: { semester: r.semester_label, program: r.program_name, location: r.location_name },
-    pipeline: r.pipeline, published: true, phase: r.phase,
+    pipeline: r.pipeline, published: true, phase: r.phase, programId: r.program_id,
     dates: {
       opensAt: r.opens_at, deadline: r.deadline, interviewsFrom: r.interviews_from ?? undefined,
       interviewsTo: r.interviews_to ?? undefined, decisionBy: r.decision_by ?? undefined, startsAt: r.starts_at ?? undefined,
@@ -690,6 +691,22 @@ export async function fetchPublicTagLists(): Promise<{ locations: string[]; prog
   const { data, error } = await supabase.rpc("public_tag_lists");
   if (error || !data) return { locations: [], programs: [] };
   return data as { locations: string[]; programs: string[] };
+}
+
+/** Event sign-up or "tell me when it opens", from the link in the email */
+export type Signup = { kind: "event"; title: string; date: string; over: boolean } | { kind: "alert"; title: string };
+
+/** Opens the link from the email; for an alert this also confirms the address. */
+export async function openSignup(token: string): Promise<Signup | null> {
+  const { data, error } = await supabase.rpc("get_signup", { p_token: token });
+  if (error || !data) return null;
+  const s = data as Signup;
+  if (s.kind === "alert") check(await supabase.rpc("confirm_round_alert", { p_token: token }));
+  return s;
+}
+
+export async function cancelSignup(token: string): Promise<void> {
+  check(await supabase.rpc("cancel_signup", { p_token: token }));
 }
 
 export async function getBooking(token: string): Promise<Booking | null> {

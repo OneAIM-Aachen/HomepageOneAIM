@@ -5,10 +5,11 @@
 // ("What is OneAIM Options.dc.html", section 9A):
 // gradient surface with two glass cards – students on the left, partners on the right.
 //
-// LINK TARGETS: "Apply for a program" jumps to the program overview of the
-// homepage (#programs), the other buttons to the contact page. Swappable
-// via prop if needed – the application links per city and
-// program are in src/data/applications.ts.
+// LINK TARGETS: "Apply for a program" opens the form or the overview of open
+// applications (getApplyLink); nothing open: the programs on the homepage.
+// The other buttons lead to the contact page.
+
+import { getApplyLink } from "../../data/applications";
 
 interface Props {
   applyHref?: string;
@@ -17,7 +18,7 @@ interface Props {
 }
 
 const {
-  applyHref   = "/#programs",
+  applyHref   = getApplyLink() ?? "/#programs",
   memberHref  = "/contact",
   partnerHref = "/contact",
 } = Astro.props as Props;

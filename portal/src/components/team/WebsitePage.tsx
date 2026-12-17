@@ -10,8 +10,8 @@ import { areaHref } from "../../lib/areas";
 import { fmtDate } from "../../lib/fields";
 import { IMAGE_ACCEPT, imageStatus, imageUrl, moveImages, removeOldImage, uploadImage } from "../../lib/images";
 import {
-  deleteEntry, loadWebsite, movePartner, saveEntry, setPublished,
-  type Draft, type EventRow, type NewsRow, type PartnerRow, type PublicationRow, type Table, type WebsiteData,
+  deleteEntry, loadWebsite, movePartner, removeSignup, saveEntry, setPublished,
+  type Draft, type EventRow, type EventSignup, type NewsRow, type PartnerRow, type PublicationRow, type Table, type WebsiteData,
 } from "../../lib/website";
 
 export default function WebsitePage() {
@@ -107,7 +107,7 @@ function rowsFor(data: WebsiteData, table: Table, city: (id: string) => string, 
   switch (table) {
     case "website_news": return data.website_news.map(n => ({ id: n.id, title: n.title, image: n.image_url, published: n.published, meta: [fmtDate(n.date), ...n.cities.map(city), ...n.programs.map(program)] }));
     case "website_publications": return data.website_publications.map(p => ({ id: p.id, title: p.title, image: p.image_url, published: p.published, meta: [String(p.year), p.kind ?? "", p.authors.join(", ")] }));
-    case "website_events": return data.website_events.map(e => ({ id: e.id, title: e.title, image: e.image_url, published: e.published, meta: [e.date_label ?? fmtDate(e.date), e.city ? city(e.city) : "All cities"] }));
+    case "website_events": return data.website_events.map(e => ({ id: e.id, title: e.title, image: e.image_url, published: e.published, meta: [e.date_label ?? fmtDate(e.date), e.city ? city(e.city) : "All cities", e.signup ? `${data.signups.filter(x => x.event_id === e.id).length} signed up` : ""] }));
     case "website_partners": return data.website_partners.map((p, i) => ({ id: p.id, title: p.name, image: p.logo_url, published: p.published, meta: [`${i + 1}.`, p.type === "sponsor" ? "Sponsor" : "Partner", p.on_landing ? "On the home page" : ""] }));
   }
 }
@@ -352,10 +352,14 @@ function PublicationForm(p: FormProps<PublicationRow>) {
 function EventForm(p: FormProps<EventRow>) {
   const e = useEntry("website_events", p, {
     title: "", date: "", end_date: null, date_label: null, city: null, venue: null, text: null,
-    image_url: null, image_alt: null, register_url: null,
+    image_url: null, image_alt: null, register_url: null, signup: true,
   }, { image: "image_url", folder: d => `events/${d.date.slice(0, 4)}`, name: d => d.title });
   const { d, set } = e;
-  const register = linkProblem(d.register_url);
+  // How people sign up: on our website, through a link (e.g. a partner's event), or not at all
+  const [how, setHow] = useState<"site" | "link" | "none">(d.signup ? "site" : d.register_url ? "link" : "none");
+  const choose = (h: typeof how) => { setHow(h); set({ signup: h === "site", ...(h !== "link" && { register_url: null }) }); };
+  const register = how === "link" && !d.register_url?.trim() ? "Please enter the link." : linkProblem(d.register_url);
+  const signups = p.row ? p.data.signups.filter(x => x.event_id === p.row!.id) : [];
   const endBad = !!d.end_date && d.end_date < d.date;
   const missing = [d.title.trim().length < 3 && "title", !d.date && "date", endBad && "a valid end date", register && "a valid link"].filter((x): x is string => !!x);
   return (
@@ -379,11 +383,60 @@ function EventForm(p: FormProps<EventRow>) {
         <Field label="Description" help="One or two sentences: what it is about, who speaks."><textarea class="input" rows={3} maxLength={600} value={d.text ?? ""} onInput={x => set({ text: x.currentTarget.value })} /></Field>
       </section>
       <section class="card stack">
-        <Field label="Registration link" help="“Register” button until the event is over" error={register}><input class="input" type="url" placeholder="https://…" value={d.register_url ?? ""} onInput={x => set({ register_url: x.currentTarget.value })} /></Field>
+        <div class="field">
+          <span class="field__label">Sign-up</span>
+          <span class="field__help">{how === "site" ? "Name and email on our website, with an automatic confirmation email. Open until the event is over; the list appears here."
+            : how === "link" ? "The button opens this link, e.g. for a partner's event." : "No button: people just come along."}</span>
+          <div class="row" style="gap:6px" role="group" aria-label="Sign-up">
+            {([["site", "On our website"], ["link", "External link"], ["none", "No sign-up"]] as const).map(([k, l]) => (
+              <button type="button" aria-pressed={how === k} class={`chip-btn ${how === k ? "is-active" : ""}`} onClick={() => choose(k)}>{l}</button>
+            ))}
+          </div>
+        </div>
+        {how === "link" && <Field label="Link" required error={register}><input class="input" type="url" placeholder="https://…" value={d.register_url ?? ""} onInput={x => set({ register_url: x.currentTarget.value })} /></Field>}
+      </section>
+      {signups.length > 0 && <Signups list={signups} slug={p.row!.slug} reload={p.reload} />}
+      <section class="card stack">
         <ImageField label="Photo" help="Shown on the event, and afterwards under “Past events”. Landscape works best." url={d.image_url} file={e.file} onFile={e.setFile} onRemove={() => set({ image_url: null })} />
         <Field label="What is on the photo?" help="Read aloud to people who can't see it."><input class="input" maxLength={300} value={d.image_alt ?? ""} onInput={x => set({ image_alt: x.currentTarget.value })} /></Field>
       </section>
     </Frame>
+  );
+}
+
+/** Who signed up for the event: copy addresses, download, remove */
+function Signups({ list, slug, reload }: { list: EventSignup[]; slug: string; reload: () => Promise<void> }) {
+  const download = () => {
+    // Quotes doubled; a leading ' keeps Excel from running names like "=…" as formulas
+    const cell = (v: string) => `"${(/^[=+\-@\t]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`;
+    const csv = "\uFEFF" + [["Name", "Email", "Signed up"], ...list.map(x => [x.name, x.email, fmtDate(x.created_at.slice(0, 10))])].map(r => r.map(cell).join(";")).join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    a.download = `${slug}-sign-ups.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  const remove = async (x: EventSignup) => {
+    if (await confirmDialog({ title: `Remove ${x.name}?`, message: "They are taken off the list. No email is sent.", confirmLabel: "Remove", danger: true })) {
+      await act(async () => { await removeSignup(x.id); await reload(); }, "Removed");
+    }
+  };
+  return (
+    <section class="card stack-s">
+      <div class="row">
+        <h2 style="font-size:1.15rem">{list.length} signed up</h2>
+        <span class="spacer" />
+        <button type="button" class="btn btn--secondary btn--sm" onClick={() => act(() => navigator.clipboard.writeText(list.map(x => x.email).join("; ")), "Email addresses copied")}>Copy emails</button>
+        <button type="button" class="btn btn--secondary btn--sm" onClick={download}>Download (Excel)</button>
+      </div>
+      <ul class="web-signups">
+        {list.map(x => (
+          <li key={x.id}><strong>{x.name}</strong><span class="muted">{x.email}</span>
+            <button type="button" class="btn btn--ghost btn--sm" aria-label={`Remove ${x.name}`} onClick={() => remove(x)}>Remove</button></li>
+        ))}
+      </ul>
+      <p class="muted small">Deleted automatically 3 months after the event. When you email several people, put the addresses in BCC.</p>
+    </section>
   );
 }
 

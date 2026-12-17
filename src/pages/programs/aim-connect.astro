@@ -22,6 +22,8 @@
 //   • None/past   → "Applications starting soon"
 
 import BaseLayout from "../../layouts/BaseLayout.astro";
+import SignupDialog from "../../components/SignupDialog.astro";
+import { getCityName, getOpenApplications } from "../../data/applications";
 import ApplicationCard from "../../components/ApplicationCard.astro";
 import { cities } from "../../data/cityData";
 import {
@@ -34,6 +36,10 @@ import { liveContent } from "../../data/liveContent";
 // Created when opened, with the rounds published in the team area
 export const prerender = false;
 await liveContent(Astro);
+
+// Exactly one open round: the first button opens its form, otherwise it jumps to the cities
+const openRounds = getOpenApplications(undefined, "aim-connect");
+const single = openRounds.length === 1 ? openRounds[0] : undefined;
 
 const dateFmt = new Intl.DateTimeFormat("en-GB", {
   day: "numeric", month: "long", year: "numeric",
@@ -103,7 +109,7 @@ const faqs: { q: string; a: string }[] = [
               engineering and business backgrounds to the HealthTech ecosystem.
             </p>
             <div class="acp__hero-actions">
-              <a class="acp__btn" href="#apply">Apply in your city</a>
+              <a class="acp__btn" href={single?.applyUrl ?? "#apply"}>{single ? `Apply in ${getCityName(single.city)}` : "Apply in your city"}</a>
               <a class="acp__btn acp__btn--ghost" href="#how">How it works ↓</a>
             </div>
           </div>
@@ -346,6 +352,8 @@ const faqs: { q: string; a: string }[] = [
       </div>
     </div>
   </article>
+
+  <SignupDialog />
 </BaseLayout>
 
 <style>

@@ -4,8 +4,8 @@ import type { ComponentChildren } from "preact";
 import type { FormOptions } from "../../lib/types";
 import { useEffect, useState } from "preact/hooks";
 import {
-  bookSlot, fetchFormOptions, fetchPublicTagLists, fetchPublishedApplications, getBooking, getFeedback, submitApplication, submitFeedback,
-  type Booking, type PublicApplication, type PublicFeedback,
+  bookSlot, cancelSignup, fetchFormOptions, fetchPublishedApplications, getBooking, getFeedback, openSignup, submitApplication, submitFeedback,
+  type Booking, type PublicApplication, type PublicFeedback, type Signup,
 } from "../../lib/store";
 import { appTitle, fmtDate, fmtSlot, firstName, formatFee } from "../../lib/fields";
 import { FormRenderer } from "./FormRenderer";
@@ -62,8 +62,6 @@ export function ApplyHome() {
   const { apps, error } = usePublished();
   const [loc, setLoc] = useState(initialFilter("location"));
   const [prog, setProg] = useState(initialFilter("program"));
-  const [tags, setTags] = useState<{ locations: string[]; programs: string[] }>({ locations: [], programs: [] });
-  useEffect(() => { fetchPublicTagLists().then(setTags); }, []);
 
   // Keep the filters in the URL so the page can be linked/shared filtered
   useEffect(() => {
@@ -78,12 +76,12 @@ export function ApplyHome() {
 
   const live = apps.filter(a => a.phase === "open" || a.phase === "upcoming");
   const eq = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-  // All locations/programs from the managed lists (also those without an open round right now)
-  const locations = tags.locations.length ? tags.locations : [...new Set(live.map(a => a.tags.location))].sort();
-  const programs = tags.programs.length ? tags.programs : [...new Set(live.map(a => a.tags.program))].sort();
+  // Only what can be applied for now or soon
+  const locations = [...new Set(live.map(a => a.tags.location))].sort();
+  const programs = [...new Set(live.map(a => a.tags.program))].sort();
   const match = (a: PublicApplication) => (!loc || eq(a.tags.location, loc)) && (!prog || eq(a.tags.program, prog));
-  const open = apps.filter(a => a.phase === "open" && match(a));
-  const soon = apps.filter(a => a.phase === "upcoming" && match(a));
+  const open = apps.filter(a => a.phase === "open" && match(a)).sort((a, b) => a.dates.deadline.localeCompare(b.dates.deadline));
+  const soon = apps.filter(a => a.phase === "upcoming" && match(a)).sort((a, b) => a.dates.opensAt.localeCompare(b.dates.opensAt));
   const filtered = !!(loc || prog);
 
   const chips = (label: string, options: string[], value: string, set: (v: string) => void) => (
@@ -178,6 +176,7 @@ export function ApplyForm() {
           <h1>{appTitle(app)}</h1>
           {app.intro && <p>{app.intro}</p>}
           <Facts app={app} />
+          <a class="apply-hero__more" href={areaHref("site", `/programs/${app.programId}`)} target="_blank" rel="noopener">More about {app.tags.program} ↗</a>
           <div style="height:30px" />
         </div>
         <div class="form-card">
@@ -329,6 +328,44 @@ export function FeedbackPage() {
               }} />
           </div>
         )}
+      </div>
+    </Frame>
+  );
+}
+
+/** Link in the emails for event sign-ups (cancel) and "tell me when it opens" (confirm, remove) */
+export function SignupPage() {
+  const token = useParam("t");
+  const [s, setS] = useState<Signup | null | undefined>(undefined);
+  const [gone, setGone] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => { (token ? openSignup(token) : Promise.resolve(null)).then(setS).catch(() => setS(null)); }, []);
+
+  if (s === undefined) return <Frame><Loading /></Frame>;
+  if (!s || !token) return <Frame><div class="empty">This link is not valid (any more). Your sign-up may already have been removed.</div></Frame>;
+
+  const event = s.kind === "event";
+  const remove = async () => {
+    setBusy(true); setError("");
+    try { await cancelSignup(token); setGone(true); }
+    catch { setError("That didn't work. Please try again."); }
+    setBusy(false);
+  };
+  return (
+    <Frame>
+      <div class="apply-narrow card stack" style="align-items:center;text-align:center;padding:48px 28px;gap:14px">
+        {!gone && <div class="success-icon">✓</div>}
+        <h1>{gone ? (event ? "Sign-up cancelled" : "You're off the list") : event ? "You're signed up" : "You're on the list!"}</h1>
+        <p class="muted" style="max-width:480px">
+          {gone
+            ? event ? <>Thanks for letting us know. We hope to see you at another event.</> : <>We won't email you about {s.title}.</>
+            : event ? <><strong>{s.title}</strong><br />{s.date}</> : <>We'll send you one email as soon as applications open: <strong>{s.title}</strong>.</>}
+        </p>
+        {error && <p class="small" style="color:var(--p-red)" role="alert">{error}</p>}
+        {gone || (event && s.over)
+          ? <a class="btn btn--secondary" href={areaHref("site", event ? "/events" : "/")}>{event ? "See all events" : "To the website"}</a>
+          : <button class="btn btn--secondary" disabled={busy} onClick={remove}>{event ? "Cancel my sign-up" : "Remove me from the list"}</button>}
       </div>
     </Frame>
   );

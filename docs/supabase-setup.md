@@ -29,6 +29,7 @@ The database lives in `supabase/migrations/`:
 | `20261115110000_remove_profile_value.sql` | “Deny” for values entered via “Other” (Settings → lists): removes the value from all profiles |
 | `20261115120000_research_groups_papers.sql` (+ `…130000` rename to publications) | Research groups (managed list like companies: name, institution, aliases; `people.research_groups` = [{group, role, from, to}]) and `people.publications` = [{title, year, url}]: optional form fields, saved to the profile, shown and editable on the network site |
 | `20261217120000_website_content.sql`, `…121000_…import.sql`, `…122000_…departments…sql` | Main website content: tables `website_news`, `website_publications`, `website_events`, `website_partners`, `team_members.on_website`, public read function `website_content()`; one-time import from the former files |
+| `20261220100000_signup_emails_enum.sql`, `…110000_event_signups_and_alerts.sql` | Event sign-up (`event_signups`) and “Tell me when it opens” (`round_alerts`): public functions, emails, spam limits, automatic deletion. Cron jobs `send-round-alerts` and `clean-up-signups` |
 
 ## Who can do what
 
