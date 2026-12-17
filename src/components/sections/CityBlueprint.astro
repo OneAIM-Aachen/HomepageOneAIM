@@ -134,6 +134,7 @@ const introHeading   = db?.introHeading ?? `Rooted in ${city}, part of something
 const introText      = db?.introText;
 const introImage     = props.introImage     ?? db?.introImage;
 const advisor        = db?.advisor;
+const Avatar         = advisor?.linkedIn ? "a" : "div";
 // Initials of first and last name, without titles ("Prof. Jane Doe, MSc" → "JD")
 const advisorInitials = advisor?.name.split(",")[0].split(" ").filter(w => !w.endsWith("."))
   .map(w => w[0]).filter((_, i, a) => i === 0 || i === a.length - 1).join("");
@@ -330,9 +331,22 @@ const resolvedNews = news ?? (cityNews.length
       {advisor && (
         <section class="bp__advisor" aria-labelledby="bp-advisor">
           <div class="bp__advisor-line">
-            {advisor.photo
-              ? <img class="bp__advisor-photo" src={advisor.photo} alt={advisor.name} loading="lazy" decoding="async" />
-              : <span class="bp__advisor-photo bp__advisor-initials" aria-hidden="true">{advisorInitials}</span>}
+            {/* Photo with a LinkedIn badge; the whole photo is the link */}
+            <Avatar class="bp__advisor-avatar" {...(advisor.linkedIn ? {
+              href: advisor.linkedIn, target: "_blank", rel: "noopener noreferrer",
+              "aria-label": `${advisor.name} on LinkedIn (opens in a new tab)`,
+            } : {})}>
+              {advisor.photo
+                ? <img class="bp__advisor-photo" src={advisor.photo} alt={advisor.linkedIn ? "" : advisor.name} loading="lazy" decoding="async" />
+                : <span class="bp__advisor-photo bp__advisor-initials" aria-hidden="true">{advisorInitials}</span>}
+              {advisor.linkedIn && (
+                <span class="bp__advisor-badge">
+                  <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false">
+                    <path fill="currentColor" d="M20.45 20.45h-3.55v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.36V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.56V9h3.56v11.45z"/>
+                  </svg>
+                </span>
+              )}
+            </Avatar>
             <div class="bp__advisor-copy">
               <p class="bp__overline">Academic advisor</p>
               <h3 id="bp-advisor" class="bp__advisor-name">{advisor.name}</h3>
@@ -340,14 +354,6 @@ const resolvedNews = news ?? (cityNews.length
             <div class="bp__advisor-affiliations">
               {advisor.affiliations.map(a => <p>{a}</p>)}
             </div>
-            {advisor.linkedIn && (
-              <a class="bp__advisor-linkedin" href={advisor.linkedIn} target="_blank" rel="noopener noreferrer"
-                 aria-label={`${advisor.name} on LinkedIn (opens in a new tab)`}>
-                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
-                  <path fill="currentColor" d="M20.45 20.45h-3.55v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.36V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.56V9h3.56v11.45z"/>
-                </svg>
-              </a>
-            )}
           </div>
         </section>
       )}
@@ -622,7 +628,8 @@ const resolvedNews = news ?? (cityNews.length
     padding-block: 20px;
   }
 
-  .bp__advisor-photo { flex: none; width: 72px; height: 72px; border-radius: 50%; object-fit: cover; }
+  .bp__advisor-avatar { position: relative; flex: none; text-decoration: none; }
+  .bp__advisor-photo  { display: block; width: 84px; height: 84px; border-radius: 50%; object-fit: cover; }
 
   .bp__advisor-initials {
     display:         flex;
@@ -640,20 +647,23 @@ const resolvedNews = news ?? (cityNews.length
   .bp__advisor-affiliations   { flex: 1.1 1 0; display: flex; flex-direction: column; gap: 4px; }
   .bp__advisor-affiliations p { font-size: 14px; line-height: 1.5; }
 
-  .bp__advisor-linkedin {
-    flex:            none;
-    display:         inline-flex;
+  .bp__advisor-badge {
+    position:        absolute;
+    right:           -4px;
+    bottom:          -2px;
+    display:         flex;
     align-items:     center;
     justify-content: center;
-    width:           36px;
-    height:          36px;
+    width:           30px;
+    height:          30px;
+    border:          2px solid #fff;
     border-radius:   50%;
     background:      var(--color-brand-blue);
     color:           #fff;
-    transition:      background var(--transition-fast);
+    transition:      background var(--transition-fast), transform var(--transition-fast);
   }
 
-  .bp__advisor-linkedin:hover { background: var(--color-brand-blue-dark); }
+  .bp__advisor-avatar:hover .bp__advisor-badge { background: var(--color-brand-blue-dark); transform: scale(1.1); }
 
   /* ── ③ Programs ───────────────────────────────────────────── */
   .bp__more { font-size: 14px; font-weight: var(--fw-bold); color: var(--color-brand-blue); }
@@ -768,11 +778,11 @@ const resolvedNews = news ?? (cityNews.length
     .bp__intro { grid-template-columns: minmax(0, 1fr); }
   }
 
-  /* Narrow: affiliations below the name, icon stays on the right */
+  /* Narrow: affiliations below the name */
   @media (max-width: 760px) {
-    .bp__advisor-line         { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 16px; }
-    .bp__advisor-photo        { width: 64px; height: 64px; }
-    .bp__advisor-affiliations { grid-column: 2 / -1; grid-row: 2; }
+    .bp__advisor-line         { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 8px 20px; }
+    .bp__advisor-photo        { width: 68px; height: 68px; }
+    .bp__advisor-affiliations { grid-column: 2; }
   }
 
   @media (max-width: 560px) {
