@@ -345,35 +345,26 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
     transition:    background var(--transition-fast);
   }
   .site-header__apply:hover { background: var(--color-brand-blue-dark); }
-  .site-header__apply-label { position: relative; display: inline-block; transition: transform 0.2s ease-out; }
+  .site-header__apply-label { position: relative; }
 
   /* While the banner is open the button is a folder tab of it: rounded at the top,
-     curving out into the banner at the bottom (the mask), in the banner's colour at
-     this spot (--banner-w and --tab-x from the script below). Closed, the tab is
-     clipped to the round button. */
+     curving out into the banner at the bottom (outline from the script below), in the banner's colour at
+     this spot (--banner-w and --tab-x). It fades in and out
+     together with the banner. */
   .site-header__tab {
     --out:               10px;   /* wider than the button, per side */
-    --curve:             14px;
-    --corner:            16px;
+    --curve:             16px;
     position:            absolute;
-    inset:               -7px calc(-1 * (var(--out) + var(--curve))) calc((var(--header-height) - 36px) / -2 - 1px);
+    inset:               -10px calc(-1 * (var(--out) + var(--curve))) calc((var(--header-height) - 36px) / -2 - 1px);
     background:          linear-gradient(90deg, var(--color-brand-blue), var(--color-accent-purple)) no-repeat calc(-1 * var(--tab-x, 85vw)) 0 / var(--banner-w, 100vw) 100%;
-    mask:
-      radial-gradient(circle at 0 0, transparent var(--curve), #000 calc(var(--curve) + 0.5px)) left bottom / calc(var(--curve) + 0.5px) var(--curve) no-repeat,
-      radial-gradient(circle at 100% 0, transparent var(--curve), #000 calc(var(--curve) + 0.5px)) right bottom / calc(var(--curve) + 0.5px) var(--curve) no-repeat,
-      radial-gradient(circle at 100% 100%, #000 var(--corner), transparent calc(var(--corner) + 0.5px)) var(--curve) 0 / calc(var(--corner) + 0.5px) calc(var(--corner) + 0.5px) no-repeat,
-      radial-gradient(circle at 0 100%, #000 var(--corner), transparent calc(var(--corner) + 0.5px)) calc(100% - var(--curve)) 0 / calc(var(--corner) + 0.5px) calc(var(--corner) + 0.5px) no-repeat,
-      linear-gradient(#000, #000) center top / calc(100% - 2 * (var(--curve) + var(--corner))) 100% no-repeat,
-      linear-gradient(#000, #000) center bottom / calc(100% - 2 * var(--curve)) calc(100% - var(--corner)) no-repeat;
-    clip-path:           inset(7px calc(var(--out) + var(--curve)) calc((var(--header-height) - 36px) / 2 + 1px) round 18px);
+    clip-path:           inset(0 var(--curve) round 20px 20px 0 0);   /* until the script has drawn the outline */
     opacity:             0;
     pointer-events:      none;
-    transition:          clip-path 0.2s ease-out, opacity 0.12s ease-out;
+    transition:          opacity 0.1s linear;
   }
-  .site-header__apply.is-joined .site-header__tab { clip-path: inset(0 round 0); opacity: 1; }
-  .site-header__apply.is-joined .site-header__apply-label { transform: translateY(3px); }
+  .site-header__apply.is-joined .site-header__tab { opacity: 1; }
   .site-header:has(.is-joined) { box-shadow: none; }
-  @media (prefers-reduced-motion: reduce) { .site-header__tab, .site-header__apply-label { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .site-header__tab { transition: none; } }
 
   /* The banner, dropping down from the menu bar */
   .site-header__panel {
@@ -385,7 +376,7 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
     overflow-y:          auto;
     overscroll-behavior: contain;
     box-shadow:          0 16px 40px rgba(6, 10, 30, 0.22);
-    animation:           panel-down 0.26s ease-out 0.08s both;
+    animation:           panel-down 0.24s ease-out;
   }
   @keyframes panel-down { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 -60px 0); } }
   @media (prefers-reduced-motion: reduce) { .site-header__panel { animation: none; } }
@@ -542,6 +533,7 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
   // Homepage: the banner at the top of the page, which the button can fold away
   const banner = document.querySelector<HTMLElement>("main .whats-on");
   let bannerShown = !!banner;   // in view and not folded away
+  let folded = false;
   let panelOpen = false;
 
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -557,32 +549,31 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
   function setPanel(open: boolean, instant = false) {
     if (!applyPanel || open === panelOpen) return;
     panelOpen = open;
+    joinButton();
     applyPanel.getAnimations().forEach(a => a.cancel());
-    if (open) {
-      applyPanel.hidden = false;
-      joinButton();
-    } else if (instant) {
-      applyPanel.hidden = true;
-      joinButton();
+    if (open || instant) {
+      applyPanel.hidden = !open;
     } else {
-      applyPanel.animate({ clipPath: ["inset(0 0 0 0)", "inset(0 0 100% 0)"] }, motion(180)).onfinish = () => {
+      applyPanel.animate({ clipPath: ["inset(0 0 0 0)", "inset(0 0 100% 0)"] }, motion(200)).onfinish = () => {
         applyPanel.hidden = true;
-        joinButton();   // the tab turns back into the button last
       };
     }
   }
 
   function foldBanner(fold: boolean) {
     if (!banner) return;
+    const from = banner.offsetHeight;   // also when clicked again halfway
+    banner.getAnimations().forEach(a => a.cancel());
     banner.hidden = false;
     banner.style.overflow = "hidden";
-    const height = ["0px", `${banner.scrollHeight}px`];
+    folded = fold;
     bannerShown = !fold;
-    if (!fold) joinButton();
-    banner.getAnimations().forEach(a => a.cancel());
-    banner.animate({ height: fold ? height.reverse() : height }, motion(260)).onfinish = () => {
+    joinButton();
+    banner.animate({ height: [`${from}px`, `${fold ? 0 : banner.scrollHeight}px`] }, motion(240)).onfinish = () => {
+      if (folded !== fold) return;   // clicked again meanwhile
       banner.hidden = fold;
       banner.style.overflow = "";
+      bannerShown = !fold && banner.getBoundingClientRect().bottom > 88;   // scrolled on meanwhile?
       joinButton();
     };
   }
@@ -592,16 +583,21 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
     else if (panelOpen) setPanel(false);
     else {
       closeMenu();
-      if (banner?.hidden && window.scrollY < 40) foldBanner(false);
+      if (folded && window.scrollY < 40) foldBanner(false);
       else setPanel(true);
     }
   });
 
   // The button continues the banner's gradient, so it needs its own position in it
   if (applyToggle) {
+    const tab = applyToggle.querySelector<HTMLElement>(".site-header__tab")!;
     const place = () => {
       applyToggle.style.setProperty("--banner-w", `${document.documentElement.clientWidth}px`);
-      applyToggle.style.setProperty("--tab-x", `${applyToggle.querySelector(".site-header__tab")!.getBoundingClientRect().left}px`);
+      const { left, width: w, height: h } = tab.getBoundingClientRect();
+      applyToggle.style.setProperty("--tab-x", `${left}px`);
+      // One outline: c = curve at the bottom, r = corner at the top (starts gently, so no visible kink)
+      const c = parseFloat(getComputedStyle(tab).getPropertyValue("--curve")), r = 26;
+      tab.style.clipPath = `path("M0 ${h}C${c * 0.65} ${h} ${c} ${h - c * 0.35} ${c} ${h - c}V${r}C${c} ${r * 0.3} ${c + r * 0.3} 0 ${c + r} 0H${w - c - r}C${w - c - r * 0.3} 0 ${w - c} ${r * 0.3} ${w - c} ${r}V${h - c}C${w - c} ${h - c * 0.35} ${w - c * 0.65} ${h} ${w} ${h}Z")`;
     };
     const sizes = new ResizeObserver(place);
     sizes.observe(applyToggle);
@@ -623,7 +619,7 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
   // Homepage: once the banner has scrolled away the button is a normal button again
   if (banner) {
     new IntersectionObserver(entries => {
-      if (banner.hidden || banner.getAnimations().length) return;
+      if (folded || banner.getAnimations().length) return;
       bannerShown = entries[entries.length - 1].isIntersecting;
       if (bannerShown) setPanel(false, true);
       joinButton();
