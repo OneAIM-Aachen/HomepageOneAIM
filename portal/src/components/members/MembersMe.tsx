@@ -5,7 +5,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { fetchFormOptions } from "../../lib/store";
 import { fetchMyApplications, requestEmailChange, updateMe, uploadMemberPhoto, type Member, type MyApplication } from "../../lib/members";
-import { DEGREE_OPTIONS, fmtDate, SEMESTER_OPTIONS } from "../../lib/fields";
+import { DEGREE_OPTIONS, fmtDate } from "../../lib/fields";
 import type { FormOptions } from "../../lib/types";
 import { ProfileDrawer } from "../network/Profile";
 import { MembersShell } from "./MembersShell";
@@ -24,7 +24,7 @@ export default function MembersMe() {
 function Me({ me, reload }: { me: Member; reload: () => void }) {
   const initial = {
     phone: me.phone ?? "", linkedin: me.linkedin ?? "", universities: me.universities, studyPrograms: me.studyPrograms,
-    companies: me.companies, researchGroups: me.researchGroups, publications: me.publications, semester: me.semester ?? "", degree: me.degree ?? "",
+    companies: me.companies, researchGroups: me.researchGroups, publications: me.publications, degree: me.degree ?? "",
   };
   const [d, setD] = useState(initial);
   const [options, setOptions] = useState<FormOptions>({ universities: [], studyPrograms: [], companies: [] });
@@ -92,11 +92,6 @@ function Me({ me, reload }: { me: Member; reload: () => void }) {
           <PublicationsInput value={d.publications} onChange={v => setD({ ...d, publications: v })} />
         </div>
         <div class="grid-2">
-          <Field label="Semester">
-            <select class="input" value={d.semester} onChange={e => setD({ ...d, semester: e.currentTarget.value })}>
-              <option value="">–</option>{SEMESTER_OPTIONS.map(x => <option>{x}</option>)}
-            </select>
-          </Field>
           <Field label="Degree level">
             <select class="input" value={d.degree} onChange={e => setD({ ...d, degree: e.currentTarget.value })}>
               <option value="">–</option>{DEGREE_OPTIONS.map(x => <option>{x}</option>)}

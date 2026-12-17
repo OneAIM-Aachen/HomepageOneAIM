@@ -49,7 +49,7 @@ export function ProfileDrawer({ r, onClose, foot }: { r: NetworkProfile; onClose
   ];
   const studies: [string, string | undefined][] = [
     ["University affiliations", r.universities.join(", ") || undefined], ["Study programs", r.studyPrograms.join(", ") || undefined],
-    ["Semester", r.semester], ["Degree level", r.degree],
+    ["Degree level", r.degree],
   ];
   const programs = r.participations.filter(x => !x.event);
   const events = r.participations.filter(x => x.event);
