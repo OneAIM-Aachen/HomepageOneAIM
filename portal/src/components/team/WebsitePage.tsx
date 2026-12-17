@@ -407,7 +407,7 @@ function EventForm(p: FormProps<EventRow>) {
         </div>
         {how === "link" && <Field label="Link" required error={register}><input class="input" type="url" placeholder="https://…" value={d.register_url ?? ""} onInput={x => set({ register_url: x.currentTarget.value })} /></Field>}
       </section>
-      {signups.length > 0 && <Signups list={signups} slug={p.row!.slug} reload={p.reload} />}
+      {p.row && (how === "site" || signups.length > 0) && <Signups list={signups} slug={p.row.slug} reload={p.reload} />}
       <section class="card stack">
         <ImageField label="Photo" help="Shown on the event, and afterwards under “Past events”. Landscape works best." url={d.image_url} file={e.file} onFile={e.setFile} onRemove={() => set({ image_url: null })} />
         <Field label="What is on the photo?" help="Read aloud to people who can't see it."><input class="input" maxLength={300} value={d.image_alt ?? ""} onInput={x => set({ image_alt: x.currentTarget.value })} /></Field>
@@ -438,9 +438,10 @@ function Signups({ list, slug, reload }: { list: EventSignup[]; slug: string; re
       <div class="row">
         <h2 style="font-size:1.15rem">{list.length} signed up</h2>
         <span class="spacer" />
-        <button type="button" class="btn btn--secondary btn--sm" onClick={() => act(() => navigator.clipboard.writeText(list.map(x => x.email).join("; ")), "Email addresses copied")}>Copy emails</button>
-        <button type="button" class="btn btn--secondary btn--sm" onClick={download}>Download (Excel)</button>
+        <button type="button" class="btn btn--secondary btn--sm" disabled={!list.length} onClick={() => act(() => navigator.clipboard.writeText(list.map(x => x.email).join("; ")), "Email addresses copied")}>Copy emails</button>
+        <button type="button" class="btn btn--secondary btn--sm" disabled={!list.length} onClick={download}>Download (Excel)</button>
       </div>
+      {!list.length && <p class="muted">Nobody is on the list at the moment.</p>}
       <ul class="web-signups">
         {list.map(x => (
           <li key={x.id}><strong>{x.name}</strong><span class="muted">{x.email}</span>
