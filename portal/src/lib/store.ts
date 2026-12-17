@@ -26,7 +26,7 @@ import { areaUrl } from "./areas";
 // ── State ────────────────────────────────────────────────────────────────
 
 const EMPTY: State = {
-  team: [], scorecards: [], posts: [], networkAccounts: {}, departments: [], tagLists: { semesters: [], programs: [], locations: [] },
+  team: [], scorecards: [], posts: [], networkAccounts: {}, departments: [], tagLists: { semesters: [], programs: [], locations: [], websiteLocations: [] },
   blueprints: [], applications: [], submissions: [], feedbacks: [], feedbackResponses: [], people: [], outbox: [], inbox: [], mailbox: null,
   universities: [], studyPrograms: [], companies: [],
 };
@@ -183,7 +183,7 @@ export async function loadAll(): Promise<void> {
   const [programs, locations, semesters, members, departments, memberStatus, roles, netAccounts, posts, blueprints, apps, slots, people, subs, comments, history, mails, inbox, mailbox, unis, studyProgs, companyList, reviewers, scoreRows, scorecardRows, feedbackForms, feedbackRows] =
     await Promise.all([
       supabase.from("programs").select("id, name").order("sort_order"),
-      supabase.from("locations").select("id, name").order("sort_order"),
+      supabase.from("locations").select("id, name, on_website").order("sort_order"),
       supabase.from("semesters").select("id, label, term, start_year").order("start_year").order("term", { ascending: false }),
       supabase.from("team_members").select("*").order("name"),
       supabase.from("team_departments").select("*").order("sort_order").order("name"),
@@ -261,7 +261,7 @@ export async function loadAll(): Promise<void> {
     departments: (check(departments) as any[]).map(d => ({
       id: d.id, city: label(maps.location, d.location_id), name: d.name, order: d.sort_order,
     }) as Department),
-    tagLists: { programs: P.map(p => p.name), locations: L.map(l => l.name), semesters: S.map(s => s.label) },
+    tagLists: { programs: P.map(p => p.name), locations: L.map(l => l.name), websiteLocations: L.filter(l => l.on_website).map(l => l.name), semesters: S.map(s => s.label) },
     blueprints: (check(blueprints) as any[]).map(b => ({
       id: b.id, kind: b.kind ?? "application", name: b.name, description: b.description, fields: b.fields ?? [], updatedAt: b.updated_at,
     })),
@@ -383,7 +383,7 @@ export async function changePassword(password: string) {
 
 // ── Tags ─────────────────────────────────────────────────────────────────
 
-export type TagListKey = keyof State["tagLists"];
+export type TagListKey = Exclude<keyof State["tagLists"], "websiteLocations">;
 
 const slugify = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "")
   .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
@@ -400,6 +400,12 @@ export async function addTag(list: TagListKey, value: string) {
     const table = list === "programs" ? "programs" : "locations";
     check(await supabase.from(table).insert({ id: slugify(v), name: v, sort_order: state.tagLists[list].length + 1 }));
   }
+  await loadAll();
+}
+
+/** Shows a city on one-aim.org or hides it (page, map, menu, team, rounds) */
+export async function setCityOnWebsite(city: string, on: boolean) {
+  check(await supabase.from("locations").update({ on_website: on }).eq("id", cityKey(city)));
   await loadAll();
 }
 

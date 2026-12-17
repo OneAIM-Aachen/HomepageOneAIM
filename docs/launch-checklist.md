@@ -20,7 +20,7 @@ First make the test sites complete (parts 1–3), then switch to the real addres
 - [ ] Team area → Website → **Move images**. Afterwards the files in `public/images/team`, `news`, `events`, `publications` and the partner logos that `cityData.ts` doesn't use can be deleted from the repository (only once the **live** site runs the new version: it still uses them).
 
 ### 1.1c Heidelberg
-- [ ] Complete the draft in `src/data/cityData.ts` (texts, universities, Instagram, email), add Heidelberg in team area → Settings → Locations, and to the privacy policy and imprint.
+- [ ] Complete the draft in `src/data/cityData.ts` (texts, universities, Instagram, email), add it to the privacy policy and imprint, then switch it on: team area → Settings → Locations. Until then it is hidden.
 
 ### 1.2 Supabase
 - [ ] Authentication → Sign In / Providers → "Allow new users to sign up" **off**.

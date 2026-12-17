@@ -542,7 +542,8 @@ export const cityData: Record<CitySlug, CityData> = {
     instagramHref: "https://www.instagram.com/oneaim.frankfurt/",
     contactEmail:  "frankfurt@one-aim.org",
   },
-  // DRAFT – still needed before this goes live: founding story, universities with
+  // DRAFT, hidden on the website until switched on in the team area (Settings → Locations).
+  // Still needed: founding story, universities with
   // logos, Instagram, email address, own photo for AIM Connect, first partners.
   heidelberg: {
     slug:        "heidelberg",
@@ -584,18 +585,8 @@ export const cityData: Record<CitySlug, CityData> = {
   },
 };
 
-/** All locations as an array – order = order in the dropdown. */
+/**
+ * The cities shown on the website, in the order of the dropdown. Which ones is
+ * set in the team area (Settings → Locations); liveContent() keeps this list up to date.
+ */
 export const cities: CityData[] = Object.values(cityData);
-
-/** Look up a single location (undefined for an unknown slug). */
-export function getCity(slug: CitySlug): CityData {
-  return cityData[slug];
-}
-
-/** Static paths for /[city] – one page per entry above. */
-export function getCityStaticPaths() {
-  return cities.map(city => ({
-    params: { city: city.slug },
-    props:  { city },
-  }));
-}

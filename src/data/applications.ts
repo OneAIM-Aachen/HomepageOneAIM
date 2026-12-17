@@ -7,9 +7,8 @@
 // This file holds the round type and the helpers the pages use to show rounds:
 // status (upcoming / open / closed, computed from the dates), labels, deadlines.
 
-import type { CitySlug } from "./cityData";
+import { cities, cityData, type CitySlug } from "./cityData";
 import { getProgram } from "./programs";
-import { locationItems } from "../components/navigation/navData";
 
 export type ApplicationStatus = "upcoming" | "open" | "closed";
 
@@ -114,9 +113,9 @@ export function getTermLabel(app: Application): string {
     : `SS ${yy(app.year)}`;
 }
 
-/** Display name of the location – from navData, so it lives only there. */
+/** Display name of the location. */
 export function getCityName(city: CitySlug): string {
-  return locationItems.find(l => l.href === `/${city}`)?.label ?? city;
+  return cityData[city]?.displayName ?? city;
 }
 
 /** Display name of the program – from programs.ts, so it lives only there. */
@@ -243,12 +242,10 @@ const APPLY_URL = env("PUBLIC_APPLY_URL")?.trim().replace(/\/$/, "");
 const SUPABASE_URL = env("PUBLIC_SUPABASE_URL")?.trim().replace(/\/$/, "");
 const SUPABASE_KEY = env("PUBLIC_SUPABASE_ANON_KEY")?.trim();
 
-const KNOWN_CITIES = new Set(locationItems.map(l => l.href.replace(/^\//, "")));
-
 /* eslint-disable @typescript-eslint/no-explicit-any */
 function fromDatabase(r: any): Application | undefined {
   const term = /^(WS|SS)\s*(\d{2})/.exec(r.semester_label ?? "");
-  if (!term || !KNOWN_CITIES.has(r.location_id) || !getProgram(r.program_id)) return undefined;
+  if (!term || !(r.location_id in cityData) || !getProgram(r.program_id)) return undefined;
   return {
     id: `db-${r.slug}`,
     city: r.location_id as CitySlug,
@@ -313,7 +310,8 @@ export async function liveRounds(astro?: { response: { headers: Headers } }): Pr
       if (!cache) return;
     }
   }
-  const live = cache.rounds;
+  // Only cities that are shown on the website
+  const live = cache.rounds.filter(a => cities.some(c => c.slug === a.city));
   if (!astro?.response.headers.has("X-OneAIM-Rounds")) note(`ok; ${live.length} published`);
   applications.splice(0, applications.length, ...live);
 }

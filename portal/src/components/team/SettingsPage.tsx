@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Account } from "../../lib/types";
 import {
-  addCompany, addStudyProgram, addTag, addUniversity, changePassword, loadEmailSettings, mergeProfileValue, removeListEntry, removeProfileValue, removeTag,
+  addCompany, addStudyProgram, addTag, addUniversity, changePassword, loadEmailSettings, mergeProfileValue, removeListEntry, removeProfileValue, removeTag, cityKey, setCityOnWebsite,
   saveEmailSettings, sendQueuedNow, useStore, type EmailSettings, type ListKind, type TagListKey,
 } from "../../lib/store";
 import { TeamShell, PageHead } from "./TeamShell";
 import { act, confirmDialog, Field } from "../ui/Ui";
 import { IconX } from "../ui/Icons";
+import { cityData } from "../../../../src/data/cityData";
 import { ListPicker, type PickerOption } from "../apply/ListPicker";
 
 export default function SettingsPage() {
@@ -18,6 +19,33 @@ const LISTS: { key: TagListKey; label: string; help: string; placeholder: string
   { key: "programs", label: "Programs", help: "Programs applications can be tagged with.", placeholder: "e.g. AIM Science" },
   { key: "locations", label: "Locations", help: "Cities with a OneAIM chapter.", placeholder: "e.g. Berlin" },
 ];
+
+/** Which cities one-aim.org shows. The page itself is in the website's code (src/data/cityData.ts). */
+function CitySwitches() {
+  const { locations, websiteLocations } = useStore(s => s.tagLists);
+  const change = async (city: string, on: boolean) => {
+    if (!(await confirmDialog(on
+      ? { title: `Show ${city} on one-aim.org?`, message: "Its page, team and application rounds become public within about 5 minutes.", confirmLabel: "Show" }
+      : { title: `Hide ${city} on one-aim.org?`, message: "Its page, map pin, team, events and application rounds disappear from the website within about 5 minutes. Nothing is deleted, and application links keep working.", confirmLabel: "Hide" }))) return;
+    act(() => setCityOnWebsite(city, on), on ? `${city} is shown on one-aim.org` : `${city} is hidden on one-aim.org`);
+  };
+  return (
+    <div class="stack-s" style="margin-bottom:6px">
+      <strong class="small">Show on one-aim.org</strong>
+      {locations.map(city => {
+        const on = websiteLocations.includes(city), page = cityKey(city) in cityData;
+        return (
+          <label key={city} class="demo-switch publish-switch" style="margin:0;padding:4px 0">
+            {/* Switched by the confirmation, not by the click itself */}
+            <input type="checkbox" role="switch" checked={on} disabled={!page && !on} onClick={e => { e.preventDefault(); change(city, !on); }} />
+            <span class="demo-switch__track" aria-hidden="true"><span /></span>
+            <span>{city}{!page && <span class="muted small"> (no page yet)</span>}</span>
+          </label>
+        );
+      })}
+    </div>
+  );
+}
 
 function Settings({ acc }: { acc: Account }) {
   const s = useStore(x => x);
@@ -52,6 +80,7 @@ function Settings({ acc }: { acc: Account }) {
                   </span>
                 ))}
               </div>
+              {l.key === "locations" && <CitySwitches />}
               <form class="row" style="flex-wrap:nowrap" onSubmit={async e => {
                 e.preventDefault();
                 const v = drafts[l.key];

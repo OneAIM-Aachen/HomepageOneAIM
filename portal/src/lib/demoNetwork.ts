@@ -43,7 +43,7 @@ export function profilesFromState(s: State): NetworkProfile[] {
  */
 export function demoProfiles(tags: { locations: string[]; programs: string[] }, hasRealTeam: boolean): NetworkProfile[] {
   const empty: State = {
-    team: [], scorecards: [], posts: [], networkAccounts: {}, departments: [], tagLists: { ...tags, semesters: [] },
+    team: [], scorecards: [], posts: [], networkAccounts: {}, departments: [], tagLists: { ...tags, semesters: [], websiteLocations: [] },
     blueprints: [], applications: [], submissions: [], feedbacks: [], feedbackResponses: [], people: [], outbox: [], inbox: [], mailbox: null,
     universities: [], studyPrograms: [], companies: [],
   };

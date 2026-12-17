@@ -7,6 +7,10 @@
 // per section, sub-items as <h3> or lists.
 
 import LegalLayout from "../layouts/LegalLayout.astro";
+import { liveContent } from "../data/liveContent";
+// Created when opened: the menu and the cities come from the team area (see data/liveContent.ts)
+export const prerender = false;
+await liveContent(Astro);
 ---
 
 <LegalLayout

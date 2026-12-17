@@ -15,7 +15,7 @@
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { getSortedNews, getNewsYears } from "../../data/newsData";
 import { liveContent } from "../../data/liveContent";
-import { locationItems } from "../../components/navigation/navData";
+import { getLocationItems } from "../../components/navigation/navData";
 import { programs } from "../../data/programs";
 
 // Created when opened, with the content from the team area (see data/liveContent.ts)
@@ -29,8 +29,8 @@ const archive = rest.slice(3);
 const years   = getNewsYears();
 
 // Only for labeling the city chips on the cards. The cities come from
-// navData.locationItems so that a chapter is named the same everywhere.
-const cityFilters = locationItems.map(item => ({
+// navData (getLocationItems) so that a chapter is named the same everywhere.
+const cityFilters = getLocationItems().map(item => ({
   slug:  item.href.replace(/^\//, ""),
   label: item.label,
 }));

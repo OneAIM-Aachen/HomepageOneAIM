@@ -7,6 +7,7 @@ shows on the website within about 5 minutes:
 |---|---|
 | News, publications, events, partners and sponsors | **Website** |
 | Team list (names, photos, roles, LinkedIn) | **Team overview** → open a person; “Show on one-aim.org” |
+| Which cities are shown | **Settings** → Locations → “Show on one-aim.org” |
 | Application rounds | **Applications** |
 
 - **Draft or published:** entries are only on the website once you choose *Publish*.

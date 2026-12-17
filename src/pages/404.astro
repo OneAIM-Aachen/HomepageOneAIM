@@ -2,6 +2,10 @@
 // src/pages/404.astro – shown for addresses that don't exist
 import BaseLayout from "../layouts/BaseLayout.astro";
 import Button from "../components/ui/Button.astro";
+import { liveContent } from "../data/liveContent";
+// Created when opened: the menu and the cities come from the team area (see data/liveContent.ts)
+export const prerender = false;
+await liveContent(Astro);
 ---
 
 <BaseLayout title="Page not found" description="This page doesn't exist." noindex>
