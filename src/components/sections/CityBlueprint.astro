@@ -124,7 +124,7 @@ const university     = props.university     ?? db?.university     ?? "[Universit
 // University chips: list from the database → single logo → placeholder chip.
 const universityLogos =
   db?.universityLogos
-  ?? (universityLogo ? [{ src: universityLogo, alt: university }] : undefined);
+  ?? (universityLogo ? [{ src: universityLogo, alt: university, large: false }] : undefined);
 const instagram      = props.instagram      ?? db?.instagram      ?? "@oneaim.[city]";
 const instagramHref  = props.instagramHref  ?? db?.instagramHref;
 const foundedYear    = props.foundedYear    ?? db?.foundedYear    ?? "[year]";
@@ -240,7 +240,7 @@ const resolvedNews = news ?? (cityNews.length
             <div class="bp__chips">
               {universityLogos
                 ? universityLogos.map(logo => (
-                    <span class="bp__chip bp__chip--logo">
+                    <span class:list={["bp__chip bp__chip--logo", logo.large && "bp__chip--logo-large"]}>
                       <img src={logo.src} alt={logo.alt} loading="lazy" decoding="async" />
                     </span>
                   ))
@@ -457,6 +457,7 @@ const resolvedNews = news ?? (cityNews.length
 
   .bp__chips {
     display:    flex;
+    align-items: center;
     gap:        10px;
     flex-wrap:  wrap;
     margin-top: 6px;
@@ -478,6 +479,7 @@ const resolvedNews = news ?? (cityNews.length
   }
 
   .bp__chip--logo img { height: 26px; width: auto; max-width: 130px; object-fit: contain; }
+  .bp__chip--logo-large img { height: 52px; }
   .bp__chip--logo .bp__slot { width: 130px; height: 26px; }
 
   .bp__chip--ig {

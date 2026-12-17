@@ -73,8 +73,9 @@ export interface CityData {
   /**
    * Multiple university logos – one white chip each in the hero, in this
    * order. Takes precedence over `universityLogo` (single logo).
+   * large = logo with several lines of text, shown bigger.
    */
-  universityLogos?: { src: string; alt: string }[];
+  universityLogos?: { src: string; alt: string; large?: boolean }[];
   /** Full name of the university – alt text or fallback without a logo */
   university?: string;
   /** Instagram handle, e.g. "@oneaim.munich" */
@@ -542,7 +543,7 @@ export const cityData: Record<CitySlug, CityData> = {
     instagramHref: "https://www.instagram.com/oneaim.frankfurt/",
     contactEmail:  "frankfurt@one-aim.org",
   },
-  // Still to come: university logo, own photo for AIM Connect, first partners.
+  // Still to come: own photo for AIM Connect, first partners.
   heidelberg: {
     slug:        "heidelberg",
     showCode:    false,
@@ -580,6 +581,9 @@ export const cityData: Record<CitySlug, CityData> = {
     // (Wikimedia Commons, CC BY-SA 3.0) – image credit see the imprint page.
     heroImage:    "/images/cities/heidelberg-hero.jpg",
     heroImageAlt: "Heidelberg with the castle and the Old Bridge in autumn light",
+    universityLogos: [
+      { src: "/images/universities/heidelberg-uni.svg", alt: "Heidelberg University", large: true },
+    ],
     instagram:     "@oneaim.heidelberg",
     instagramHref: "https://www.instagram.com/oneaim.heidelberg/",
     contactEmail:  "heidelberg@one-aim.org",
