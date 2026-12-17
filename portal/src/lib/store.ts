@@ -631,6 +631,7 @@ function defaultScorecards(pipeline: Pipeline): Application["scorecards"] {
 
 export interface PublicApplication extends Application {
   programId: string;
+  locationId: string;
   phase: "upcoming" | "open" | "closed";
 }
 
@@ -640,7 +641,7 @@ export async function fetchPublishedApplications(): Promise<PublicApplication[]>
   return rows.map(r => ({
     id: r.id, slug: r.slug, title: r.display_title, blueprintName: "", fields: r.fields ?? [],
     tags: { semester: r.semester_label, program: r.program_name, location: r.location_name },
-    pipeline: r.pipeline, published: true, phase: r.phase, programId: r.program_id,
+    pipeline: r.pipeline, published: true, phase: r.phase, programId: r.program_id, locationId: r.location_id,
     dates: {
       opensAt: r.opens_at, deadline: r.deadline, interviewsFrom: r.interviews_from ?? undefined,
       interviewsTo: r.interviews_to ?? undefined, decisionBy: r.decision_by ?? undefined, startsAt: r.starts_at ?? undefined,

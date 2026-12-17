@@ -176,7 +176,7 @@ export function ApplyForm() {
           <h1>{appTitle(app)}</h1>
           {app.intro && <p>{app.intro}</p>}
           <Facts app={app} />
-          <a class="apply-hero__more" href={areaHref("site", `/programs/${app.programId}`)} target="_blank" rel="noopener">More about {app.tags.program} ↗</a>
+          <a class="apply-hero__more" href={areaHref("site", `/${app.locationId}#${app.programId}-timeline`)} target="_blank" rel="noopener">More about {app.tags.program} in {app.tags.location} ↗</a>
           <div style="height:30px" />
         </div>
         <div class="form-card">

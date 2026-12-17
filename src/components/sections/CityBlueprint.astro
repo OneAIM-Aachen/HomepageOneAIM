@@ -26,6 +26,8 @@
 //   5. News            – fills itself automatically from newsData.ts (see citySlug)
 
 import CityProgramsPanel from "./CityProgramsPanel.astro";
+import EventCard from "../EventCard.astro";
+import { getUpcomingEvents } from "../../data/eventsData";
 import CityTeamCarousel from "./CityTeamCarousel.astro";
 import { getNewsByCity } from "../../data/newsData";
 import { getVisibleMembersByCity } from "../../data/teamData";
@@ -205,6 +207,9 @@ const resolvedUpcoming = upcoming ?? (nextUp && nextUp.id !== featured?.id
 // → placeholders (as long as there is nothing for this location yet).
 const cityNews = citySlug ? getNewsByCity(citySlug, 2) : [];
 
+// Upcoming events in this city (team area: Website → Events)
+const cityEvents = citySlug ? getUpcomingEvents().filter(e => e.city === citySlug) : [];
+
 // A city without team or news yet: leave the section out
 const hasTeam = !citySlug || getVisibleMembersByCity(citySlug).length > 0;
 const hasNews = !citySlug || cityNews.length > 0;
@@ -361,6 +366,17 @@ const resolvedNews = news ?? (cityNews.length
       <!-- ③ Programs on site (draft 6a: "Full Connect panel" –
            program pills, structure, semester timeline, partners) -->
       <CityProgramsPanel city={city} citySlug={citySlug} contactHref={contactHref} />
+
+      <!-- Events in this city, left out while none are planned -->
+      {cityEvents.length > 0 && <section class="bp__news bp__events" id="events" aria-labelledby="bp-events">
+        <div class="bp__news-head">
+          <h2 id="bp-events">Events in {city}</h2>
+          <a class="bp__more" href="/events">All events →</a>
+        </div>
+        <div class="bp__events-grid">
+          {cityEvents.map(e => <EventCard event={e} />)}
+        </div>
+      </section>}
 
       <!-- ④ Team (draft 3a, City Team Options: two scroll rows) -->
       {hasTeam && <CityTeamCarousel city={city} citySlug={citySlug} teamHref={teamHref ?? (citySlug ? `/team?city=${citySlug}` : undefined)} />}
@@ -683,6 +699,13 @@ const resolvedNews = news ?? (cityNews.length
     gap:             var(--space-8);
     flex-wrap:       wrap;
   }
+
+  .bp__events-grid {
+    display:               grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    gap:                   var(--space-6);
+  }
+  .bp__events-grid > :global(:only-child) { max-width: 640px; }
 
   .bp__news-head h2 { font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.125rem); }
 

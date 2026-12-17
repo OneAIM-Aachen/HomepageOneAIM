@@ -11,6 +11,7 @@ import {
   getDeadlineLabel,
   getFeaturedApplication,
   getOpenApplications,
+  getProgramInfoHref,
   getProgramName,
   getStatus,
   getTermLabel,
@@ -92,7 +93,7 @@ const card = app
     {openRounds.slice(0, MAX_ROWS).map(a => (
       <li class="appc__item">
         <div class="appc__item-text">
-          <a class="appc__name" href={`/programs/${a.program}`}>{getProgramName(a)}</a>
+          <a class="appc__name" href={getProgramInfoHref(city, a.program)}>{getProgramName(a)}</a>
           <span>{roundLine(a)}</span>
         </div>
         <a class="appc__btn appc__btn--sm" href={a.applyUrl} aria-label={`Apply for ${getProgramName(a)}`}>Apply</a>
@@ -128,7 +129,7 @@ const card = app
     ? <a class="appc__btn" href={card.ctaHref}>Apply now</a>
     : <button type="button" class="appc__btn appc__btn--alert" data-alert-city={city} data-alert-program={app?.program}
               data-title={`${app ? getProgramName(app) : "OneAIM programs"} in ${cityName}`}>Tell me when it opens</button>}
-  {app && <a class="appc__more" href={`/programs/${app.program}`}>About {getProgramName(app)}</a>}
+  {app && <a class="appc__more" href={getProgramInfoHref(city, app.program)}>Dates and details</a>}
   <slot />
 </div>
 )}

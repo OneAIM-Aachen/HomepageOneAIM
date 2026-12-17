@@ -59,6 +59,8 @@ export interface Application {
   startsAt?: string;
   /** Number of spots */
   spots?: number;
+  /** The city's own text about the round (team area → Applications → intro) */
+  intro?: string;
 
   /** Application link – required at the latest once the round is open */
   applyUrl?: string;
@@ -231,6 +233,9 @@ export function getFeaturedApplication(city: CitySlug, today?: Date): Applicatio
       ?? getUpcomingApplications(city, undefined, today)[0];
 }
 
+/** What the program looks like in this city: dates, visits, partners (CityProgramsPanel). */
+export const getProgramInfoHref = (city: CitySlug, program: string): string => `/${city}#${program}-timeline`;
+
 /** The round for the "Coming up" line – the next one that is not yet running. */
 export function getNextUpcoming(city: CitySlug, today?: Date): Application | undefined {
   return getUpcomingApplications(city, undefined, today)[0];
@@ -273,6 +278,7 @@ function fromDatabase(r: any): Application | undefined {
     decisionBy: r.decision_by ?? undefined,
     startsAt: r.starts_at ?? undefined,
     spots: r.spots ?? undefined,
+    intro: r.intro || undefined,
     applyUrl: `${APPLY_URL}/form?a=${encodeURIComponent(r.slug)}`,
   };
 }

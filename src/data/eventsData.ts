@@ -59,6 +59,9 @@ export function getEventDateLabel(e: OneAimEvent): string {
 
 export const getEventCity = (e: OneAimEvent): string => (e.city ? cityData[e.city].displayName : "All cities");
 
+/** The event's card with all details: on its city's page, otherwise on the events page */
+export const getEventHref = (e: OneAimEvent): string => `/${e.city ?? "events"}#event-${e.id}`;
+
 /** Attributes that make a button or link open the sign-up pop-up (SignupDialog) */
 export function signupAttributes(e: OneAimEvent) {
   return {

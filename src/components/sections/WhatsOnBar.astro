@@ -5,15 +5,15 @@
 // behind the "Apply" button in the menu bar (Header). Filled by itself. One line each, city first:
 //   • Programs – all open rounds (nearest deadline first; the line opens the form),
 //                then the announced ones ("Tell me": reminder by email);
-//                "Info" next to the name leads to the program page
-//   • Events   – the upcoming events (the line opens the sign-up)
+//                "Info" leads to the program on the city's page
+//   • Events   – the upcoming events (the line opens the sign-up, "Info" the event's card)
 // Up to MAX lines per side, the rest behind "+ 2 more". With only one side it takes
 // the full width; with neither the bar is left out.
 
 import {
-  getApplyLink, getCityName, getOpenApplications, getProgramName, getUpcomingApplications,
+  getApplyLink, getCityName, getOpenApplications, getProgramInfoHref, getProgramName, getUpcomingApplications,
 } from "../../data/applications";
-import { getEventCity, getEventDateLabel, getUpcomingEvents, signupAttributes } from "../../data/eventsData";
+import { getEventCity, getEventDateLabel, getEventHref, getUpcomingEvents, signupAttributes } from "../../data/eventsData";
 
 const MAX = 5;
 
@@ -23,24 +23,24 @@ const short = (iso: string) => fmt.format(new Date(iso)).replace("Sept", "Sep");
 const programs = [
   ...getOpenApplications().map(r => ({
     city: getCityName(r.city), title: getProgramName(r), date: r.deadline ? `until ${short(r.deadline)}` : "open now",
-    info: `/programs/${r.program}`, action: "Apply", attrs: { href: r.applyUrl },
+    info: getProgramInfoHref(r.city, r.program), action: "Apply", attrs: { href: r.applyUrl },
   })),
   ...getUpcomingApplications().map(r => ({
     city: getCityName(r.city), title: getProgramName(r), date: `opens ${short(r.opensAt)}`,
-    info: `/programs/${r.program}`, action: "Tell me", attrs: {
-      href: `/${r.city}`, "data-alert-city": r.city, "data-alert-program": r.program,
+    info: getProgramInfoHref(r.city, r.program), action: "Tell me", attrs: {
+      href: getProgramInfoHref(r.city, r.program), "data-alert-city": r.city, "data-alert-program": r.program,
       "data-title": `${getProgramName(r)} in ${getCityName(r.city)}`,
     },
   })),
 ];
 
 const events = getUpcomingEvents().map(e => ({
-  city: getEventCity(e), title: e.title, info: undefined,
+  city: getEventCity(e), title: e.title, info: getEventHref(e),
   date: e.dateLabel ?? (e.endDate && e.endDate !== e.date ? getEventDateLabel(e).replace(/ \d{4}/g, "") : short(e.date)),
   action: e.signup || e.registerUrl ? "Sign up" : "Details",
   attrs: e.signup ? { href: `/events#signup-${e.id}`, ...signupAttributes(e) }
     : e.registerUrl ? { href: e.registerUrl, target: "_blank", rel: "noopener noreferrer" }
-    : { href: "/events" },
+    : { href: getEventHref(e) },
 }));
 
 const groups = [
@@ -61,7 +61,7 @@ const groups = [
                 <strong class="whats-on__city">{r.city}</strong>
                 <span class="whats-on__title">
                   <span class="whats-on__name">{r.title}</span>
-                  {r.info && <a class="whats-on__info" href={r.info} aria-label={`About ${r.title}`}>Info</a>}
+                  <a class="whats-on__info" href={r.info} aria-label={`About ${r.title}, ${r.city}`}>Info</a>
                 </span>
                 <span class="whats-on__date">{r.date}</span>
                 <a class="whats-on__action" {...r.attrs} aria-label={`${r.action}: ${r.title}, ${r.city}`}>{r.action} <span class="whats-on__arrow" aria-hidden="true">→</span></a>

@@ -21,7 +21,7 @@
 //
 // Interactivity is pure inline JS (hidden attributes) – no framework.
 
-import { getApplicationFor, getCurrentRoundFor, getDeadlineLabel, getStatus, getTermLabel } from "../../data/applications";
+import { getApplicationFor, getCurrentRoundFor, getDeadlineLabel, getStatus, getTermLabel, type Application } from "../../data/applications";
 import { cityData, type CitySlug } from "../../data/cityData";
 
 interface TimelineRow {
@@ -174,17 +174,15 @@ const pastToggleLabel = (citySlug ? cityData[citySlug]?.connectPastToggleLabel :
 const pastNote        = citySlug ? cityData[citySlug]?.connectPastNote : undefined;
 
 // Show the AIM Innovate tab? (cityData.ts → showInnovate)
-const showInnovate = citySlug ? Boolean(cityData[citySlug]?.showInnovate) : false;
-const innovateRound = citySlug && showInnovate ? getApplicationFor(citySlug, "aim-innovate") : undefined;
-
+const innovateRound = citySlug ? getApplicationFor(citySlug, "aim-innovate") : undefined;
+const showInnovate = citySlug ? Boolean(cityData[citySlug]?.showInnovate || innovateRound) : false;
 
 // AIM Code still being set up? (cityData.ts → codeComingSoon)
 const codeComingSoon = citySlug ? Boolean(cityData[citySlug]?.codeComingSoon) : false;
 
-// Open AIM Code round at this location (applications.ts)? Then the Code tab
+// AIM Code round (open or announced) at this location (applications.ts)? Then the Code tab
 // shows the registration with deadline and button instead of "Coming soon".
-const codeRoundRaw = citySlug ? getApplicationFor(citySlug, "aim-code") : undefined;
-const codeRound    = codeRoundRaw && getStatus(codeRoundRaw) === "open" ? codeRoundRaw : undefined;
+const codeRound = citySlug ? getApplicationFor(citySlug, "aim-code") : undefined;
 
 // AIM Code course schedule (cityData.ts → codeSchedule). Sessions are
 // numbered across both days (1–8), breaks get no number.
@@ -197,8 +195,17 @@ const codeSchedule = codeScheduleRaw?.map(d => ({
 
 const codeScheduleTitle = (citySlug ? cityData[citySlug]?.codeScheduleTitle : undefined) ?? "Course schedule";
 
-// Show AIM Code at this location? (cityData.ts → showCode, default: yes)
-const showCode = citySlug ? cityData[citySlug]?.showCode !== false : true;
+// Show AIM Code at this location? (cityData.ts → showCode, default: yes;
+// always while there is a round)
+const showCode = citySlug ? cityData[citySlug]?.showCode !== false || Boolean(codeRound) : true;
+
+// What people should know about a round: the city's own text and the key facts
+const roundFacts = (r: Application) => [
+  getStatus(r) === "open" ? undefined : `Applications open: ${d(r.opensAt)}`,
+  r.deadline && `Application deadline: ${getDeadlineLabel(r)}`,
+  r.startsAt && `Start: ${d(r.startsAt)}`,
+  r.spots && `Spots: ${r.spots}`,
+].filter(Boolean);
 
 // Show the "Already on board" section? (cityData.ts, default: yes)
 const showSecured = citySlug ? cityData[citySlug]?.connectShowSecuredPartners !== false : true;
@@ -488,11 +495,13 @@ const upcomingRows = [...applicationSteps, ...upcomingEvents];
       {codeRound ? (
         /* data-apply-box: target of links to #aim-code-apply */
         <div class="cpp__recap" data-apply-box>
-          <p class="cpp__recap-label">Registration open ({getTermLabel(codeRound)})</p>
-          <p><strong>Application open until {getDeadlineLabel(codeRound)}</strong></p>
-          {codeRound.applyUrl && (
-            <a class="cpp__btn" href={codeRound.applyUrl}>Apply now →</a>
-          )}
+          <p class="cpp__recap-label">{getStatus(codeRound) === "open" ? "Registration open" : "Next course"} ({getTermLabel(codeRound)})</p>
+          {codeRound.intro && <p>{codeRound.intro}</p>}
+          <ul class="cpp__facts">{roundFacts(codeRound).map(f => <li>{f}</li>)}</ul>
+          {getStatus(codeRound) === "open"
+            ? <a class="cpp__btn" href={codeRound.applyUrl}>Apply now →</a>
+            : <button type="button" class="cpp__btn" data-alert-city={citySlug} data-alert-program="aim-code" data-title={`AIM Code in ${city}`}>Tell me when it opens</button>}
+          <a class="cpp__btn cpp__btn--outline" href="/programs/aim-code">About AIM Code →</a>
         </div>
       ) : codeComingSoon ? (
         <div class="cpp__recap cpp__recap--soon">
@@ -534,10 +543,8 @@ const upcomingRows = [...applicationSteps, ...upcomingEvents];
         {innovateRound ? (
           <div class="cpp__recap">
             <p class="cpp__recap-label">Next round ({getTermLabel(innovateRound)})</p>
-            <p>
-              Applications {new Date() < new Date(innovateRound.opensAt) ? `open on ${innovateRound.opensAt}` : "are open"}.
-              Details and the full program are on the Impact Hub page.
-            </p>
+            {innovateRound.intro && <p>{innovateRound.intro}</p>}
+            <ul class="cpp__facts">{roundFacts(innovateRound).map(f => <li>{f}</li>)}</ul>
             {getStatus(innovateRound) === "open"
               ? <a class="cpp__btn" href={innovateRound.applyUrl}>Apply now →</a>
               : <button type="button" class="cpp__btn" data-alert-city={citySlug} data-alert-program="aim-innovate" data-title={`AIM Innovate in ${city}`}>Tell me when it opens</button>}
@@ -1146,6 +1153,8 @@ const upcomingRows = [...applicationSteps, ...upcomingEvents];
     text-transform: uppercase;
     color:          var(--color-accent-purple);
   }
+
+  .cpp__facts { margin: 0; padding: 0; list-style: none; font-size: 14px; font-weight: 700; line-height: 1.9; color: var(--color-brand-blue-dark); }
 
   .cpp__recap p:not(.cpp__recap-label) { font-size: 14px; line-height: 1.8; color: var(--color-brand-blue-dark); }
 
