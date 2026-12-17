@@ -107,7 +107,7 @@ Steps 1–3 are done (25 Oct 2026); all migrations are pushed.
   3. Deploy changes to the function with:
 
      ```bash
-     supabase functions deploy send-emails --use-api --no-verify-jwt
+     supabase functions deploy send-emails --use-api
      ```
 
 - Going live: set the sender to `applications@one-aim.org`, link base to `https://one-aim.org`,

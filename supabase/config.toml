@@ -383,9 +383,18 @@ s3_access_key = "env(S3_ACCESS_KEY)"
 # Configures AWS_SECRET_ACCESS_KEY for S3 bucket
 s3_secret_key = "env(S3_SECRET_KEY)"
 
+# Called by the database (pg_cron, triggers) without a login: verify_jwt must stay
+# false, otherwise every call is rejected (401) and no email goes out. The
+# functions themselves check who may do what.
+[functions.sync-mailbox]
+verify_jwt = false
+
+[functions.bank]
+verify_jwt = false
+
 [functions.send-emails]
 enabled = true
-verify_jwt = true
+verify_jwt = false
 import_map = "./functions/send-emails/deno.json"
 # Uncomment to specify a custom file path to the entrypoint.
 # Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
