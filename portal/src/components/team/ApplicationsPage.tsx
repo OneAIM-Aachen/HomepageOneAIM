@@ -117,6 +117,8 @@ function NewApplicationModal({ acc, onClose }: { acc: Account; onClose: () => vo
   const [pipeline, setPipeline] = useState<Pipeline>("interview");
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
+  // Only one application per program, city and semester
+  const exists = s.applications.find(a => a.tags.program === program && a.tags.location === location && a.tags.semester === semester);
 
   const create = async () => {
     setBusy(true);
@@ -173,9 +175,14 @@ function NewApplicationModal({ acc, onClose }: { acc: Account; onClose: () => vo
         <input class="input" value={title} placeholder="e.g. Health AI Summit Frankfurt" onInput={e => setTitle(e.currentTarget.value)} />
       </Field>
 
+      {exists && (
+        <p class="field__error" role="alert">
+          {program} {location} – {semester} already exists. <a href={`/application?id=${exists.id}`}>Open it</a> or choose another semester or location.
+        </p>
+      )}
       <div class="row" style="justify-content:flex-end">
         <button class="btn btn--ghost" onClick={onClose}>Cancel</button>
-        <button class="btn btn--primary" disabled={busy || !bp || !semester || !program || !location} onClick={create}>{busy ? "Creating…" : "Create application"}</button>
+        <button class="btn btn--primary" disabled={busy || !!exists || !bp || !semester || !program || !location} onClick={create}>{busy ? "Creating…" : "Create application"}</button>
       </div>
     </Modal>
   );

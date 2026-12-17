@@ -1072,3 +1072,8 @@ img.receipt { max-height: 340px; background: #fff; }
 .batch-box:focus-visible { outline: 2px solid var(--color-brand-blue); outline-offset: 2px; }
 .batch-box__logos { display: flex; align-items: center; gap: 10px; min-height: 26px; margin-top: 4px; flex-wrap: wrap; }
 .batch-box__logos img { height: 22px; max-width: 70px; object-fit: contain; }
+/* AIM Connect city programs: cities × semesters */
+.batch-grid { display: grid; gap: 12px; align-items: stretch; overflow-x: auto; }
+.batch-grid__head { font-size: 13px; font-weight: 700; color: var(--color-text-heading); padding: 0 4px; }
+.batch-grid__city { font-weight: 700; color: var(--color-text-heading); align-self: center; }
+.batch-box--none { justify-content: center; align-items: center; cursor: default; border-style: dashed; background: transparent; }

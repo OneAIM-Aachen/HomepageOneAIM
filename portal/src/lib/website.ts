@@ -19,9 +19,17 @@ export interface EventRow extends Entry {
 export interface PartnerRow extends Entry {
   name: string; type: "partner" | "sponsor"; on_landing: boolean; logo_url: string | null; website: string | null; sort_order: number;
 }
+/** Part of the semester an AIM Connect partner belongs to */
+export type PartnerCategory = "kickoff" | "visit" | "finale";
+export const PARTNER_CATEGORIES: { id: PartnerCategory; label: string; help: string }[] = [
+  { id: "kickoff", label: "Kickoff", help: "Talks and hosts at the kickoff weekend" },
+  { id: "visit", label: "Semester visits", help: "Visits, workshops and sessions during the semester" },
+  { id: "finale", label: "Makeathon / Summit", help: "Partners of the Makeathon and the Summit" },
+];
+
 /** Partner of an AIM Connect batch on a city page; program_date = title of one of the round's program dates */
 export interface BatchPartnerRow extends Entry {
-  city: string; semester_id: string; program_date: string | null; name: string; text: string; logo_url: string | null; wide: boolean; sort_order: number;
+  city: string; semester_id: string; program_date: string | null; category: PartnerCategory; name: string; text: string; logo_url: string | null; wide: boolean; sort_order: number;
 }
 export interface Rows {
   website_news: NewsRow; website_publications: PublicationRow; website_events: EventRow; website_partners: PartnerRow;

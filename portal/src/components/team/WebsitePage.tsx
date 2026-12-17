@@ -11,7 +11,7 @@ import { areaHref } from "../../lib/areas";
 import { fmtDate } from "../../lib/fields";
 import { IMAGE_ACCEPT, imageStatus, imageUrl, moveImages, removeOldImage, uploadImage } from "../../lib/images";
 import {
-  deleteEntry, loadWebsite, movePartner, removeSignup, saveEntry, setPublished,
+  deleteEntry, loadWebsite, movePartner, PARTNER_CATEGORIES, removeSignup, saveEntry, setPublished, type PartnerCategory,
   type BatchPartnerRow, type Draft, type EventRow, type EventSignup, type NewsRow, type PartnerRow, type PublicationRow, type Table, type WebsiteData,
 } from "../../lib/website";
 
@@ -28,13 +28,13 @@ const TABS: { table: Table; label: string; one: string; note: string; page: (slu
     note: "All events are on the Events page. Upcoming ones also appear on the homepage (without upcoming ones it shows photos of past events). After their date they move to “Past events” by themselves." },
   { table: "website_partners", label: "Partners", one: "partner", page: () => "/partners",
     note: "Partners and sponsors, in the order shown on the website." },
-  { table: "website_batch_partners", label: "AIM Connect partners", one: "AIM Connect partner", page: (_, city) => (city ? `/${city}#aim-connect-timeline` : "/"),
-    note: "Partners of each batch on the city pages. Before the program starts they are “Already on board for the upcoming batch”, then they move into the timeline of the current batch, and after the last program date into the past batches. So just add the partners of a new semester and leave the old ones." },
+  { table: "website_batch_partners", label: "AIM Connect city programs", one: "partner", page: (_, city) => (city ? `/${city}#aim-connect-timeline` : "/"),
+    note: "One box per AIM Connect application: city and semester. Inside, add the partners for the kickoff, the semester visits and the Makeathon / Summit. On the city page they appear in the timeline of the batch, before, during and after the semester." },
 ];
 
 type Editing = { table: Table; id?: string };
 /** AIM Connect partners: the application (city + semester) whose partners are shown */
-type Batch = { city: string; semester: string };
+type Batch = { city: string; semester: string; category?: PartnerCategory };
 
 function Website() {
   const [data, setData] = useState<WebsiteData | null>(null);
@@ -84,7 +84,7 @@ function Website() {
         sub="News, publications, events and partners on one-aim.org. Changes show on the website within about 5 minutes."
         actions={<>
           <a class="btn btn--secondary" href={areaHref("site", tab.page("").replace(/\/$/, ""))} target="_blank" rel="noopener">View on website</a>
-          {!choosing && <button class="btn btn--primary" onClick={() => setEditing({ table })}><IconPlus width={18} />{tab.table === "website_news" ? "Write news" : batch ? "Add partner" : `New ${tab.one}`}</button>}
+          {!choosing && !batch && <button class="btn btn--primary" onClick={() => setEditing({ table })}><IconPlus width={18} />{tab.table === "website_news" ? "Write news" : batch ? "Add partner" : `New ${tab.one}`}</button>}
         </>} />
       <MoveImages onMoved={reload} />
 
@@ -103,10 +103,11 @@ function Website() {
           <h2 style="font-size:1.2rem">{batchLabel(batch)}</h2>
         </div>
       )}
-      {!choosing && data[table].length > 8 && list.length > 8 && <input class="input" type="search" style="max-width:340px" placeholder="Search…" aria-label="Search" value={search} onInput={e => setSearch(e.currentTarget.value)} />}
+      {batch && <BatchView data={data} batch={batch} onAdd={category => { setBatch({ ...batch, category }); setEditing({ table }); }} onOpen={id => setEditing({ table, id })} />}
+      {!choosing && !batch && data[table].length > 8 && list.length > 8 && <input class="input" type="search" style="max-width:340px" placeholder="Search…" aria-label="Search" value={search} onInput={e => setSearch(e.currentTarget.value)} />}
 
-      {!choosing && list.length === 0 && <div class="empty">{search ? "Nothing found." : batch ? "No partners yet. Add the first one with “Add partner”." : "Nothing here yet."}</div>}
-      {!choosing && <ul class="web-list">
+      {!choosing && !batch && list.length === 0 && <div class="empty">{search ? "Nothing found." : batch ? "No partners yet. Add the first one with “Add partner”." : "Nothing here yet."}</div>}
+      {!choosing && !batch && <ul class="web-list">
         {list.map(r => (
           <li key={r.id}>
             <button class="web-row" onClick={() => setEditing({ table, id: r.id })}>
@@ -127,7 +128,7 @@ function rowsFor(data: WebsiteData, table: Table, city: (id: string) => string, 
     case "website_publications": return data.website_publications.map(p => ({ id: p.id, title: p.title, image: p.image_url, published: p.published, meta: [String(p.year), p.kind ?? "", p.authors.join(", ")] }));
     case "website_events": return data.website_events.map(e => ({ id: e.id, title: e.title, image: e.image_url, published: e.published, meta: [e.date_label ?? fmtDate(e.date), e.city ? city(e.city) : e.online ? "All cities / online" : "All cities / in person", e.signup ? `${data.signups.filter(x => x.event_id === e.id).length} signed up` : ""] }));
     case "website_partners": return data.website_partners.map((p, i) => ({ id: p.id, title: p.name, image: p.logo_url, published: p.published, meta: [`${i + 1}.`, p.type === "sponsor" ? "Sponsor" : "Partner", p.on_landing ? "On the home page" : ""] }));
-    case "website_batch_partners": return data.website_batch_partners.map(p => ({ id: p.id, title: p.name, image: p.logo_url, published: p.published, meta: [data.semesters.find(x => x.id === p.semester_id)?.label ?? "", city(p.city), p.program_date ?? "", p.text] }));
+    case "website_batch_partners": return data.website_batch_partners.map(p => ({ id: p.id, title: p.name, image: p.logo_url, published: p.published, meta: [data.semesters.find(x => x.id === p.semester_id)?.label ?? "", city(p.city), PARTNER_CATEGORIES.find(c => c.id === p.category)?.label ?? "", p.text] }));
   }
 }
 
@@ -500,29 +501,72 @@ function PartnerForm(p: FormProps<PartnerRow>) {
   );
 }
 
-/** AIM Connect partners: one box per application (round), latest first */
-export function BatchBoxes({ data, label, onOpen }: { data: WebsiteData; label: (b: Batch) => string; onOpen: (b: Batch) => void }) {
+/** AIM Connect city programs: a grid of cities × semesters, one box per application */
+export function BatchBoxes({ data, onOpen }: { data: WebsiteData; label?: (b: Batch) => string; onOpen: (b: Batch) => void }) {
   const order = data.semesters.map(x => x.id);
   const keys = [...new Set([
     ...data.batches.map(b => `${b.location_id}|${b.semester_id}`),
     ...data.website_batch_partners.map(x => `${x.city}|${x.semester_id}`),
-  ])].map(k => { const [city = "", semester = ""] = k.split("|"); return { city, semester }; })
-    .sort((a, b) => order.indexOf(b.semester) - order.indexOf(a.semester) || a.city.localeCompare(b.city));
+  ])].map(k => k.split("|") as [string, string]);
   if (!keys.length) return <div class="empty">No AIM Connect application yet. Create one under <a href="/applications">Applications</a>, then add its partners here.</div>;
+  const semesters = [...new Set(keys.map(k => k[1]))].sort((a, b) => order.indexOf(b) - order.indexOf(a));
+  const cities = [...new Set(keys.map(k => k[0]))].sort((a, b) =>
+    (data.locations.find(l => l.id === a)?.name ?? a).localeCompare(data.locations.find(l => l.id === b)?.name ?? b));
+  const has = (c: string, s: string) => keys.some(k => k[0] === c && k[1] === s);
   return (
-    <div class="batch-boxes">
-      {keys.map(b => {
-        const partners = data.website_batch_partners.filter(x => x.city === b.city && x.semester_id === b.semester);
-        const hasRound = data.batches.some(x => x.location_id === b.city && x.semester_id === b.semester);
+    <div class="batch-grid" style={`grid-template-columns: 110px repeat(${semesters.length}, minmax(200px, 1fr))`}>
+      <span />
+      {semesters.map(s => <span class="batch-grid__head">{data.semesters.find(x => x.id === s)?.label ?? s}</span>)}
+      {cities.map(c => [
+        <span class="batch-grid__city">{data.locations.find(l => l.id === c)?.name ?? c}</span>,
+        ...semesters.map(s => {
+          if (!has(c, s)) return <span class="batch-box batch-box--none muted small">No application</span>;
+          const partners = data.website_batch_partners.filter(x => x.city === c && x.semester_id === s);
+          const hasRound = data.batches.some(x => x.location_id === c && x.semester_id === s);
+          return (
+            <button type="button" class="batch-box" onClick={() => onOpen({ city: c, semester: s })}>
+              <strong>{partners.length ? `${partners.length} partner${partners.length === 1 ? "" : "s"}` : "No partners yet"}</strong>
+              <span class="muted small">{PARTNER_CATEGORIES.map(k => `${partners.filter(x => x.category === k.id).length} ${k.label.toLowerCase()}`).join(" · ")}{hasRound ? "" : " · no application"}</span>
+              <span class="batch-box__logos">
+                {partners.filter(x => x.logo_url).slice(0, 5).map(x => <img src={imageUrl(x.logo_url!)} alt="" loading="lazy" />)}
+                {partners.length > 5 && <span class="muted small">+{partners.length - 5}</span>}
+              </span>
+            </button>
+          );
+        }),
+      ])}
+    </div>
+  );
+}
+
+/** One application: its partners in the three parts of the semester */
+export function BatchView({ data, batch, onAdd, onOpen }: { data: WebsiteData; batch: Batch; onAdd: (c: PartnerCategory) => void; onOpen: (id: string) => void }) {
+  const partners = data.website_batch_partners.filter(x => x.city === batch.city && x.semester_id === batch.semester)
+    .sort((a, b) => a.sort_order - b.sort_order);
+  return (
+    <div class="stack">
+      {PARTNER_CATEGORIES.map(k => {
+        const list = partners.filter(x => x.category === k.id);
         return (
-          <button type="button" class="batch-box" onClick={() => onOpen(b)}>
-            <strong>{label(b)}</strong>
-            <span class="muted small">{partners.length ? `${partners.length} partner${partners.length === 1 ? "" : "s"}` : "No partners yet"}{hasRound ? "" : " · no application"}</span>
-            <span class="batch-box__logos">
-              {partners.filter(x => x.logo_url).slice(0, 6).map(x => <img src={imageUrl(x.logo_url!)} alt="" loading="lazy" />)}
-              {partners.length > 6 && <span class="muted small">+{partners.length - 6}</span>}
-            </span>
-          </button>
+          <section class="card stack-s">
+            <div class="row" style="justify-content:space-between; gap:12px">
+              <div><h3 style="font-size:1.05rem">{k.label} <span class="count">{list.length}</span></h3><span class="muted small">{k.help}</span></div>
+              <button type="button" class="btn btn--secondary btn--sm" onClick={() => onAdd(k.id)}><IconPlus width={16} />Add partner</button>
+            </div>
+            {list.length ? (
+              <ul class="web-list">
+                {list.map(x => (
+                  <li key={x.id}>
+                    <button class="web-row" onClick={() => onOpen(x.id)}>
+                      <span class="web-thumb web-thumb--logo">{x.logo_url && <img src={imageUrl(x.logo_url)} alt="" loading="lazy" />}</span>
+                      <span class="web-row__text"><strong>{x.name}</strong><span class="muted small">{[x.program_date, x.text].filter(Boolean).join(" · ")}</span></span>
+                      <span class={`chip chip--dot ${x.published ? "chip--green" : "chip--gray"}`}>{x.published ? "Published" : "Draft"}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : <span class="muted small">Nobody yet.</span>}
+          </section>
         );
       })}
     </div>
@@ -575,7 +619,7 @@ function BatchPartnerForm(p: FormProps<BatchPartnerRow> & { preset?: Batch | nul
     : p.preset ? inBatch(p.preset.city, p.preset.semester).length + 1 : 0);
   const [now] = useState(position);
   const e = useEntry("website_batch_partners", p, {
-    city: p.preset?.city ?? "", semester_id: p.preset?.semester ?? "", program_date: null, name: "", text: "", logo_url: null, wide: false, sort_order: 0,
+    city: p.preset?.city ?? "", semester_id: p.preset?.semester ?? "", program_date: null, category: p.preset?.category ?? "visit", name: "", text: "", logo_url: null, wide: false, sort_order: 0,
   }, {
     image: "logo_url", folder: d => `partners/aim-connect/${d.semester_id}/${d.city}`, name: d => d.name, changed: position !== now,
     after: id => movePartner(id, position, "batch"),
@@ -587,7 +631,6 @@ function BatchPartnerForm(p: FormProps<BatchPartnerRow> & { preset?: Batch | nul
     set({ city, semester_id, program_date: null });
     setPosition(city === p.row?.city && semester_id === p.row?.semester_id ? now : inBatch(city, semester_id).length + 1);   // last in the new list
   };
-  const dates = p.data.batches.find(b => b.location_id === d.city && b.semester_id === d.semester_id)?.schedule.map(x => x.title) ?? [];
   // The AIM Connect applications (rounds): each one is a batch of a city in a semester, latest first
   const order = p.data.semesters.map(x => x.id);
   const label = (city: string, semester: string) => `AIM Connect ${p.data.locations.find(l => l.id === city)?.name ?? city} · ${p.data.semesters.find(x => x.id === semester)?.label ?? semester}`;
@@ -611,10 +654,9 @@ function BatchPartnerForm(p: FormProps<BatchPartnerRow> & { preset?: Batch | nul
               {noRound && <option value={current}>{label(d.city, d.semester_id)} (no application)</option>}
             </select>
           </Field>
-          <Field label="Program date" help={dates.length ? "Where they appear in the timeline once the program has started." : "Can be chosen once the application has program dates."}>
-            <select class="input" disabled={!dates.length} value={d.program_date ?? ""} onChange={x => set({ program_date: x.currentTarget.value || null })}>
-              <option value="">With the partner visits</option>
-              {[...new Set([...dates, ...(d.program_date ? [d.program_date] : [])])].map(x => <option>{x}</option>)}
+          <Field label="Part of the semester" required help="Where they appear in the timeline of the batch on the city page.">
+            <select class="input" value={d.category} onChange={x => set({ category: x.currentTarget.value as PartnerCategory, program_date: null })}>
+              {PARTNER_CATEGORIES.map(k => <option value={k.id}>{k.label}</option>)}
             </select>
           </Field>
           <Field label="Name" required><input class="input" maxLength={120} value={d.name} onInput={x => set({ name: x.currentTarget.value })} /></Field>

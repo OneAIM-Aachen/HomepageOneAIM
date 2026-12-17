@@ -65,6 +65,7 @@ export function friendlyError(e: unknown): string {
   if (key === "member_name_mismatch") {
     return `This email is already in the network under the name “${msg.slice(msg.indexOf(":") + 1).trim()}”. Invite them with that name (it can be changed in their profile afterwards), or use another email.`;
   }
+  if (/applications_one_per_batch/.test(msg)) return "This program already exists for this city and semester. Open the existing application instead.";
   if (key === "missing_field") return "Please fill in all required fields.";
   if (key === "invalid_file") return "A file upload failed. Please upload it again.";
   return msg || "Something went wrong. Please try again.";

@@ -25,8 +25,10 @@ export interface BatchPartner {
   city: string;
   /** Semester of the batch: "ws26" */
   term: string;
-  /** Title of the program date they belong to; empty: the partner visits */
+  /** Title of the program date they belong to (exact place in the timeline) */
   date?: string;
+  /** Part of the semester: kickoff, semester visits or Makeathon/Summit */
+  category: "kickoff" | "visit" | "finale";
   name: string;
   text: string;
   logo: string;
