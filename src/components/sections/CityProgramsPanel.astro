@@ -7,8 +7,8 @@
 // Structure:
 //   • Program pills (AIM Connect / AIM Code) switch panels
 //   • AIM Connect: intro + photo → "Three key components" (numbered bar)
-//     → semester timeline with toggle: "Upcoming batch" (fee card, "Already on
-//     board" partner picker, Apply) or, while a program runs, "Current batch"
+//     → semester timeline with toggle: "Upcoming batch" once the next application is
+//     set up (fee card, "Already on board" partner picker, Apply), until then "Current batch"
 //     (partners inside the timeline), plus the library of past batches.
 //     All three come from the rounds and partners in the team area.
 //   • The partner picker shows LOGOS as buttons and automatically cycles
@@ -74,13 +74,11 @@ const finished = citySlug ? getRoundsInPhase(citySlug, "aim-connect", "past").fi
 
 // Partners of a batch (team area: Website → AIM Connect partners)
 const partnersOf = (c: CitySlug, term: string) => batchPartners.filter(p => p.city === c && p.term === term);
-// "Already on board". Without a round yet: partners entered for a semester that hasn't started
-const startedTerms = [running, ...finished].filter((r): r is Application => !!r).map(getTermId);
-const nextTerm = round ? getTermId(round) : batchPartners.find(p => p.city === citySlug && !startedTerms.includes(p.term))?.term;
-const securedPartners: BatchPartner[] = citySlug && nextTerm ? partnersOf(citySlug, nextTerm) : [];
-// Only one of the two: "Current batch" while a batch runs, "Upcoming batch" otherwise,
-// and already during a running batch once applications for the next one are open
-const showNext = !running || (!!round && getStatus(round) === "open");
+// "Already on board": the partners of the upcoming batch's application
+const securedPartners: BatchPartner[] = citySlug && round ? partnersOf(citySlug, getTermId(round)) : [];
+// Only one of the two: "Upcoming batch" once the next application (round) is set up,
+// until then "Current batch" while one runs. Neither: only the past batches.
+const showNext = !!round;
 
 // Field term in the Connect texts: default "MedTech", Munich says "HealthTech".
 const fieldTerm = (citySlug ? cityData[citySlug]?.connectFieldTerm : undefined) ?? "MedTech";
@@ -372,6 +370,10 @@ const upcomingRows: TimelineRow[] = [
         <button type="button" class="cpp__apply" data-alert-city={citySlug} data-alert-program="aim-connect" data-title={`AIM Connect in ${city}`}>Tell me when applications open</button>
       )}
     </div>
+    )}
+
+    {!showNext && !currentView && (
+      <button type="button" class="cpp__apply" data-alert-city={citySlug} data-alert-program="aim-connect" data-title={`AIM Connect in ${city}`}>Tell me when applications open</button>
     )}
 
     <!-- Library of past batches -->
