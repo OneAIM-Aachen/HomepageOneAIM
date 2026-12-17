@@ -31,7 +31,8 @@ First make the test sites complete (parts 1–3), then switch to the real addres
 - [ ] Data processing agreements (AVV/DPA) exist with Netlify, Supabase, Cloudflare and Brevo. The policy says so.
 - [ ] People accepted before the new consent text: tell them their profile is visible to other members, or hide their contact details until they agree.
 
-### 1.4 Sender address
+### 1.4 Sender address (later)
+Until then the current sender and mailbox stay in use. Switching to `applications@one-aim.org`:
 - [ ] Strato: create the mailbox `applications@one-aim.org`.
 - [ ] Brevo → Senders: add it.
 - [ ] Set the secrets `IMAP_USER` and `IMAP_PASSWORD` in Supabase (Edge Functions → Secrets), then reset the sync (`supabase-setup.md`).
