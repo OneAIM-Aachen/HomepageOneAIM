@@ -1,3 +1,4 @@
+import { areaHref } from "../../lib/areas";
 import { useEffect, useState } from "preact/hooks";
 import { currentAccount, login, requestPasswordLink } from "../../lib/store";
 import { Field } from "../ui/Ui";
@@ -64,6 +65,7 @@ export default function LoginPage() {
           </Field>
           <button class="btn btn--primary btn--lg btn--block" type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
           <a class="small" href="#" onClick={reset}>Forgot password?</a>
+          <p class="muted small">Only for the OneAIM team: you need a personal team account, which your city's team sets up for you. Network members sign in on the <a href={areaHref("network")}>network site</a>.</p>
           {info && <div class="demo-hint">{info}</div>}
         </form>
       </div>
