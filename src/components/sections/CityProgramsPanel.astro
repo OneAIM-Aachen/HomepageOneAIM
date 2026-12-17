@@ -8,8 +8,8 @@
 //   • Program pills (AIM Connect / AIM Code) switch panels
 //   • AIM Connect: intro + photo → "Three key components" (numbered bar)
 //     → semester timeline with toggle: "Upcoming batch" (fee card, "Already on
-//     board" partner picker, Apply), "Current batch" once the program has started
-//     (partners inside the timeline) and the library of past batches.
+//     board" partner picker, Apply) or, while a program runs, "Current batch"
+//     (partners inside the timeline), plus the library of past batches.
 //     All three come from the rounds and partners in the team area.
 //   • The partner picker shows LOGOS as buttons and automatically cycles
 //     through the partners (every 4 s). A click selects manually and stops
@@ -78,10 +78,9 @@ const partnersOf = (c: CitySlug, term: string) => batchPartners.filter(p => p.ci
 const startedTerms = [running, ...finished].filter((r): r is Application => !!r).map(getTermId);
 const nextTerm = round ? getTermId(round) : batchPartners.find(p => p.city === citySlug && !startedTerms.includes(p.term))?.term;
 const securedPartners: BatchPartner[] = citySlug && nextTerm ? partnersOf(citySlug, nextTerm) : [];
-// While a batch runs, "Upcoming batch" only shows when there is something to say about the next one
-const showNext = !running || !!round || securedPartners.length > 0;
-// Applications open: the upcoming batch first, otherwise the running one
-const currentFirst = !!running && !(round && getStatus(round) === "open");
+// Only one of the two: "Current batch" while a batch runs, "Upcoming batch" otherwise,
+// and already during a running batch once applications for the next one are open
+const showNext = !running || (!!round && getStatus(round) === "open");
 
 // Field term in the Connect texts: default "MedTech", Munich says "HealthTech".
 const fieldTerm = (citySlug ? cityData[citySlug]?.connectFieldTerm : undefined) ?? "MedTech";
@@ -207,13 +206,12 @@ const pastViews = [...finished, ...examples].map(r => ({
 const pastLabel = examples.length ? "Example program" : finished.length > 1 ? "How the last batches went" : "How the last batch went";
 const pastNote  = examples.length && citySlug ? cityData[citySlug]?.connectExampleNote : undefined;
 
-const currentView = running && { caption: `The current batch (${getTermLabel(running)})`, rows: batchRows(running) };
+const currentView = running && !showNext && { caption: `The current batch (${getTermLabel(running)})`, rows: batchRows(running) };
 const tabs = [
   ...(showNext ? [{ key: "next", label: "Upcoming batch", short: "Upcoming" }] : []),
   ...(currentView ? [{ key: "current", label: "Current batch", short: "Current" }] : []),
   ...(pastViews.length ? [{ key: "past", label: pastLabel, short: examples.length ? "Example" : "Past" }] : []),
 ];
-if (currentFirst && showNext) tabs.unshift(...tabs.splice(1, 1));
 const firstTab = tabs[0]?.key;
 
 // Dates of the program, from the team area (application → Program dates)
