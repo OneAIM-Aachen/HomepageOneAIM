@@ -376,7 +376,7 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
     overflow-y:          auto;
     overscroll-behavior: contain;
     box-shadow:          0 16px 40px rgba(6, 10, 30, 0.22);
-    animation:           panel-down 0.24s ease-out;
+    animation:           panel-down 0.28s ease-in-out;
   }
   @keyframes panel-down { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 -60px 0); } }
   @media (prefers-reduced-motion: reduce) { .site-header__panel { animation: none; } }
@@ -554,8 +554,8 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
     if (open || instant) {
       applyPanel.hidden = !open;
     } else {
-      applyPanel.animate({ clipPath: ["inset(0 0 0 0)", "inset(0 0 100% 0)"] }, motion(200)).onfinish = () => {
-        applyPanel.hidden = true;
+      applyPanel.animate({ clipPath: ["inset(0 0 -60px 0)", "inset(0 0 100% 0)"] }, motion(280)).onfinish = () => {
+        applyPanel.hidden = !panelOpen;
       };
     }
   }
@@ -569,7 +569,7 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
     folded = fold;
     bannerShown = !fold;
     joinButton();
-    banner.animate({ height: [`${from}px`, `${fold ? 0 : banner.scrollHeight}px`] }, motion(240)).onfinish = () => {
+    banner.animate({ height: [`${from}px`, `${fold ? 0 : banner.scrollHeight}px`] }, motion(280)).onfinish = () => {
       if (folded !== fold) return;   // clicked again meanwhile
       banner.hidden = fold;
       banner.style.overflow = "";
