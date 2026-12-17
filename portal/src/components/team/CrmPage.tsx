@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
-import type { Account, Application, FileRef, Person, Submission, SubmissionStatus } from "../../lib/types";
-import { actorLabel, applicantScore, changePersonEmail, inviteToNetworkSite, loadEmailSettings, personalize, ROLE_LABEL, sendGroupEmail, useStore, type EmailSettings } from "../../lib/store";
+import type { Account, Application, EventContact, FileRef, Person, Submission, SubmissionStatus } from "../../lib/types";
+import { actorLabel, applicantScore, changePersonEmail, inviteToNetworkSite, loadEmailSettings, personalize, removeEventContact, ROLE_LABEL, sendGroupEmail, useStore, type EmailSettings } from "../../lib/store";
 import { appTitle, DEGREE_OPTIONS, fmtDate, SEMESTER_OPTIONS, STATUS_LABEL, TEMPLATE_LABEL } from "../../lib/fields";
 import { TeamShell, PageHead } from "./TeamShell";
 import { act, Avatar, confirmDialog, Drawer, Field, Modal, StatusChip, useParam } from "../ui/Ui";
@@ -11,7 +11,9 @@ import { publicationText } from "./Answers";
 import { FilterSearch, matchesFilter } from "../apply/ListPicker";
 import { ChangeEmailDialog } from "../ui/ChangeEmail";
 
-// CRM: everyone who ever applied, one profile per email address.
+// CRM: everyone who ever applied, one profile per email address, plus event
+// contacts: people who signed up for an event and asked to be kept posted
+// about programs and events in that city (confirmed by email).
 // (The curated network is its own site: /members.)
 export default function CrmPage() {
   const p = useParam("p");
@@ -19,6 +21,14 @@ export default function CrmPage() {
 }
 
 type Outcome = "" | "accepted" | "rejected" | "pending";
+
+/** Event contact who never applied: a row without a profile */
+const contactPerson = (c: EventContact): Person => ({
+  id: `contact-${c.email}`, email: c.email, name: c.name, firstName: "", lastName: "", universities: [], studyPrograms: [], companies: [],
+  researchGroups: [], publications: [], firstSeen: c.since,
+});
+const isContact = (p: Person) => p.id.startsWith("contact-");
+const contactCities = (c: EventContact) => [...c.cities, ...(c.anyCity ? ["All cities"] : [])].join(", ");
 
 // Filters can come from the URL (links from the Insights page)
 const param = (k: string) => (typeof window === "undefined" ? "" : new URLSearchParams(location.search).get(k) ?? "");
@@ -39,13 +49,20 @@ function Crm({ acc, initial }: { acc: Account; initial: string | null }) {
   const [degree, setDegree] = useState(param("degree"));
   const [appId, setAppId] = useState(param("app"));
   const [teamOnly, setTeamOnly] = useState(param("team") === "1");
+  const [kind, setKind] = useState<"" | "applied" | "event">("");
   const [open, setOpen] = useState<string | null>(initial);
 
-  const rows = useMemo(() => s.people.map(p => {
-    const subs = s.submissions.filter(x => x.personId === p.id).map(x => ({ sub: x, app: s.applications.find(a => a.id === x.applicationId) }))
-      .filter(x => x.app);
-    return { p, subs };
-  }), [s]);
+  const rows = useMemo(() => {
+    const contacts = new Map(s.eventContacts.map(c => [c.email, c]));
+    const profiles = s.people.map(p => {
+      const subs = s.submissions.filter(x => x.personId === p.id).map(x => ({ sub: x, app: s.applications.find(a => a.id === x.applicationId) }))
+        .filter(x => x.app);
+      const contact = contacts.get(p.email.toLowerCase());
+      contacts.delete(p.email.toLowerCase());
+      return { p, subs, contact };
+    });
+    return [...profiles, ...[...contacts.values()].map(contact => ({ p: contactPerson(contact), subs: [] as (typeof profiles)[number]["subs"], contact }))];
+  }, [s]);
 
   const unis = [...new Set(s.people.flatMap(p => p.universities))].sort();
   const studies = [...new Set(s.people.flatMap(p => p.studyPrograms))].sort();
@@ -54,7 +71,9 @@ function Crm({ acc, initial }: { acc: Account; initial: string | null }) {
   const categoryOf = (name: string) => s.studyPrograms.find(p => p.name === name)?.category ?? "Other";
   const isAccepted = (st: SubmissionStatus) => st === "accepted" || st === "confirmed";
 
-  const filtered = rows.filter(({ p, subs }) => {
+  const filtered = rows.filter(({ p, subs, contact }) => {
+    if (kind === "applied" && !subs.length) return false;
+    if (kind === "event" && !contact) return false;
     const ql = q.toLowerCase();
     if (ql && !`${p.name} ${p.email}`.toLowerCase().includes(ql)) return false;
     if (!matchesFilter(p.companies.map(c => c.company), company, s.companies)) return false;
@@ -67,7 +86,9 @@ function Crm({ acc, initial }: { acc: Account; initial: string | null }) {
     // Tag filters and outcome apply to the same submission, e.g. "accepted in AIM Connect Aachen"
     const match = subs.filter(({ app }) => (!appId || app!.id === appId) &&
       (!program || app!.tags.program === program) && (!location || app!.tags.location === location) && (!semester || app!.tags.semester === semester));
-    if ((program || location || semester || appId) && match.length === 0) return false;
+    // Event contacts have a city, but no program or round
+    const contactHere = !!contact && !program && !semester && !appId && (contact.anyCity || contact.cities.includes(location));
+    if ((program || location || semester || appId) && match.length === 0 && !contactHere) return false;
     const pool = program || location || semester || appId ? match : subs;
     if (outcome === "accepted" && !pool.some(x => isAccepted(x.sub.status))) return false;
     if (outcome === "rejected" && !pool.some(x => x.sub.status === "rejected")) return false;
@@ -75,12 +96,18 @@ function Crm({ acc, initial }: { acc: Account; initial: string | null }) {
     return true;
   }).sort((a, b) => a.p.name.localeCompare(b.p.name));
 
+  // Event contacts only agreed to emails about their city
+  const needsCity = filtered.filter(r => isContact(r.p) && !location && !r.contact!.anyCity).length;
+  const unsubscribed = filtered.filter(r => r.p.noGroupEmails).length;
+  const mailable = filtered.filter(r => !r.p.noGroupEmails && (!isContact(r.p) || location || r.contact!.anyCity));
+
   const exportCsv = () => {
-    const head = ["Name", "Email", "Phone", "LinkedIn", "University affiliations", "Study programs", "Company affiliations", "Research groups", "Publications", "Semester", "Degree", "Applications"];
-    const lines = filtered.map(({ p, subs }) => [p.name, p.email, p.phone ?? "", p.linkedin ?? "", p.universities.join("; "), p.studyPrograms.join("; "),
+    const head = ["Name", "Email", "Phone", "LinkedIn", "University affiliations", "Study programs", "Company affiliations", "Research groups", "Publications", "Semester", "Degree", "Applications", "Events", "Wants news from"];
+    const lines = filtered.map(({ p, subs, contact }) => [p.name, p.email, p.phone ?? "", p.linkedin ?? "", p.universities.join("; "), p.studyPrograms.join("; "),
       p.companies.map(c => `${c.company} (${c.position}, ${companyPeriod(c)})`).join("; "),
       p.researchGroups.map(researchGroupText).join("; "), p.publications.map(publicationText).join("; "),
-      p.semester ?? "", p.degree ?? "", subs.map(x => `${appTitle(x.app!)} (${STATUS_LABEL[x.sub.status]})`).join("; ")]);
+      p.semester ?? "", p.degree ?? "", subs.map(x => `${appTitle(x.app!)} (${STATUS_LABEL[x.sub.status]})`).join("; "),
+      contact?.events.join("; ") ?? "", contact ? contactCities(contact) : ""]);
     const csv = [head, ...lines].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
@@ -97,14 +124,14 @@ function Crm({ acc, initial }: { acc: Account; initial: string | null }) {
 
   return (
     <div class="stack" style="gap:20px">
-      <PageHead overline="CRM" title="All applicants"
-        sub="Everyone who ever applied, one profile per email address, with their full application history. The curated network is on the network site."
+      <PageHead overline="CRM" title="Applicants and event contacts"
+        sub="Everyone who ever applied, one profile per email address, with their full application history. Plus people from events who asked to be kept posted. The curated network is on the network site."
         actions={<>
           <button class="btn btn--secondary" onClick={exportCsv}><IconDownload width={16} />Export CSV</button>
-          <button class="btn btn--primary" disabled={!filtered.length} onClick={() => setMailing(true)}
-            title="Write one email to everyone matching the current filters"><IconMail width={16} />Email {filtered.length} {filtered.length === 1 ? "person" : "people"}</button>
+          <button class="btn btn--primary" disabled={!mailable.length} onClick={() => setMailing(true)}
+            title="Write one email to everyone matching the current filters"><IconMail width={16} />Email {mailable.length} {mailable.length === 1 ? "person" : "people"}</button>
         </>} />
-      {mailing && <GroupEmailModal people={filtered.map(r => r.p)} acc={acc} onClose={() => setMailing(false)} />}
+      {mailing && <GroupEmailModal people={mailable.map(r => ({ ...r.p, unsubscribeUrl: r.contact?.unsubscribeUrl }))} needsCity={needsCity} unsubscribed={unsubscribed} acc={acc} onClose={() => setMailing(false)} />}
 
       {appId && (
         <div class="row" style="margin-bottom:-6px">
@@ -116,6 +143,7 @@ function Crm({ acc, initial }: { acc: Account; initial: string | null }) {
         <div class="card stat"><span class="stat__num">{s.people.length}</span><span class="stat__label">People</span></div>
         <div class="card stat"><span class="stat__num">{rows.filter(r => r.subs.some(x => isAccepted(x.sub.status))).length}</span><span class="stat__label">Participants</span><span class="muted small">accepted at least once</span></div>
         <div class="card stat"><span class="stat__num">{rows.filter(r => r.subs.length > 1).length}</span><span class="stat__label">Applied more than once</span></div>
+        <div class="card stat"><span class="stat__num">{s.eventContacts.length}</span><span class="stat__label">Event contacts</span><span class="muted small">asked to be kept posted</span></div>
         <div class="card stat"><span class="stat__num">{unis.length}</span><span class="stat__label">Universities</span></div>
       </div>
 
@@ -124,6 +152,9 @@ function Crm({ acc, initial }: { acc: Account; initial: string | null }) {
           <IconSearch width={17} style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--color-text-muted)" />
           <input class="input input--sm" style="padding-left:36px" placeholder="Search name or email…" value={q} onInput={e => setQ(e.currentTarget.value)} aria-label="Search people" />
         </div>
+        <select class="input input--sm" style="width:auto" value={kind} onChange={e => setKind(e.currentTarget.value as typeof kind)} aria-label="Applicants or event contacts">
+          <option value="">Applicants & event contacts</option><option value="applied">Applicants</option><option value="event">Event contacts</option>
+        </select>
         {sel("All programs", program, setProgram, s.tagLists.programs)}
         {sel("All locations", location, setLocation, s.tagLists.locations)}
         {sel("All semesters", semester, setSemester, s.tagLists.semesters)}
@@ -147,9 +178,9 @@ function Crm({ acc, initial }: { acc: Account; initial: string | null }) {
       <div class="card card--flush">
         <div class="table-wrap">
           <table class="table">
-            <thead><tr><th>Person</th><th>Study</th><th>CV</th><th>Applications</th><th>First applied</th></tr></thead>
+            <thead><tr><th>Person</th><th>Study</th><th>CV</th><th>Applications</th><th>Since</th></tr></thead>
             <tbody>
-              {filtered.map(({ p, subs }) => (
+              {filtered.map(({ p, subs, contact }) => (
                 <tr class="is-clickable" onClick={() => setOpen(p.id)}>
                   <td><div class="cell-person"><Avatar name={p.name} /><div><strong>{p.name}</strong>{(() => { const m = s.team.find(t => t.personId === p.id); return m ? <span class="chip chip--purple" style="margin-left:6px" title={`${ROLE_LABEL[m.role]}, OneAIM ${m.city}`}>{m.status === "alumni" ? "Alumni" : "Team"} · {m.city}</span> : null; })()}<span class="muted small">{p.email}</span></div></div></td>
                   <td><span style="color:var(--color-text-heading)">{p.studyPrograms.join(", ") || "–"}</span><br /><span class="muted small">{p.universities.join(", ")}</span></td>
@@ -163,6 +194,7 @@ function Crm({ acc, initial }: { acc: Account; initial: string | null }) {
                           {app!.tags.program.replace("AIM ", "")} · {app!.tags.location} · {app!.tags.semester}
                         </span>
                       ))}
+                      {contact && <span class="chip chip--purple" title={`Wants news about programs and events: ${contactCities(contact)}`}>Event · {contact.events.join(", ")} · {contactCities(contact)}</span>}
                     </div>
                   </td>
                   <td class="muted small">{fmtDate(p.firstSeen)}</td>
@@ -173,9 +205,9 @@ function Crm({ acc, initial }: { acc: Account; initial: string | null }) {
         </div>
         {filtered.length === 0 && <div class="empty" style="border:none">Nobody matches these filters.</div>}
       </div>
-      <p class="muted small">{filtered.length} of {s.people.length} people. Green = accepted/confirmed, blue = in progress, gray = rejected.</p>
+      <p class="muted small">{filtered.length} of {rows.length} people. Green = accepted/confirmed, blue = in progress, gray = rejected, purple = event contact.</p>
 
-      {openRow && <PersonDrawer person={openRow.p} subs={openRow.subs as Entry[]} onClose={() => setOpen(null)} />}
+      {openRow && <PersonDrawer person={openRow.p} subs={openRow.subs as Entry[]} contact={openRow.contact} onClose={() => setOpen(null)} />}
     </div>
   );
 }
@@ -190,7 +222,25 @@ export function cvsOf(entries: Entry[]): { file: FileRef; entry: Entry }[] {
     .sort((a, b) => b.entry.sub.submittedAt.localeCompare(a.entry.sub.submittedAt));
 }
 
-export function PersonDrawer({ person: p, subs, onClose }: { person: Person; subs: Entry[]; onClose: () => void }) {
+/** "Keep me posted" from an event sign-up: which events, which cities */
+function ContactNote({ contact: c, onRemoved }: { contact: EventContact; onRemoved: () => void }) {
+  const remove = async () => {
+    if (!(await confirmDialog({ title: `Remove ${c.name} from the event contacts?`, confirmLabel: "Remove", message: "They won't get any more news about programs and events. This can't be undone." }))) return;
+    if (await act(async () => { await removeEventContact(c.email); return true; }, "Removed from the event contacts")) onRemoved();
+  };
+  return (
+    <section class="team-note">
+      <div style="flex:1;min-width:0">
+        <span class="overline">Event contact · since {fmtDate(c.since)}</span>
+        <p><strong style="color:var(--color-text-heading)">{c.events.join(", ")}</strong></p>
+        <p class="small">Wants news about programs and events: {contactCities(c)}</p>
+      </div>
+      <button class="btn btn--ghost btn--sm" onClick={remove}>Remove</button>
+    </section>
+  );
+}
+
+export function PersonDrawer({ person: p, subs, contact, onClose }: { person: Person; subs: Entry[]; contact?: EventContact; onClose: () => void }) {
   const info: [string, string | undefined, "link" | "mail" | undefined][] = [
     ["Email", p.email, "mail"], ["Phone", p.phone, undefined], ["LinkedIn", p.linkedin, "link"],
     ["University affiliations", p.universities.join(", ") || undefined, undefined], ["Study programs", p.studyPrograms.join(", ") || undefined, undefined],
@@ -206,6 +256,15 @@ export function PersonDrawer({ person: p, subs, onClose }: { person: Person; sub
   const dept = useStore(x => x.departments.find(d => d.id === member?.departmentId));
   const [changeEmail, setChangeEmail] = useState(false);
 
+  if (contact && isContact(p)) return (
+    <Drawer onClose={onClose}
+      head={<div class="row" style="flex-wrap:nowrap"><Avatar name={p.name} large /><div><h2 style="font-size:1.25rem">{p.name}</h2><a class="small" href={`mailto:${p.email}`}>{p.email}</a></div></div>}>
+      <ContactNote contact={contact} onRemoved={onClose} />
+      <p class="muted small">Hasn't applied for a program yet. Once they do, this becomes their full profile.</p>
+      <EmailHistory person={p} />
+    </Drawer>
+  );
+
   return (
     <Drawer onClose={onClose}
       head={<div class="row" style="flex-wrap:nowrap"><Avatar name={p.name} large /><div><h2 style="font-size:1.25rem">{p.name}</h2><span class="muted small">First applied {fmtDate(p.firstSeen)} · {subs.length} application{subs.length === 1 ? "" : "s"}</span></div></div>}
@@ -215,6 +274,9 @@ export function PersonDrawer({ person: p, subs, onClose }: { person: Person; sub
 
       {changeEmail && <ChangeEmailDialog mode="team" current={p.email} name={p.name}
         submit={e => changePersonEmail(p.id, e)} onClose={() => setChangeEmail(false)} />}
+
+      {contact && <ContactNote contact={contact} onRemoved={() => undefined} />}
+      {p.noGroupEmails && <p class="muted small">Unsubscribed from group emails.</p>}
 
       {member && (
         <section class="team-note">
@@ -299,7 +361,7 @@ function EmailHistory({ person: p }: { person: Person }) {
     <section class="stack-s">
       <div class="row row--between">
         <h3>Email history</h3>
-        {mails.length > 0 && <a class="btn btn--ghost btn--sm" href={`/outbox?p=${p.id}`}>Open conversation →</a>}
+        {mails.length > 0 && !isContact(p) && <a class="btn btn--ghost btn--sm" href={`/outbox?p=${p.id}`}>Open conversation →</a>}
       </div>
       {mails.length === 0 && <p class="muted small">No emails yet.</p>}
       {mails.map(m => (
@@ -319,7 +381,9 @@ function EmailHistory({ person: p }: { person: Person }) {
 }
 
 /** One email to everyone matching the CRM filters; each person gets their own copy. */
-function GroupEmailModal({ people, acc, onClose }: { people: Person[]; acc: Account; onClose: () => void }) {
+function GroupEmailModal({ people, needsCity, unsubscribed, acc, onClose }: {
+  people: (Person & { unsubscribeUrl?: string })[]; needsCity: number; unsubscribed: number; acc: Account; onClose: () => void;
+}) {
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState(`Hi {first_name},\n\n\n\nBest,\n${acc.legacy ? `Your OneAIM ${acc.city} team` : `${acc.name.split(" ")[0]}\nOneAIM ${acc.city}`}`);
   const [settings, setSettings] = useState<EmailSettings | null>(null);
@@ -337,7 +401,7 @@ function GroupEmailModal({ people, acc, onClose }: { people: Person[]; acc: Acco
       message: `Everyone gets their own email (they don't see each other).${days > 1 ? ` Because of the daily limit (${settings!.daily_limit}), sending takes about ${days} days.` : ""}${settings?.test_mode ? `\n\nTest mode is on: all emails go to ${settings.test_recipient ?? "nobody"}.` : ""}`,
     }))) return;
     setBusy(true);
-    const r = await act(() => sendGroupEmail(real, subject, body, actorLabel(acc)), x => `${x.queued} emails queued. You'll find them under Emails.`);
+    const r = await act(() => sendGroupEmail(real.map(p => (isContact(p) ? { ...p, id: undefined } : p)), subject, body, actorLabel(acc)), x => `${x.queued} emails queued. You'll find them under Emails.`);
     setBusy(false);
     if (r) onClose();
   };
@@ -347,6 +411,9 @@ function GroupEmailModal({ people, acc, onClose }: { people: Person[]; acc: Acco
       <div class="stack">
         <div class="stack-s">
           <p class="small"><strong>{real.length} recipient{real.length === 1 ? "" : "s"}</strong>, everyone matching the current filters. Each person gets their own email.</p>
+          {needsCity > 0 && <p class="muted small">{needsCity} event contact{needsCity === 1 ? " is" : "s are"} left out: they only want news from their city. Choose a location in the filters to write to them.</p>}
+          {unsubscribed > 0 && <p class="muted small">{unsubscribed} {unsubscribed === 1 ? "person has" : "people have"} unsubscribed and {unsubscribed === 1 ? "is" : "are"} left out.</p>}
+          {real.some(p => p.unsubscribeUrl) && <p class="muted small">Event contacts get an unsubscribe link below the text.</p>}
           {demoCount > 0 && <p class="muted small">{demoCount} demo people are left out (made up, they have no real address).</p>}
           <details>
             <summary class="small" style="cursor:pointer">Show recipients</summary>

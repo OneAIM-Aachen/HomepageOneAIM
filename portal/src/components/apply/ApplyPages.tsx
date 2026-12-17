@@ -359,7 +359,7 @@ export function FeedbackPage() {
   );
 }
 
-/** Link in the emails for event sign-ups (cancel) and "tell me when it opens" (confirm, remove) */
+/** Link in the emails for event sign-ups (cancel), "tell me when it opens" and "keep me posted" (confirm, remove) */
 export function SignupPage() {
   const token = useParam("t");
   const [s, setS] = useState<Signup | null | undefined>(undefined);
@@ -385,13 +385,13 @@ export function SignupPage() {
         <h1>{gone ? (event ? "Sign-up cancelled" : "You're off the list") : event ? "You're signed up" : "You're on the list!"}</h1>
         <p class="muted" style="max-width:480px">
           {gone
-            ? event ? <>Thanks for letting us know. We hope to see you at another event.</> : <>We won't email you about {s.title}.</>
-            : event ? <><strong>{s.title}</strong><br />{s.date}</> : <>We'll send you one email as soon as applications open: <strong>{s.title}</strong>.</>}
+            ? event ? <>Thanks for letting us know. We hope to see you at another event.</> : s.kind === "news" ? <>We won't send you any more news about programs and events.</> : <>We won't email you about {s.title}.</>
+            : event ? <><strong>{s.title}</strong><br />{s.date}</> : s.kind === "news" ? <>We'll keep you posted about OneAIM programs and events{s.title}. You can unsubscribe here or in every email.</> : <>We'll send you one email as soon as applications open: <strong>{s.title}</strong>.</>}
         </p>
         {error && <p class="small" style="color:var(--p-red)" role="alert">{error}</p>}
         {gone || (event && s.over)
           ? <a class="btn btn--secondary" href={areaHref("site", event ? "/events" : "/")}>{event ? "See all events" : "To the website"}</a>
-          : <button class="btn btn--secondary" disabled={busy} onClick={remove}>{event ? "Cancel my sign-up" : "Remove me from the list"}</button>}
+          : <button class="btn btn--secondary" disabled={busy} onClick={remove}>{event ? "Cancel my sign-up" : s.kind === "news" ? "Unsubscribe" : "Remove me from the list"}</button>}
       </div>
     </Frame>
   );

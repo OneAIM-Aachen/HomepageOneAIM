@@ -12,7 +12,7 @@
 
 import { useEffect, useState } from "preact/hooks";
 import type {
-  Account, Answer, Application, Blueprint, Department, FeedbackForm, FeedbackResponse, FileRef, FormOptions, InboxMessage, Person, SentEmail, Slot, State, Submission,
+  Account, Answer, Application, Blueprint, Department, EventContact, FeedbackForm, FeedbackResponse, FileRef, FormOptions, InboxMessage, Person, SentEmail, Slot, State, Submission,
   SubmissionStatus, Tags, TemplateKey, Pipeline, RoleEntry, TeamMember, ReviewStage, ScoreSheet, Scorecard, PlannedDecision,
 } from "./types";
 import { appTitle, baseFields, defaultSchedule, defaultTemplates, firstDate, firstName, fmtDate, LOCKED_KINDS, nowLocal, today } from "./fields";
@@ -27,7 +27,7 @@ import { areaUrl } from "./areas";
 
 const EMPTY: State = {
   team: [], scorecards: [], posts: [], networkAccounts: {}, departments: [], tagLists: { semesters: [], programs: [], locations: [] },
-  blueprints: [], applications: [], submissions: [], feedbacks: [], feedbackResponses: [], people: [], outbox: [], inbox: [], mailbox: null,
+  blueprints: [], applications: [], submissions: [], feedbacks: [], feedbackResponses: [], people: [], eventContacts: [], outbox: [], inbox: [], mailbox: null,
   universities: [], studyPrograms: [], companies: [],
 };
 
@@ -182,7 +182,7 @@ export function startLive() {
 }
 
 export async function loadAll(): Promise<void> {
-  const [programs, locations, semesters, members, departments, memberStatus, roles, netAccounts, posts, blueprints, apps, slots, people, subs, comments, history, mails, inbox, mailbox, unis, studyProgs, companyList, reviewers, scoreRows, scorecardRows, feedbackForms, feedbackRows] =
+  const [programs, locations, semesters, members, departments, memberStatus, roles, netAccounts, posts, blueprints, apps, slots, people, subs, comments, history, mails, inbox, mailbox, unis, studyProgs, companyList, reviewers, scoreRows, scorecardRows, feedbackForms, feedbackRows, contacts] =
     await Promise.all([
       supabase.from("programs").select("id, name").order("sort_order"),
       supabase.from("locations").select("id, name").order("sort_order"),
@@ -211,6 +211,7 @@ export async function loadAll(): Promise<void> {
       supabase.from("scorecards").select("*").order("name"),
       supabase.from("feedback_forms").select("*").order("created_at"),
       all(() => supabase.from("feedback_responses").select("*").order("submitted_at").order("id")),
+      all(() => supabase.rpc("list_event_contacts")),
     ]);
 
   const P = check(programs) as any[], L = check(locations) as any[], S = check(semesters) as any[];
@@ -281,7 +282,18 @@ export async function loadAll(): Promise<void> {
       universities: p.universities ?? [], studyPrograms: p.study_programs ?? [], companies: p.companies ?? [],
       researchGroups: p.research_groups ?? [], publications: p.publications ?? [], semester: p.semester ?? undefined,
       degree: p.degree ?? undefined, cv: p.cv ?? undefined, firstSeen: p.first_seen_at,
+      noGroupEmails: p.no_group_emails,
     }) as Person),
+    eventContacts: (() => {
+      const byEmail = new Map<string, EventContact>();
+      for (const r of check(contacts) as any[]) {   // one row per city
+        const c: EventContact = byEmail.get(r.email) ?? { email: r.email, name: r.name, cities: [], anyCity: false, events: [], since: r.confirmed_at, unsubscribeUrl: r.unsubscribe_url };
+        if (r.location) c.cities.push(r.location); else c.anyCity = true;
+        c.events = [...new Set([...c.events, ...r.events])];
+        byEmail.set(r.email, c);
+      }
+      return [...byEmail.values()];
+    })(),
     submissions: (check(subs) as any[]).map(x => ({
       id: x.id, applicationId: x.application_id, personId: x.person_id, answers: x.answers ?? {},
       status: x.status, score: x.score ?? undefined, bookingToken: x.booking_token, feedbackToken: x.feedback_token, slotId: x.slot_id ?? undefined,
@@ -696,15 +708,16 @@ export async function fetchPublicTagLists(): Promise<{ locations: string[]; prog
   return data as { locations: string[]; programs: string[] };
 }
 
-/** Event sign-up or "tell me when it opens", from the link in the email */
-export type Signup = { kind: "event"; title: string; date: string; over: boolean } | { kind: "alert"; title: string };
+/** Event sign-up, "tell me when it opens" or "keep me posted" (title: " in Aachen"), from the link in the email */
+export type Signup = { kind: "event"; title: string; date: string; over: boolean } | { kind: "alert" | "news"; title: string };
 
-/** Opens the link from the email; for an alert this also confirms the address. */
+/** Opens the link from the email; except for event sign-ups this also confirms the address. */
 export async function openSignup(token: string): Promise<Signup | null> {
   const { data, error } = await supabase.rpc("get_signup", { p_token: token });
   if (error || !data) return null;
   const s = data as Signup;
   if (s.kind === "alert") check(await supabase.rpc("confirm_round_alert", { p_token: token }));
+  if (s.kind === "news") check(await supabase.rpc("confirm_event_contact", { p_token: token }));
   return s;
 }
 
@@ -897,17 +910,25 @@ export function personalize(text: string, p: Pick<Person, "name"> & { firstName?
 /**
  * Group email from the CRM: one personal email per person, through the same
  * queue as all other emails (daily limit: the rest goes out the next days).
+ * Event contacts get their unsubscribe link below the text.
  */
-export async function sendGroupEmail(people: Pick<Person, "id" | "email" | "name">[], subject: string, body: string, by: string): Promise<{ queued: number }> {
+export async function sendGroupEmail(people: (Pick<Person, "email" | "name"> & { id?: string; unsubscribeUrl?: string })[], subject: string, body: string, by: string): Promise<{ queued: number }> {
   if (!subject.trim() || !body.trim()) throw new Error("Subject and message can't be empty.");
   const rows = people.map(p => ({
-    template: "reply", to_email: p.email, to_name: p.name, subject: personalize(subject.trim(), p), body: personalize(body, p),
-    person_id: p.id, queued_by: by,
+    template: "reply", to_email: p.email, to_name: p.name, subject: personalize(subject.trim(), p),
+    body: personalize(body, p) + (p.unsubscribeUrl ? `\n\n--\nYou get this email because you asked us to keep you posted. Unsubscribe:\n${p.unsubscribeUrl}` : ""),
+    person_id: p.id ?? null, queued_by: by,
   }));
   for (let i = 0; i < rows.length; i += 500) check(await supabase.from("email_log").insert(rows.slice(i, i + 500)));
   await supabase.functions.invoke("send-emails", { body: {} }).catch(() => undefined);
   await loadAll();
   return { queued: rows.length };
+}
+
+/** Removes an event contact from the CRM (all cities), e.g. when they ask by email. */
+export async function removeEventContact(email: string) {
+  check(await supabase.from("event_contacts").delete().eq("email", email));
+  await loadAll();
 }
 
 // ── Lists: universities & study programs (Settings) ──────────────────────

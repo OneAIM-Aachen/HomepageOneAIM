@@ -76,6 +76,7 @@ export function signupAttributes(e: OneAimEvent) {
     "data-title": e.title,
     "data-meta": `${getEventCity(e)} · ${getEventWhen(e)}`,
     "data-text": [e.text, e.location && `Where: ${e.location}`].filter(Boolean).join("\n"),
+    "data-news-city": e.city,
   };
 }
 

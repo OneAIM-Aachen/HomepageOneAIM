@@ -223,6 +223,20 @@ export interface Person {
   /** Latest CV upload (older CVs stay with their submission) */
   cv?: FileRef & { submissionId: string; uploadedAt: string };
   firstSeen: string;
+  /** Unsubscribed: group emails leave them out */
+  noGroupEmails?: boolean;
+}
+
+/** Event sign-up with "Keep me posted" ticked and confirmed (one per email, all cities together) */
+export interface EventContact {
+  email: string;
+  name: string;
+  /** Cities they want to hear from; empty = signed up for an event for all cities */
+  cities: string[];
+  anyCity: boolean;
+  events: string[];
+  since: string;
+  unsubscribeUrl: string;
 }
 
 /** The signed-in team member (or, until personal accounts are set up, an old city login) */
@@ -383,6 +397,7 @@ export interface State {
   feedbacks: FeedbackForm[];
   feedbackResponses: FeedbackResponse[];
   people: Person[];
+  eventContacts: EventContact[];
   outbox: SentEmail[];
   inbox: InboxMessage[];
   universities: ListUniversity[];

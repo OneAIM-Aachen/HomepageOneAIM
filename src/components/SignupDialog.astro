@@ -3,6 +3,8 @@
 // Pop-up with two short forms, on every page (BaseLayout):
 //   • Event sign-up (name, email):      any button with data-signup-event="<slug>"
 //     (EventCard). The address …#signup-<slug> opens it directly, e.g. for Instagram.
+//     With an optional box to hear about other programs and events in the city
+//     (data-news-city on the button); it counts after a click in the email.
 //   • "Tell me when it opens" (email):  any button with data-alert-city="aachen",
 //     optional data-alert-program="aim-code". With data-alert-cities="aachen munich"
 //     instead, people choose the city in the pop-up.
@@ -33,6 +35,10 @@ import { cities } from "../data/cityData";
     <label class="sud__field">
       <span>Email</span>
       <input name="email" type="email" autocomplete="email" maxlength="200" required />
+    </label>
+    <label class="sud__news" data-news-field>
+      <input name="news" type="checkbox" />
+      <span data-news></span>
     </label>
     <p class="sud__error" data-error role="alert" hidden></p>
     <button type="submit" class="sud__btn" data-submit></button>
@@ -65,6 +71,7 @@ import { cities } from "../data/cityData";
     const nameInput = form.elements.namedItem("name") as HTMLInputElement;
     const citySelect = form.elements.namedItem("city") as HTMLSelectElement;
     const emailInput = form.elements.namedItem("email") as HTMLInputElement;
+    const newsInput = form.elements.namedItem("news") as HTMLInputElement;
     const error = $("[data-error]");
     const done = $("[data-done]");
     let trigger: HTMLElement | undefined;
@@ -83,9 +90,12 @@ import { cities } from "../data/cityData";
       $("[data-city-field]").hidden = citySelect.disabled = choice.length < 2;
       $("[data-name-field]").hidden = !event;
       nameInput.disabled = !event;
+      $("[data-news-field]").hidden = !event;
+      newsInput.checked = false;
+      $("[data-news]").textContent = `Keep me posted about other OneAIM programs and events${el.dataset.newsCity ? " in my city" : ""}`;
       submit.textContent = event ? "Sign me up" : "Tell me";
       $("[data-note]").textContent = event
-        ? "Free to cancel anytime. We use your details only for this event."
+        ? "Free to cancel anytime. Without the box ticked, we use your details only for this event."
         : "One email when it opens, nothing else. First we send you a link to confirm your address.";
       error.hidden = done.hidden = true;
       form.hidden = false;
@@ -119,7 +129,7 @@ import { cities } from "../data/cityData";
       const { signupEvent, alertCity, alertProgram } = trigger.dataset;
       const email = emailInput.value.trim();
       const [fn, body] = signupEvent
-        ? ["sign_up_for_event", { p_event: signupEvent, p_name: nameInput.value, p_email: email }]
+        ? ["sign_up_for_event", { p_event: signupEvent, p_name: nameInput.value, p_email: email, p_news: newsInput.checked }]
         : ["request_round_alert", { p_location: alertCity ?? citySelect.value, p_program: alertProgram || null, p_email: email }];
       submit.disabled = true;
       error.hidden = true;
@@ -132,7 +142,7 @@ import { cities } from "../data/cityData";
         if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message);
         $("[data-done-title]").textContent = signupEvent ? "You're in!" : "Almost done";
         $("[data-done-text]").textContent = signupEvent
-          ? `We're sending a confirmation to ${email}. You can also cancel there if something comes up.`
+          ? `We're sending a confirmation to ${email}. You can also cancel there if something comes up.${newsInput.checked ? " To hear about other programs and events, please click the link in it." : ""}`
           : `We're sending an email to ${email}. Please click the link in it, then you're on the list.`;
         form.hidden = true;
         done.hidden = false;
@@ -207,6 +217,9 @@ import { cities } from "../data/cityData";
     font-weight:   500;
   }
   .sud__field input:focus-visible, .sud__field select:focus-visible { outline: 2px solid var(--color-brand-blue); outline-offset: 1px; }
+
+  .sud__news { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.5; cursor: pointer; }
+  .sud__news input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--color-brand-blue); }
 
   .sud__error { font-size: 14px; font-weight: 700; color: #C4162A; }
 
