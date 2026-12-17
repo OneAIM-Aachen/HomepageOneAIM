@@ -200,12 +200,13 @@ function SimDateControl() {
   return (
     <form class="sim-date" title="Test only: the portal behaves as if it were this day (in this browser)"
       onSubmit={e => { e.preventDefault(); apply(); }}>
-      <span>Simulated date</span>
-      <span class="row" style="gap:6px;flex-wrap:nowrap">
-        <DateInput small label="Simulated date" value={value} onChange={setValue} />
-        <button class="btn btn--secondary btn--sm" disabled={!valid || value === simDate()}>Set</button>
+      <span class="sim-date__head">
+        <span>Simulated date</span>
+        {value && value === simDate()
+          ? <button type="button" class="link-btn" onClick={() => setSimDate(null)}>Back to today</button>
+          : <button class="link-btn" disabled={!valid}>Set</button>}
       </span>
-      {simDate() && <button type="button" class="link-btn small" style="color:var(--color-brand-blue)" onClick={() => setSimDate(null)}>Back to today</button>}
+      <DateInput small label="Simulated date" value={value} onChange={setValue} />
     </form>
   );
 }

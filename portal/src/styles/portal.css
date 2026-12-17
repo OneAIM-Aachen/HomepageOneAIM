@@ -241,6 +241,7 @@ select.input { appearance: none; padding-right: 36px;
   position: sticky; top: 0; height: 100vh;
   display: flex; flex-direction: column; gap: 6px;
   padding: 22px 16px;
+  overflow-y: auto;
   background: var(--p-surface);
   border-right: 1px solid var(--p-line);
 }
@@ -265,7 +266,10 @@ select.input { appearance: none; padding-right: 36px;
 .nav__badge { margin-left: auto; font-size: 11.5px; background: var(--color-accent-pink); color: #fff; border-radius: 999px; padding: 1px 7px; }
 .nav__section { font-size: 11px; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase; color: var(--color-text-muted); padding: 16px 12px 6px; }
 
-.sidebar__foot { margin-top: auto; border-top: 1px solid var(--p-line); padding-top: 14px; display: flex; align-items: center; gap: 10px; }
+.sidebar__foot { margin-top: auto; border-top: 1px solid var(--p-line); padding: 14px 4px 22px 12px; display: flex; align-items: center; gap: 10px;
+  /* Low windows: the menu scrolls, profile and log out stay in view */
+  position: sticky; bottom: -22px; margin-bottom: -22px; background: var(--p-surface); z-index: 1; }
+.sidebar > * { flex-shrink: 0; }
 .sidebar__foot strong { display: block; color: var(--color-text-heading); font-size: 14px; line-height: 1.2; }
 
 .main { padding: 32px clamp(20px, 3vw, 44px) 64px; min-width: 0; }
@@ -929,7 +933,10 @@ ol.history { list-style: none; padding: 0; margin: 0; }
 .th-sort.is-active .th-sort__arrow { opacity: 1; }
 .sim-date { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px 0; font-size: 12.5px; font-weight: 700; color: var(--color-text-muted); margin-top: auto; }
 .sim-date + .demo-switch { margin-top: 0; }
-.sim-date .input { padding: 5px 8px; font-size: 13px; }
+.sim-date .input { width: 100%; padding: 5px 8px 5px 10px; font-size: 13px; }
+.sim-date__head { display: flex; justify-content: space-between; align-items: baseline; }
+.sim-date__head .link-btn { font-size: 12.5px; font-weight: 700; color: var(--color-brand-blue); }
+.sim-date__head .link-btn:disabled { color: var(--color-text-muted); opacity: .6; cursor: default; }
 
 /* Interview slots table: all cells start at the top, interviewers on one line */
 .table--slots td { vertical-align: top; padding-top: 14px; padding-bottom: 14px; }
