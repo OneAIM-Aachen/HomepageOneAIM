@@ -12,7 +12,7 @@
 //   5. JoinSection     – closing banner "Sounds interesting?"
 
 import BaseLayout        from "../layouts/BaseLayout.astro";
-import AnnouncementBanner from "../components/sections/AnnouncementBanner.astro";
+import WhatsOnBar        from "../components/sections/WhatsOnBar.astro";
 import MapHero           from "../components/sections/MapHero.astro";
 import PartnersSection   from "../components/sections/PartnersSection.astro";
 import WhatIsOneAIM      from "../components/sections/WhatIsOneAIM.astro";
@@ -22,7 +22,7 @@ import JoinSection       from "../components/sections/JoinSection.astro";
 import NewsSection       from "../components/sections/NewsSection.astro";
 import { liveContent } from "../data/liveContent";
 
-// Created when opened, with the rounds published in the team area (announcement band)
+// Created when opened, with the rounds published in the team area (bar at the top)
 export const prerender = false;
 await liveContent(Astro);
 // LogoGallery was deliberately removed – replaced by PartnersSection with a carousel.
@@ -32,8 +32,8 @@ await liveContent(Astro);
   title="Home"
   description="Europe's biggest student-led interdisciplinary initiative in MedTech. We equip the next generation with the network and skills to shape the future of healthcare!"
 >
-  <!-- ⓪ Announcement band: open/announced AIM Connect rounds -->
-  <AnnouncementBanner />
+  <!-- ⓪ Open applications and the next event (only if there are any) -->
+  <WhatsOnBar />
 
   <!-- ① Hero: headline, branding, CTA buttons -->
   <MapHero />

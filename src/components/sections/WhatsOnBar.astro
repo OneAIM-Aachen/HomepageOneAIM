@@ -1,0 +1,130 @@
+---
+// src/components/sections/WhatsOnBar.astro
+//
+// Slim bar at the very top of the homepage, filled by itself:
+//   • Apply  – AIM Connect rounds that are open or announced
+//   • Attend – the next upcoming event (team area: Website → Events)
+// With only one of them it takes the full width; with neither the bar is left out.
+
+import { cities, cityData } from "../../data/cityData";
+import { getApplicationFor, getCityName, getStatus } from "../../data/applications";
+import { getEventDateLabel, getUpcomingEvents } from "../../data/eventsData";
+
+const fmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
+const short = (iso: string) => fmt.format(new Date(iso)).replace("Sept", "Sep");
+
+const rounds = cities
+  .map(c => getApplicationFor(c.slug, "aim-connect"))
+  .filter((r): r is NonNullable<typeof r> => Boolean(r));
+const open = rounds.filter(r => getStatus(r) === "open");
+
+/** "Aachen", "Aachen & Munich" or "3 cities" */
+const where = (list: typeof rounds) =>
+  list.length > 2 ? `${list.length} cities` : list.map(r => getCityName(r.city)).join(" & ");
+
+function applyText(): string {
+  if (open.length) {
+    const deadlines = [...new Set(open.map(r => r.deadline))].sort();   // without a deadline: last
+    const first = deadlines[0];
+    const until = !first ? "open now" : deadlines.length === 1 ? `open until ${short(first)}` : `first deadline ${short(first)}`;
+    return `${where(open)} · ${until}`;
+  }
+  const opens = rounds.map(r => r.opensAt).sort()[0];
+  return `${where(rounds.filter(r => r.opensAt === opens))} · opens on ${short(opens)}`;
+}
+
+const [event, ...more] = getUpcomingEvents();
+
+const items = [
+  rounds.length > 0 && {
+    kind: "apply", label: "Apply", href: "/programs/aim-connect#apply",
+    title: "AIM Connect", text: applyText(),
+  },
+  event && {
+    kind: "attend", label: "Attend", href: "#events",
+    title: event.title,
+    text: [getEventDateLabel(event), event.city && cityData[event.city]?.displayName, more.length > 0 && `+ ${more.length} more`]
+      .filter(Boolean).join(" · "),
+  },
+].filter(x => !!x);
+---
+
+{items.length > 0 && (
+  <section class="whats-on" aria-label="What's on">
+    <div class:list={["container", "whats-on__row", items.length === 1 && "whats-on__row--single"]}>
+      {items.map(i => (
+        <a class="whats-on__item" href={i.href}>
+          <span class:list={["whats-on__label", `whats-on__label--${i.kind}`]}>{i.label}</span>
+          <span class="whats-on__body">
+            <span class="whats-on__title">{i.title}</span>
+            <span class="whats-on__text">{i.text}</span>
+          </span>
+          <span class="whats-on__arrow" aria-hidden="true">→</span>
+        </a>
+      ))}
+    </div>
+  </section>
+)}
+
+<style>
+  .whats-on { background: #F5F8FF; border-bottom: 1px solid #DCE5FB; }
+
+  .whats-on__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .whats-on__row--single { display: flex; justify-content: center; }
+
+  .whats-on__item {
+    display:         flex;
+    align-items:     center;
+    gap:             14px;
+    min-width:       0;
+    padding-block:   12px;
+    text-decoration: none;
+  }
+
+  .whats-on__item:hover { text-decoration: none; }
+  .whats-on__item:hover .whats-on__title { color: var(--color-brand-blue); }
+  .whats-on__item:hover .whats-on__arrow { transform: translateX(3px); }
+
+  .whats-on__item:first-child:not(:last-child) { padding-right: var(--space-6); }
+  .whats-on__item + .whats-on__item { padding-left: var(--space-6); border-left: 1px solid #DCE5FB; }
+
+  .whats-on__label {
+    flex-shrink:    0;
+    min-width:      72px;
+    padding:        5px 12px;
+    border-radius:  var(--radius-pill);
+    color:          #fff;
+    font-size:      12px;
+    font-weight:    800;
+    letter-spacing: 0.04em;
+    text-align:     center;
+  }
+
+  .whats-on__label--apply  { background: var(--color-brand-blue); }
+  .whats-on__label--attend { background: var(--color-accent-purple); }
+
+  .whats-on__body { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
+
+  .whats-on__title {
+    font-family:   var(--font-display);
+    font-size:     15px;
+    font-weight:   800;
+    line-height:   1.35;
+    color:         var(--color-text-heading);
+    white-space:   nowrap;
+    overflow:      hidden;
+    text-overflow: ellipsis;
+    transition:    color var(--transition-fast);
+  }
+
+  .whats-on__text  { font-size: 13px; line-height: 1.4; color: var(--color-text-body); }
+  .whats-on__arrow { font-size: 17px; font-weight: 800; color: var(--color-brand-blue); transition: transform var(--transition-fast); }
+
+  @media (max-width: 760px) {
+    .whats-on__row { grid-template-columns: minmax(0, 1fr); }
+    .whats-on__item { padding-block: 10px; }
+    .whats-on__row--single .whats-on__item { flex: 1; }
+    .whats-on__item:first-child:not(:last-child) { padding-right: 0; }
+    .whats-on__item + .whats-on__item { padding-left: 0; border-left: none; border-top: 1px solid #DCE5FB; }
+  }
+</style>
