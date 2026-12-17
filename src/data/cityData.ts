@@ -491,8 +491,8 @@ export const cityData: Record<CitySlug, CityData> = {
       name:     "Prof. Dr. med. Dipl.-Phys. Daniel Truhn, MSc",
       position: "Head of the Lab for Artificial Intelligence in Medicine, University Hospital RWTH Aachen",
       text:
-        "Professor for AI in Medicine, physicist and radiologist. The lab works on " +
-        "machine learning for medical imaging and on bringing these methods into " +
+        "Professor for AI in Medicine at RWTH Aachen and professor at Imperial College " +
+        "London, physicist and radiologist. The lab works on machine learning for medical imaging and on bringing these methods into " +
         "clinical practice.",
       href: "https://aimedicine.rwth-aachen.de/",
     },

@@ -58,7 +58,7 @@ Until then the current sender and mailbox stay in use. Switching to `application
 - [ ] Team area → Settings → Emails: change the sender.
 
 ### 1.5 Content
-- [ ] Academic advisors (Heidelberg: Prof. Kather, Aachen: Prof. Truhn): get their OK for the entry and a photo each with permission to use it (`advisor.photo` in `cityData.ts`).
+- [ ] Academic advisors (Heidelberg: Prof. Kather, Aachen: Prof. Truhn): get their OK for the entry and a photo each with permission to use it (`advisor.photo` in `cityData.ts`). Prof. Truhn: confirm the exact title at Imperial College London (no public source found yet).
 - [ ] AIM Connect Aachen SS 27 is only a test (deadline 23 Dec 2026): use it for the full test in part 2, then delete it with its test applications before the launch.
 - [ ] "Coming soon" texts on `/participants` and `/programs/aim-innovate`: keep or replace.
 
