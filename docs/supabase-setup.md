@@ -25,7 +25,7 @@ The database lives in `supabase/migrations/`:
 | `20261114100000_bank_connections.sql` | Bank access per city (Enable Banking, read-only): provider keys as Supabase secrets (see “Secrets” below), connection and transactions per city, `is_finance()` (presidents, co-presidents, Finance & Legal lead of the city), pg_cron job `bank-sync` 4× a day → edge function `bank` |
 | `20261114120000_member_bank_accounts.sql` | Saved IBANs of team members for reimbursements: visible to the member and the finance people of their city |
 | `20261114140000_claims.sql` (+ `…150000`, `…160000`) | Reimbursement claims: members submit with a receipt (private bucket `finance-receipts`, folder per city: `<city>/<member>/<uuid>/<file>`); finance of the city approves / asks / rejects (`claim_decide`, never their own claim) and marks paid; members delete until approved. No emails |
-| `20261114170000_r2_files.sql` | Files on Cloudflare R2: keys as Supabase secrets (see “Secrets” below), `can_read_file` / `can_delete_file`; stored locations `r2:uploads/<application>/…` and `r2:receipts/<city>/<file name>` (uploader in `file_uploads`, `-2`, `-3` … when a name exists; `20261115100000_simple_receipt_paths.sql`); edge function `files` signs upload/download links and moves existing files from Supabase Storage |
+| `20261114170000_r2_files.sql` | Files on Cloudflare R2: keys as Supabase secrets (see “Secrets” below), `can_read_file` / `can_delete_file`; stored locations `r2:uploads/<application>/…` and `r2:receipts/<city>/<year of the payment>/<file name>` (uploader in `file_uploads`, `-2`, `-3` … when a name exists; `20261115100000_simple_receipt_paths.sql`); edge function `files` signs upload/download links and moves existing files from Supabase Storage |
 | `20261115110000_remove_profile_value.sql` | “Deny” for values entered via “Other” (Settings → lists): removes the value from all profiles |
 | `20261115120000_research_groups_papers.sql` (+ `…130000` rename to publications) | Research groups (managed list like companies: name, institution, aliases; `people.research_groups` = [{group, role, from, to}]) and `people.publications` = [{title, year, url}]: optional form fields, saved to the profile, shown and editable on the network site |
 | `20261217120000_website_content.sql`, `…121000_…import.sql`, `…122000_…departments…sql` | Main website content: tables `website_news`, `website_publications`, `website_events`, `website_partners`, `team_members.on_website`, public read function `website_content()`; one-time import from the former files |
@@ -195,6 +195,9 @@ OneAIM accounts can be read). Then set the two `ENABLE_BANKING_…` secrets.
 
 Everything in this bucket can be seen by anyone who has the address. CVs and receipts
 never go here.
+
+Folders: `team/<city>/`, `news/<year>/`, `events/<year>/`, `publications/`, `applications/`,
+`partners/` and `partners/aim-connect/<semester>/<city>/` for the partners of the batches.
 
 1. R2 → **Create bucket**: name `oneaim-public`, **Jurisdiction: European Union (EU)**.
 2. Bucket → Settings → **Public Development URL** → Enable. Copy the address (`https://pub-….r2.dev`).

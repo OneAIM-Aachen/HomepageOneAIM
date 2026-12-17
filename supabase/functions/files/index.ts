@@ -12,13 +12,12 @@
 // • check                                               (finance) writes, reads and deletes a test file
 // • upload {kind: "application", application_id, file_name, content_type, size}
 //                                                       (public, open applications only)
-// • upload {kind: "receipt", location_id, file_name, content_type, size}   (team member)
+// • upload {kind: "receipt", location_id, year, file_name, content_type, size}   (team member)
+//   → receipts/<city>/<year of the payment>/<file>
 //   → {provider: "supabase"} while R2 isn't set up (the portal then uses Supabase Storage as before)
 //   → {path, url} otherwise: PUT the file to url within 10 minutes, then save path
 // • download {path}                                     (who may: SQL can_read_file) → {url} valid 5 minutes
 // • delete {path}                                       (who may: SQL can_delete_file)
-// • simplify_receipts                                    (finance, one-time) moves receipts from
-//   receipts/<city>/<member>/<random>/<file> to receipts/<city>/<file>
 // • migrate {limit?}                                    (finance) copies files from Supabase Storage
 //   to R2, updates their locations, removes the originals; call again until remaining = 0
 //
@@ -26,6 +25,7 @@
 // R2_PUBLIC_BUCKET and R2_PUBLIC_URL, its public address), sorted for people:
 //   team/<city>/<name>.jpg      news/<year>/<article>.jpg     events/<year>/<event>.jpg
 //   partners/<name>.svg         publications/<title>.jpg      applications/<application>.jpg
+//   partners/aim-connect/<semester>/<city>/<name>.svg         (partners of the batches)
 // • image_upload {folder, name, content_type, size}    (team) → {url, put}: PUT the file to put, then save url
 // • image_delete {url}                                 (team) removes an image nothing uses anymore
 // • image_status                                       (team) configured? images still elsewhere?
@@ -104,17 +104,17 @@ class R2 {
 
 const keyOf = (path: string) => path.replace(/^r2:/, "");
 
-/** receipts/<city>/<file name>; adds -2, -3, … before the extension while the name is taken */
-async function freeReceiptKey(db: SupabaseClient, r2: R2, location: string, fileName: string): Promise<string> {
+/** receipts/<city>/<year>/<file name>; adds -2, -3, … before the extension while the name is taken */
+async function freeReceiptKey(db: SupabaseClient, r2: R2, location: string, year: string, fileName: string): Promise<string> {
   const name = safeName(fileName);
   const dot = name.lastIndexOf(".");
   const [base, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];
   for (let i = 1; i < 1000; i++) {
-    const key = `receipts/${location}/${i === 1 ? base : `${base}-${i}`}${ext}`;
+    const key = `receipts/${location}/${year}/${i === 1 ? base : `${base}-${i}`}${ext}`;
     const { data: taken } = await db.from("file_uploads").select("path").eq("path", `r2:${key}`).maybeSingle();
     if (!taken && (await r2.size(key)) === null) return key;
   }
-  return `receipts/${location}/${base}-${crypto.randomUUID().slice(0, 8)}${ext}`;
+  return `receipts/${location}/${year}/${base}-${crypto.randomUUID().slice(0, 8)}${ext}`;
 }
 
 // ── Moving files from Supabase Storage to R2 ─────────────────────────────
@@ -201,7 +201,7 @@ async function migrate(db: SupabaseClient, r2: R2, limit: number) {
 // ── Images of the main website (public bucket) ───────────────────────────
 
 const IMAGE_EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/svg+xml": "svg", "image/gif": "gif" };
-const IMAGE_FOLDER = /^(team\/[a-z0-9-]+|news\/\d{4}|events\/\d{4}|publications|partners|applications)$/;
+const IMAGE_FOLDER = /^(team\/[a-z0-9-]+|news\/\d{4}|events\/\d{4}|publications|partners|partners\/aim-connect\/[a-z0-9]+\/[a-z0-9-]+|applications)$/;
 /** Where image addresses are saved */
 const IMAGE_COLUMNS = [
   ["website_news", "image_url"], ["website_events", "image_url"], ["website_publications", "image_url"],
@@ -247,7 +247,7 @@ async function imagesElsewhere(db: SupabaseClient): Promise<ImageRow[]> {
   for (const r of await rows("website_events", "id, slug, date, image_url")) out.push({ table: "website_events", column: "image_url", id: r.id, url: r.image_url, folder: `events/${r.date.slice(0, 4)}`, name: r.slug });
   for (const r of await rows("website_publications", "id, slug, image_url")) out.push({ table: "website_publications", column: "image_url", id: r.id, url: r.image_url, folder: "publications", name: r.slug });
   for (const r of await rows("website_partners", "id, slug, logo_url")) out.push({ table: "website_partners", column: "logo_url", id: r.id, url: r.logo_url, folder: "partners", name: r.slug });
-  for (const r of await rows("website_batch_partners", "id, slug, logo_url")) out.push({ table: "website_batch_partners", column: "logo_url", id: r.id, url: r.logo_url, folder: "partners", name: r.slug });
+  for (const r of await rows("website_batch_partners", "id, name, city, semester_id, logo_url")) out.push({ table: "website_batch_partners", column: "logo_url", id: r.id, url: r.logo_url, folder: `partners/aim-connect/${r.semester_id}/${r.city}`, name: r.name });
   for (const r of await rows("team_members", "id, name, location_id, photo_url")) out.push({ table: "team_members", column: "photo_url", id: r.id, url: r.photo_url, folder: `team/${r.location_id}`, name: r.name });
   for (const r of await rows("applications", "id, slug, image_path")) out.push({ table: "applications", column: "image_path", id: r.id, url: r.image_path, folder: "applications", name: r.slug });
   return out.filter(r => here(r.url));
@@ -329,8 +329,9 @@ Deno.serve(async req => {
         if (!member || !loc) return json({ error: "not_allowed" }, 403);
         const r2 = await R2.from(db);
         if (!r2) return json({ provider: "supabase" });
-        // receipts/<city>/<file name>, with -2, -3, … if the name is taken; the uploader is recorded in file_uploads
-        key = await freeReceiptKey(db, r2, location, String(input.file_name ?? ""));
+        // receipts/<city>/<year>/<file name>, with -2, -3, … if the name is taken; the uploader is recorded in file_uploads
+        const year = /^20\d{2}$/.test(String(input.year)) ? String(input.year) : String(new Date().getFullYear());
+        key = await freeReceiptKey(db, r2, location, year, String(input.file_name ?? ""));
         const { error } = await db.from("file_uploads").insert({ path: `r2:${key}`, member_id: member, location_id: location });
         if (error) throw new Error(error.message);
         return json({ path: `r2:${key}`, url: await r2.signed("PUT", key, 600) });
@@ -402,27 +403,6 @@ Deno.serve(async req => {
         return json({ ok: false, error: errText(e) });
       }
       return json({ ok: true });
-    }
-
-    if (action === "simplify_receipts") {
-      const r2 = await R2.from(db);
-      if (!r2) return json({ error: "storage_not_configured" }, 409);
-      const { data: claims } = await db.from("claims").select("id, member_id, location_id, receipt_path").like("receipt_path", "r2:receipts/%");
-      const old = (claims ?? []).filter(c => /^r2:receipts\/[^/]+\/[0-9a-f-]{36}\//.test(c.receipt_path));
-      let moved = 0;
-      for (const c of old) {
-        const from = keyOf(c.receipt_path);
-        const res = await r2.get(from);
-        const to = await freeReceiptKey(db, r2, c.location_id, from.split("/").pop()!);
-        await r2.put(to, res, res.type);
-        if ((await r2.size(to)) !== res.size) throw new Error(`copy check failed for ${from}`);
-        await db.from("file_uploads").insert({ path: `r2:${to}`, member_id: c.member_id, location_id: c.location_id });
-        const { error } = await db.from("claims").update({ receipt_path: `r2:${to}` }).eq("id", c.id);
-        if (error) throw new Error(error.message);
-        await r2.remove(from);
-        moved++;
-      }
-      return json({ moved });
     }
 
     if (action === "migrate") {

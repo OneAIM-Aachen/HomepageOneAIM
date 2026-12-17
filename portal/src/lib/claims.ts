@@ -1,5 +1,5 @@
 // Reimbursement claims, stored in Supabase (table claims). Receipts are on
-// Cloudflare R2 (r2:receipts/<city>/<member id>/<uuid>/<file>) or, until R2
+// Cloudflare R2 (r2:receipts/<city>/<year>/<file>) or, until R2
 // is set up, in the private Supabase bucket finance-receipts (<city>/<member id>/…). Members see their own claims; the
 // finance people of a city (presidents, Finance & Legal lead) see that
 // city's claims and decide on them. No emails are sent for claims.
@@ -62,7 +62,7 @@ export interface NewClaimInput {
 export async function submitClaim(c: NewClaimInput) {
   let path: string;
   try {
-    path = await uploadFile(c.file, "receipt", { locationId: c.locationId },
+    path = await uploadFile(c.file, "receipt", { locationId: c.locationId, year: c.paidOn.slice(0, 4) },
       { bucket: RECEIPTS_BUCKET, path: `${c.locationId}/${c.memberId}/${crypto.randomUUID()}/${safeName(c.file.name)}` });
   } catch (e) {
     throw new Error(`Uploading the receipt failed. Please use a photo or PDF under 10 MB. (${e instanceof Error ? e.message : e})`);

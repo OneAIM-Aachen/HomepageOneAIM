@@ -489,7 +489,7 @@ function BatchPartnerForm(p: FormProps<BatchPartnerRow>) {
   const e = useEntry("website_batch_partners", p, {
     city: "", semester_id: "", program_date: null, name: "", text: "", logo_url: null, wide: false, sort_order: 0,
   }, {
-    image: "logo_url", folder: () => "partners", name: d => d.name, changed: position !== now,
+    image: "logo_url", folder: d => `partners/aim-connect/${d.semester_id}/${d.city}`, name: d => d.name, changed: position !== now,
     after: id => movePartner(id, position, "batch"),
   });
   const { d, set } = e;

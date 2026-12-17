@@ -37,7 +37,8 @@ async function shrink(file: File): Promise<Blob> {
 
 /**
  * Uploads an image and returns its public address.
- * folder: team/<city>, news/<year>, events/<year>, partners, publications, applications
+ * folder: team/<city>, news/<year>, events/<year>, partners,
+ * partners/aim-connect/<semester>/<city>, publications, applications
  * name: what the file is called, e.g. the person or the title
  */
 export async function uploadImage(file: File, folder: string, name: string): Promise<string> {

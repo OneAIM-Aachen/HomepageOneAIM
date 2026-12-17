@@ -30,9 +30,9 @@ function fileError(code: string): string {
  * Supabase fallback paths (while R2 isn't set up): uploads/<application>/… in
  * application-files, <city>/<member>/… in finance-receipts.
  */
-export async function uploadFile(file: File, kind: Kind, ctx: { applicationId?: string; locationId?: string; memberId?: string }, fallback: { bucket: string; path: string }): Promise<string> {
+export async function uploadFile(file: File, kind: Kind, ctx: { applicationId?: string; locationId?: string; year?: string; memberId?: string }, fallback: { bucket: string; path: string }): Promise<string> {
   const target = await call<{ provider?: "supabase"; path?: string; url?: string }>({
-    action: "upload", kind, application_id: ctx.applicationId, location_id: ctx.locationId,
+    action: "upload", kind, application_id: ctx.applicationId, location_id: ctx.locationId, year: ctx.year,
     file_name: file.name, content_type: file.type, size: file.size,
   });
   if (target.provider === "supabase" || !target.url || !target.path) {
