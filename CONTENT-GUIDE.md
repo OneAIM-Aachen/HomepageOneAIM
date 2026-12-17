@@ -62,7 +62,7 @@ is hidden.
   story: "1-2 extra sentences",                         // (optional)
   introImage: "...", introImageAlt: "...",              // (optional) photo next to the text
 
-  // Academic advisor, card below the intro (optional; without photo: initials)
+  // Academic advisor, line below the intro (optional; without photo: initials)
   advisor: { name: "Prof. Dr. ...", affiliations: ["..."], photo: "/images/advisors/....jpg", linkedIn: "https://..." },
 
   // AIM Connect panel

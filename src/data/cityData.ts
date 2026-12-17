@@ -162,7 +162,7 @@ export interface CityData {
   introImage?: string;
   introImageAlt?: string;
 
-  /** Academic advisor of the chapter, card below the intro. Without photo: initials. */
+  /** Academic advisor of the chapter, line below the intro. Without photo: initials. */
   advisor?: {
     /** With titles, e.g. "Prof. Dr. Jane Doe" */
     name: string;
