@@ -138,7 +138,7 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
 
   {canApply && <div id="apply-panel" class="site-header__panel" hidden><WhatsOnBar /></div>}
 
-  {/* Switching pages folds the banner up: if it was open on the page before, this page starts
+  {/* Draws the tab, and: switching pages folds the banner up: if it was open on the page before, this page starts
       with it open and closes it (script below). Coming from another page, the homepage starts
       with its banner folded; opened directly or reloaded, it is extended. Runs before the
       first paint, so nothing flickers. */}
@@ -147,6 +147,22 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
       (() => {
         const toggle = document.getElementById("apply-toggle");
         const panel = document.getElementById("apply-panel");
+
+        // The tab continues the banner's gradient, so it needs its own position in it, and its outline
+        const tab = toggle.querySelector(".site-header__tab");
+        const draw = () => {
+          const { left, width: w, height: h } = tab.getBoundingClientRect();
+          toggle.style.setProperty("--banner-w", `${document.documentElement.clientWidth}px`);
+          toggle.style.setProperty("--tab-x", `${left}px`);
+          // c = curve at the bottom, r = corner at the top (starts gently, so no visible kink)
+          const c = parseFloat(getComputedStyle(tab).getPropertyValue("--curve")), r = 26;
+          tab.style.clipPath = `path("M0 ${h}C${c * 0.65} ${h} ${c} ${h - c * 0.35} ${c} ${h - c}V${r}C${c} ${r * 0.3} ${c + r * 0.3} 0 ${c + r} 0H${w - c - r}C${w - c - r * 0.3} 0 ${w - c} ${r * 0.3} ${w - c} ${r}V${h - c}C${w - c} ${h - c * 0.35} ${w - c * 0.65} ${h} ${w} ${h}Z")`;
+        };
+        draw();
+        const sizes = new ResizeObserver(draw);
+        sizes.observe(toggle);
+        sizes.observe(document.documentElement);
+
         const from = document.referrer ? new URL(document.referrer) : null;
         if (from?.origin !== location.origin || from.pathname === location.pathname) return;
         if (performance.getEntriesByType("navigation")[0]?.type === "reload") return;
@@ -374,7 +390,7 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
   .site-header__apply-label { position: relative; }
 
   /* While the banner is open the button is a folder tab of it: rounded at the top,
-     curving out into the banner at the bottom (outline from the script below), in the banner's colour at
+     curving out into the banner at the bottom (outline from the script above), in the banner's colour at
      this spot (--banner-w and --tab-x). It fades in and out
      together with the banner. */
   .site-header__tab {
@@ -383,7 +399,6 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
     position:            absolute;
     inset:               -10px calc(-1 * (var(--out) + var(--curve))) calc((var(--header-height) - 36px) / -2 - 1px);
     background:          linear-gradient(90deg, var(--color-brand-blue), var(--color-accent-purple)) no-repeat calc(-1 * var(--tab-x, 85vw)) 0 / var(--banner-w, 100vw) 100%;
-    clip-path:           inset(0 var(--curve) round 20px 20px 0 0);   /* until the script has drawn the outline */
     opacity:             0;
     pointer-events:      none;
     transition:          opacity 0.1s linear;
@@ -617,22 +632,6 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
       else setPanel(true);
     }
   });
-
-  // The button continues the banner's gradient, so it needs its own position in it
-  if (applyToggle) {
-    const tab = applyToggle.querySelector<HTMLElement>(".site-header__tab")!;
-    const place = () => {
-      applyToggle.style.setProperty("--banner-w", `${document.documentElement.clientWidth}px`);
-      const { left, width: w, height: h } = tab.getBoundingClientRect();
-      applyToggle.style.setProperty("--tab-x", `${left}px`);
-      // One outline: c = curve at the bottom, r = corner at the top (starts gently, so no visible kink)
-      const c = parseFloat(getComputedStyle(tab).getPropertyValue("--curve")), r = 26;
-      tab.style.clipPath = `path("M0 ${h}C${c * 0.65} ${h} ${c} ${h - c * 0.35} ${c} ${h - c}V${r}C${c} ${r * 0.3} ${c + r * 0.3} 0 ${c + r} 0H${w - c - r}C${w - c - r * 0.3} 0 ${w - c} ${r * 0.3} ${w - c} ${r}V${h - c}C${w - c} ${h - c * 0.35} ${w - c * 0.65} ${h} ${w} ${h}Z")`;
-    };
-    const sizes = new ResizeObserver(place);
-    sizes.observe(applyToggle);
-    sizes.observe(document.documentElement);
-  }
 
   // Switching pages: the next page opens with the banner and folds it up
   if (panelOpen) setTimeout(() => setPanel(false), 150);
