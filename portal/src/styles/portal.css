@@ -137,6 +137,12 @@ select.input { appearance: none; padding-right: 36px;
 .date-input__end { display: flex; gap: 2px; margin-left: auto; padding-left: 8px; }
 .date-input__btn { position: relative; display: grid; place-items: center; width: 24px; height: 24px; margin: -2px 0; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--color-text-muted); font-size: 18px; line-height: 1; cursor: pointer; }
 .date-input__btn:hover, .date-input__btn:focus-visible { background: var(--p-chip); color: var(--color-text-heading); outline: none; }
+/* Narrow fields: × takes the place of the calendar while something is filled in, so nothing sticks out */
+.date-input { container-type: inline-size; }
+@container (max-width: 178px) { .date-input__btn[aria-label="Clear"] + .date-input__btn { display: none; } }
+@container (max-width: 150px) { .date-input__btn[aria-label="Open calendar"] { display: none; } }
+@container (max-width: 150px) { .date-input__end { padding-left: 2px; } .date-input__sep { padding: 0 1px; } }
+@container (max-width: 126px) { .date-input__end { display: none; } }
 .date-input__calendar { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
 
 .check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }

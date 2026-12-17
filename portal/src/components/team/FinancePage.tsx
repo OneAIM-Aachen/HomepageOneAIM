@@ -398,8 +398,15 @@ function NewClaim({ me, memberId, city, onClose, onSubmit }: { me: string; membe
   }, []);
   const picked = saved?.find(x => x.id === choice);
   const ibanOk = picked ? true : ibanValid(iban) && holder.trim().length > 0;
-  const value = Number(amount.replace(",", "."));
-  const valid = receipt && value > 0 && date && what.trim() && ibanOk;
+  // "23,90", "23.90" or "1200"; "1.200" could mean two things, so it is asked again
+  const typed = amount.replace(/[€\s]/g, "");
+  const value = /^-?\d+([.,]\d{1,2})?$/.test(typed) ? Number(typed.replace(",", ".")) : NaN;
+  const amountProblem = !typed ? undefined
+    : Number.isNaN(value) ? "Please enter the amount like 23,90 or 1200,00."
+    : value <= 0 ? "You can't submit a claim for 0 € or less. Please enter the amount on the receipt." : undefined;
+  const [amountLeft, setAmountLeft] = useState(false); // not while "0,50" is being typed
+  const missing = [!receipt && "receipt", !(value > 0) && (typed ? "a valid amount" : "amount"), !date && "date", !what.trim() && "what it was for", !ibanOk && "bank account"].filter((x): x is string => !!x);
+  const valid = missing.length === 0;
   const removeSaved = async (x: SavedIban) => {
     if (!(await confirmDialog({ title: "Remove saved account?", confirmLabel: "Remove", message: `Remove ${formatIban(x.iban)} from your saved accounts? Claims already submitted keep it.` }))) return;
     if (!demo) { const r = await act(() => deleteIban(x.id)); if (r === undefined) return; }
@@ -441,10 +448,9 @@ function NewClaim({ me, memberId, city, onClose, onSubmit }: { me: string; membe
             : <><IconPlus width={28} /><strong>Photo or PDF of the receipt</strong><span class="muted small">On the phone this opens the camera</span></>}
         </label>
         <div class="stack-s">
-          <div class="grid-2">
-            <Field label="Amount (€)" required><input class="input" inputMode="decimal" placeholder="23,90" value={amount} onInput={e => setAmount(e.currentTarget.value)} /></Field>
-            <Field label="Paid on" required><DateInput value={date} onChange={setDate} /></Field>
-          </div>
+          <Field label="Amount (€)" required error={amountLeft ? amountProblem : undefined}><input class={`input ${amountLeft && amountProblem ? "input--invalid" : ""}`} inputMode="decimal" placeholder="23,90" value={amount}
+            onInput={e => setAmount(e.currentTarget.value)} onFocus={() => setAmountLeft(false)} onBlur={() => setAmountLeft(true)} /></Field>
+          <Field label="Paid on" required><DateInput value={date} onChange={setDate} /></Field>
           <Field label="What was it for?" required><input class="input" placeholder="e.g. Pizza for the interview day" value={what} onInput={e => setWhat(e.currentTarget.value)} /></Field>
           <div class="grid-2">
             <Field label="Belongs to">
@@ -491,6 +497,7 @@ function NewClaim({ me, memberId, city, onClose, onSubmit }: { me: string; membe
       </div>
       <p class="muted small">Paid with the city's bank card instead? Then don't submit a claim: the payment shows up under “Bank account”, where the receipt is added.</p>
       <div class="row" style="justify-content:flex-end">
+        {!valid && <span class="muted small" role="status">Still needed: {missing.join(", ")}</span>}
         <button class="btn btn--ghost" onClick={onClose}>Cancel</button>
         <button class="btn btn--primary" disabled={!valid || busy} onClick={submit}>{busy ? "Uploading…" : "Submit claim"}</button>
       </div>
