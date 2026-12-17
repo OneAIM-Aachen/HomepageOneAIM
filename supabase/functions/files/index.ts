@@ -92,7 +92,9 @@ class R2 {
   }
   async size(key: string): Promise<number | null> {
     const res = await this.aws.fetch(new Request(this.url(key), { method: "HEAD" }));
-    return res.ok ? Number(res.headers.get("content-length")) : null;
+    if (!res.ok) return null;
+    // Compressed answers (SVG, text) come without a length: measure the file itself
+    return Number(res.headers.get("content-length")) || (await this.get(key)).size;
   }
   async remove(key: string) {
     const res = await this.aws.fetch(new Request(this.url(key), { method: "DELETE" }));
@@ -279,7 +281,7 @@ async function moveImages(db: SupabaseClient, r2: R2, limit: number) {
       if (!blob) throw new Error("image not found");
       const key = await freeImageKey(r2, row.folder, row.name, blob.type);
       await r2.put(key, blob, blob.type);
-      if ((await r2.size(key)) !== blob.size) throw new Error("size check failed");
+      if ((await r2.size(key)) !== blob.size) { await r2.remove(key); throw new Error("size check failed"); }
       // Only if nobody changed the image in the meantime
       const { error } = await db.from(row.table).update({ [row.column]: `${publicUrl()}/${key}` }).eq("id", row.id).eq(row.column, row.url);
       if (error) throw new Error(error.message);
