@@ -23,7 +23,7 @@ export interface NavItem {
  * Derived from the location database (cityData.ts): a new entry
  * there appears here automatically.
  */
-export const getLocationItems = (): NavItem[] => cities.map(city => ({
+export const locationItems: NavItem[] = cities.map(city => ({
   label: city.displayName,
   href:  `/${city.slug}`,
 }));
@@ -55,8 +55,8 @@ export const communityItems: NavItem[] = [
  * have no target of their own (href empty): there is no overview page,
  * the individual pages are reachable directly via the dropdown.
  */
-export const getGlobalNavItems = (): NavItem[] => [
-  { label: "Locations",    href: "",              children: getLocationItems() },
+export const globalNavItems: NavItem[] = [
+  { label: "Locations",    href: "",              children: locationItems },
   { label: "Programs",     href: "",              children: programNavItems },
   { label: "Community",    href: "",              children: communityItems },
   { label: "News",         href: "/news"          },

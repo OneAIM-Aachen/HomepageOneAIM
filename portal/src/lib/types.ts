@@ -353,8 +353,6 @@ export interface TagLists {
   semesters: string[];
   programs: string[];
   locations: string[];
-  /** Locations shown on one-aim.org */
-  websiteLocations: string[];
 }
 
 export interface State {

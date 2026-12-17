@@ -9,9 +9,7 @@
 //   isActive() returns false (anchor ≠ path) → no aria-current.
 //   The mobile menu also closes for hash links via JS (see <script>).
 
-import { getGlobalNavItems } from "./navData";
-
-const navItems = getGlobalNavItems();
+import { globalNavItems as navItems } from "./navData";
 
 const currentPath = new URL(Astro.request.url).pathname;
 

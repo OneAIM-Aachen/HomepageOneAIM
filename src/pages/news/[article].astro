@@ -4,7 +4,7 @@
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { getSortedNews } from "../../data/newsData";
 import { liveContent } from "../../data/liveContent";
-import { getLocationItems } from "../../components/navigation/navData";
+import { locationItems } from "../../components/navigation/navData";
 import { programs } from "../../data/programs";
 import { richText } from "../../lib/richText";
 
@@ -20,7 +20,7 @@ const newer = all[index - 1];
 const older = all[index + 1];
 
 const cityLabel = new Map(
-  getLocationItems().map(l => [l.href.replace(/^\//, ""), l.label])
+  locationItems.map(l => [l.href.replace(/^\//, ""), l.label])
 );
 const programLabel = new Map(programs.map(p => [p.slug, p.name]));
 

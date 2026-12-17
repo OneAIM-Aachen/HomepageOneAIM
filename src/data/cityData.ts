@@ -542,9 +542,8 @@ export const cityData: Record<CitySlug, CityData> = {
     instagramHref: "https://www.instagram.com/oneaim.frankfurt/",
     contactEmail:  "frankfurt@one-aim.org",
   },
-  // DRAFT. Shown or hidden in the team area (Settings → Locations).
-  // Still needed: founding story, universities with
-  // logos, Instagram, email address, own photo for AIM Connect, first partners.
+  // Still to come: founding story, universities with logos, own photo for
+  // AIM Connect, first partners.
   heidelberg: {
     slug:        "heidelberg",
     showCode:    false,
@@ -582,11 +581,11 @@ export const cityData: Record<CitySlug, CityData> = {
     // (Wikimedia Commons, CC BY-SA 3.0) – image credit see the imprint page.
     heroImage:    "/images/cities/heidelberg-hero.jpg",
     heroImageAlt: "Heidelberg with the castle and the Old Bridge in autumn light",
+    instagram:     "@oneaim.heidelberg",
+    instagramHref: "https://www.instagram.com/oneaim.heidelberg/",
+    contactEmail:  "heidelberg@one-aim.org",
   },
 };
 
-/**
- * The cities shown on the website, in the order of the dropdown. Which ones is
- * set in the team area (Settings → Locations); liveContent() keeps this list up to date.
- */
+/** All locations as an array – order = order in the dropdown. */
 export const cities: CityData[] = Object.values(cityData);

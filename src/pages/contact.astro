@@ -7,10 +7,6 @@
 
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { cities } from "../data/cityData";
-import { liveContent } from "../data/liveContent";
-// Created when opened: the menu and the cities come from the team area (see data/liveContent.ts)
-export const prerender = false;
-await liveContent(Astro);
 ---
 
 <BaseLayout

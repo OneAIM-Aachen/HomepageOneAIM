@@ -2,8 +2,7 @@
 // src/pages/[city]/index.astro
 //
 // City page – automatically generates one page per entry in the
-// city database (src/data/cityData.ts) that is switched on in the
-// team area (Settings → Locations).
+// city database (src/data/cityData.ts).
 //
 // The page consists only of the blueprint CityBlueprint.astro. All
 // content comes from the central databases:
@@ -24,7 +23,6 @@ export const prerender = false;
 await liveContent(Astro);
 const city = cities.find(c => c.slug === Astro.params.city);
 if (!city) return new Response(null, { status: 404 });
-
 ---
 
 <BaseLayout

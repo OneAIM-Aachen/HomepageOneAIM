@@ -11,10 +11,6 @@
 //   ③ Our projects    – project cards (PROJECTS below) + "Pitch your idea"
 
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import { liveContent } from "../../data/liveContent";
-// Created when opened: the menu and the cities come from the team area (see data/liveContent.ts)
-export const prerender = false;
-await liveContent(Astro);
 
 // ── Research projects – new project: add an entry ─────────────────────
 const projects = [

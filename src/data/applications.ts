@@ -7,7 +7,7 @@
 // This file holds the round type and the helpers the pages use to show rounds:
 // status (upcoming / open / closed, computed from the dates), labels, deadlines.
 
-import { cities, cityData, type CitySlug } from "./cityData";
+import { cityData, type CitySlug } from "./cityData";
 import { getProgram } from "./programs";
 
 export type ApplicationStatus = "upcoming" | "open" | "closed";
@@ -310,8 +310,7 @@ export async function liveRounds(astro?: { response: { headers: Headers } }): Pr
       if (!cache) return;
     }
   }
-  // Only cities that are shown on the website
-  const live = cache.rounds.filter(a => cities.some(c => c.slug === a.city));
+  const live = cache.rounds;
   if (!astro?.response.headers.has("X-OneAIM-Rounds")) note(`ok; ${live.length} published`);
   applications.splice(0, applications.length, ...live);
 }

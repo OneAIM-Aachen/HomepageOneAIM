@@ -8,10 +8,6 @@
 // Once the real overview exists, it replaces this page.
 
 import BaseLayout from "../layouts/BaseLayout.astro";
-import { liveContent } from "../data/liveContent";
-// Created when opened: the menu and the cities come from the team area (see data/liveContent.ts)
-export const prerender = false;
-await liveContent(Astro);
 
 // Blurred decorative grid in the background: 12 tiles, alternating light
 // circles. Pure decoration (aria-hidden), therefore only indices here.
