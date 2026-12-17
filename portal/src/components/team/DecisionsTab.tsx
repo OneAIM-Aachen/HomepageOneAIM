@@ -223,7 +223,7 @@ export function DecisionsTab({ app, subs, onOpen }: {
                       <td><button class="link-btn cell-person" onClick={() => onOpen(x.id, decided.map(r => r.id))}><Avatar name={p.name} /><strong>{p.name}</strong></button></td>
                       <td><span style="color:var(--color-text-heading)">{p.studyPrograms.join(", ") || "–"}</span><br /><span class="muted small">{p.universities.join(", ")}</span></td>
                       <td>{sc !== undefined ? <span class="score-pill">{fmtScore(sc)}</span> : <span class="muted small">not rated</span>}</td>
-                      <td><span class={`chip ${d.chip}`}>{d.label}</span>{d.at && <span class="muted small"> {fmtShort(d.at)}</span>}</td>
+                      <td style="white-space:nowrap"><span class={`chip ${d.chip}`}>{d.label}</span>{d.at && <span class="muted small"> {fmtShort(d.at)}</span>}</td>
                       <td><StatusChip status={x.status} /></td>
                     </tr>
                   );
