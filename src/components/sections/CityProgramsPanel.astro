@@ -209,9 +209,9 @@ const pastNote  = examples.length && citySlug ? cityData[citySlug]?.connectExamp
 
 const currentView = running && { caption: `The current batch (${getTermLabel(running)})`, rows: batchRows(running) };
 const tabs = [
-  ...(showNext ? [{ key: "next", label: "Upcoming batch" }] : []),
-  ...(currentView ? [{ key: "current", label: "Current batch" }] : []),
-  ...(pastViews.length ? [{ key: "past", label: pastLabel }] : []),
+  ...(showNext ? [{ key: "next", label: "Upcoming batch", short: "Upcoming" }] : []),
+  ...(currentView ? [{ key: "current", label: "Current batch", short: "Current" }] : []),
+  ...(pastViews.length ? [{ key: "past", label: pastLabel, short: examples.length ? "Example" : "Past" }] : []),
 ];
 if (currentFirst && showNext) tabs.unshift(...tabs.splice(1, 1));
 const firstTab = tabs[0]?.key;
@@ -291,7 +291,7 @@ const upcomingRows: TimelineRow[] = [
       {tabs.length > 1 && (
         <div class="cpp__toggle" role="group" aria-label="Timeline view">
           {tabs.map(t => (
-            <button type="button" class={`cpp__toggle-btn ${t.key === firstTab ? "is-active" : ""}`} data-tl={t.key} aria-pressed={String(t.key === firstTab)}>{t.label}</button>
+            <button type="button" class={`cpp__toggle-btn ${t.key === firstTab ? "is-active" : ""}`} data-tl={t.key} aria-pressed={String(t.key === firstTab)} aria-label={t.label}><span class="cpp__tl-long">{t.label}</span><span class="cpp__tl-short">{t.short}</span></button>
           ))}
         </div>
       )}
@@ -789,10 +789,17 @@ const upcomingRows: TimelineRow[] = [
 
   .cpp__toggle-btn.is-active { background: var(--color-brand-blue); color: #fff; }
 
+  /* Phones: three short words next to each other */
+  .cpp__tl-short { display: none; }
+  @media (max-width: 560px) {
+    .cpp__tl-long  { display: none; }
+    .cpp__tl-short { display: inline; }
+  }
+
   .cpp__tl-caption { font-size: 13px; font-weight: var(--fw-bold); color: var(--color-text-body); margin-bottom: var(--space-4); }
 
   /* City toggle above the example timelines */
-  .cpp__toggle--excity { align-self: flex-start; margin-bottom: var(--space-8, 32px); }
+  .cpp__toggle--excity { width: fit-content; margin-bottom: var(--space-8, 32px); }
 
   /* Note above the recap (e.g. example program from Munich) */
   .cpp__past-note {
