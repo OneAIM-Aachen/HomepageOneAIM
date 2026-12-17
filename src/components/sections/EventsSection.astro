@@ -10,7 +10,7 @@ const events = getUpcomingEvents().slice(0, 3);
 ---
 
 {events.length > 0 && (
-  <section class="levents" aria-labelledby="levents-heading">
+  <section class="levents" id="events" aria-labelledby="levents-heading">
     <div class="container">
       <div class="levents__head">
         <h2 id="levents-heading">Upcoming events</h2>
@@ -24,7 +24,7 @@ const events = getUpcomingEvents().slice(0, 3);
 )}
 
 <style>
-  .levents { background: var(--color-bg-surface); padding-block: var(--space-12); }
+  .levents { background: var(--color-bg-surface); padding-block: var(--space-12); scroll-margin-top: var(--header-height); }
 
   .levents__head {
     display:         flex;
