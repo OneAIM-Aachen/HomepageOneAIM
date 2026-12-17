@@ -54,8 +54,8 @@ const partnerStat =
   </div>
 </section>
 
-<script is:inline src="https://unpkg.com/d3@7.9.0/dist/d3.min.js" integrity="sha384-CjloA8y00+1SDAUkjs099PVfnY2KmDC2BZnws9kh8D/lX1s46w6EPhpXdqMfjK6i" crossorigin="anonymous"></script>
-<script is:inline src="https://unpkg.com/topojson-client@3.1.0/dist/topojson-client.min.js" integrity="sha384-Ukv1p/xTma6P4/2bY5KzWBw+ydSpXmhCMtyciIQVDJ1RmOxtCYNMF1uXT9T63H67" crossorigin="anonymous"></script>
+<script is:inline src="/vendor/d3-7.9.0.min.js"></script>
+<script is:inline src="/vendor/topojson-client-3.1.0.min.js"></script>
 <script is:inline>
 (function () {
   var el = document.getElementById("dach-map");
@@ -67,7 +67,7 @@ const partnerStat =
   var DACH = { "276": 1, "040": 1, "756": 1 }; // DE, AT, CH
   var pad3 = function (id) { return String(id).padStart(3, "0"); };
 
-  fetch("https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json")
+  fetch("/vendor/countries-50m-2.0.2.json")
     .then(function (r) { return r.json(); })
     .then(function (topo) {
       var all = topojson.feature(topo, topo.objects.countries).features;

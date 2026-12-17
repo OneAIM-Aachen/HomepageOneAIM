@@ -8,5 +8,6 @@ import netlify from '@astrojs/netlify';
 // rounds published in the team area, and kept by Netlify for a few minutes
 // (see liveRounds() in src/data/applications.ts).
 export default defineConfig({
+  site: "https://one-aim.org",
   adapter: netlify(),
 });

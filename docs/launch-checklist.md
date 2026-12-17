@@ -1,80 +1,71 @@
 # Launch checklist
 
-Everything between today's test setup and the live website with the team, apply and
-members network subdomains. Work top to bottom: part 1 can happen any time, part 2 on
-launch day, part 3 right after. Details for each step: `docs/deployment.md` and
-`docs/supabase-setup.md`.
+First make the test sites complete (parts 1–3), then switch to the real addresses
+(part 4). Details: `deployment.md`, `supabase-setup.md`.
 
-## 1. Before launch
+## 1. Set up and decide
 
-On the test sites (lambent, oneaim-test). Nothing here touches one-aim.org.
+### 1.1 Apply and network test sites (Netlify)
+1. Netlify → Add new project → Import from GitHub → `OneAIM-Aachen/HomepageOneAIM`.
+2. Branch `branchLucas`, base directory `deploy/apply`. Leave build command and publish directory as suggested (they come from `netlify.toml`).
+3. Environment variable `PORTAL_URL` = `https://lambent-rolypoly-19b487.netlify.app`. Deploy.
+4. Project name `oneaim-test-apply`.
+5. Repeat with base directory `deploy/network`, name `oneaim-test-network`.
+6. Cloudflare → R2 → bucket `oneaim-files` → Settings → CORS policy: add `https://oneaim-test-apply.netlify.app` to `AllowedOrigins` (otherwise CV uploads fail there).
+7. On the projects `lambent-rolypoly-19b487` and `oneaim-test`: set `PUBLIC_APPLY_URL` = `https://oneaim-test-apply.netlify.app` and `PUBLIC_NETWORK_URL` = `https://oneaim-test-network.netlify.app`. On lambent also check `PUBLIC_SITE_URL` = `https://oneaim-test.netlify.app` and `PUBLIC_TEAM_URL` = `https://lambent-rolypoly-19b487.netlify.app`. Then Deploys → Trigger deploy on both.
+8. Supabase → Table Editor → `email_settings`: `apply_url` and `network_url` = the same two addresses.
 
-### Finish and test
+### 1.2 Supabase
+- [ ] Authentication → Sign In / Providers → "Allow new users to sign up" **off**.
+- [ ] Backups: Organization → Billing → Pro plan, or a regular manual export.
 
-- [ ] **Push the local changes and check them on the test sites:** Members network in the menu, sign-in text, page titles, research groups as free text.
-- [ ] **Test a full application end to end:** apply with a CV via the apply site, screen, invite, book an interview slot, accept or reject. Check every email and its links.
-- [ ] **Test participant feedback:** set up a feedback round, use "Send now", fill in the form from the email.
-- [ ] **Test the members network:** welcome email, first login, edit "My profile" (including research groups and publications), see other profiles.
-- [ ] **Test finance:** submit a claim with a receipt, approve with a second person (four-eyes), export the SEPA file, mark paid.
-- [ ] **Test team accounts:** invite a member, set password via `/welcome`, "Forgot password?", yearly check-in.
-- [ ] **Decide on the old rounds in the website code:** the Tally rounds in `src/data/applications.ts` are all closed. Keep them as history or remove them; new rounds come from the team area.
+### 1.3 Privacy
+- [ ] The board reads and approves `/datenschutz` and the consent text on the application form. Both are drafts.
+- [ ] Data processing agreements (AVV/DPA) exist with Netlify, Supabase, Cloudflare and Brevo. The policy says so.
+- [ ] People accepted before the new consent text: tell them their profile is visible to other members, or hide their contact details until they agree.
 
-### Legal and privacy
+### 1.4 Sender address
+- [ ] Strato: create the mailbox `applications@one-aim.org`.
+- [ ] Brevo → Senders: add it.
+- [ ] Set the secrets `IMAP_USER` and `IMAP_PASSWORD` in Supabase (Edge Functions → Secrets), then reset the sync (`supabase-setup.md`).
+- [ ] Team area → Settings → Emails: change the sender.
 
-- [ ] **Update the privacy policy (Datenschutzerklärung):** name every service that processes personal data: Supabase (database, EU/Ireland), Cloudflare R2 (files, EU), Brevo (emails), Netlify (hosting), Enable Banking (bank data). Describe what applicants' data is kept, why and for how long.
-- [ ] **Sign data processing agreements (AVV/DPA)** with Supabase, Cloudflare, Brevo and Netlify (each offers one in their dashboard or on request).
-- [ ] **Decide how long applicant data is kept,** e.g. rejected applicants deleted after 12 months. Then delete accordingly, or set up a cleanup job.
-- [ ] **Check the consent text on the application form:** it should link to the updated privacy policy.
-- [ ] **Self-host the Google Fonts:** the team, apply and network pages load Raleway from Google's servers. German courts have ruled that this needs consent; serving the font file from our own site avoids it.
+### 1.5 Content
+- [ ] AIM Connect Aachen SS 27: real or a test? Close or delete it if it's a test.
+- [ ] "Coming soon" texts on `/participants` and `/programs/aim-innovate`: keep or replace.
 
-### Accounts and services
+## 2. Full test (with your own addresses only)
+- [ ] Apply with a CV → confirmation email → invitation → book a slot → accept → welcome email → set password → see the profile and "My applications".
+- [ ] The same once with a rejection.
+- [ ] Change the email address in "My profile".
+- [ ] Feedback round: "Send now", fill in the form.
+- [ ] Invite a team member, set the password, "Forgot password?".
+- [ ] Finance: claim with receipt, approval by a second person, SEPA export.
+- [ ] Everything once on a phone.
+- [ ] Delete the test data.
 
-- [ ] **Turn off public sign-ups in Supabase:** Authentication → Sign In / Providers → Email → "Allow new users to sign up" off. Only invited team accounts may exist.
-- [ ] **Decide on the Supabase plan:** the free plan has no automatic backups and pauses projects with no activity for a week. Pro (about $25/month) adds daily backups. Real applicant data argues for Pro, or at least a regular manual export.
-- [ ] **Create the sender address applications@one-aim.org:** mailbox at Strato, add it as sender in Brevo (the domain is already authenticated).
-- [ ] **Point the inbox sync to the new address:** set `IMAP_USER` / `IMAP_PASSWORD` for applications@one-aim.org yourself, then reset the sync (see `supabase-setup.md`).
-- [ ] **Read through all email texts:** Settings → Emails and each application's email templates (invitation, booking, decisions, feedback, network welcome).
-- [ ] **Spam protection for the public form (recommended),** e.g. Cloudflare Turnstile, so bots can't flood the CRM.
-- [ ] **Decide how to test after launch:** test and live sites share one Supabase database, so test applications land in real data. Either name tests clearly and delete them, or set up a second Supabase project for testing.
+## 3. Ready?
+- [ ] Parts 1 and 2 are done, and the board has approved.
 
-## 2. Launch day
+## 4. Going live (in this order)
+1. Netlify: three new projects from `branchLucas`:
 
-In this order. Turn email test mode off last, once the links point to the real addresses.
+   | Domain | Base directory | Environment variables |
+   |---|---|---|
+   | `team.one-aim.org` | `portal` | `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`, `PUBLIC_SITE_URL=https://one-aim.org`, `PUBLIC_TEAM_URL=https://team.one-aim.org`, `PUBLIC_APPLY_URL=https://apply.one-aim.org`, `PUBLIC_NETWORK_URL=https://network.one-aim.org`, `PUBLIC_INDEXABLE=true` |
+   | `apply.one-aim.org` | `deploy/apply` | `PORTAL_URL=https://team.one-aim.org` |
+   | `network.one-aim.org` | `deploy/network` | `PORTAL_URL=https://team.one-aim.org` |
+2. Strato → DNS: one CNAME each for `team`, `apply`, `network` to the addresses Netlify shows. Change nothing else (MX = email). Wait for HTTPS.
+3. Test the three addresses, including a CV upload.
+4. Existing project of `one-aim.org`: set `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`, `PUBLIC_APPLY_URL`, `PUBLIC_NETWORK_URL`. Not `PUBLIC_NOINDEX`.
+5. GitHub: pull request `branchLucas` → `main`, merge. This is the launch. Then set the three new projects to `main`.
+6. Supabase `email_settings`: `team_url`, `apply_url`, `network_url` = the real addresses. Check sender and test mode.
+7. Enable Banking: add the redirect `https://team.one-aim.org/bank-callback`, connect the accounts.
 
-### Code
+Rollback of the website: Netlify → Deploys → previous deploy → Publish. Database changes stay.
 
-- [ ] **Merge `branchLucas` into `main`** via a pull request on GitHub. From then on the live sites build from `main`.
-- [ ] **Remove the demo data switch:** delete `PUBLIC_DEMO_MODE` from `portal/netlify.toml` (on `main`).
-
-### Netlify
-
-- [ ] **Main website (one-aim.org): set the environment variables** `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`, `PUBLIC_APPLY_URL = https://apply.one-aim.org`, `PUBLIC_NETWORK_URL = https://network.one-aim.org` (not `PUBLIC_NOINDEX`). Then redeploy.
-- [ ] **Team portal site for `main`:** new Netlify project from `main`, base directory `portal`, domain team.one-aim.org. Variables: the two Supabase ones, `PUBLIC_SITE_URL`, `PUBLIC_TEAM_URL`, `PUBLIC_APPLY_URL`, `PUBLIC_NETWORK_URL` (real addresses) and `PUBLIC_INDEXABLE = true`.
-- [ ] **Apply and network sites:** two Netlify projects from `main`, base directories `deploy/apply` and `deploy/network`, each with `PORTAL_URL = https://team.one-aim.org`, domains apply.one-aim.org and network.one-aim.org.
-
-### Domains
-
-- [ ] **DNS at Strato: team, apply, network:** one CNAME each, pointing to the Netlify targets that Netlify shows when you add the domain. Wait until Netlify shows HTTPS as active.
-- [ ] **Check the Cloudflare R2 CORS rule:** `https://one-aim.org` and `https://*.one-aim.org` are already allowed. Confirm a CV upload works from apply.one-aim.org.
-
-### Supabase
-
-- [ ] **Email links: real addresses.** Table `email_settings`: `team_url`, `apply_url`, `network_url` = https://team. / apply. / network.one-aim.org; sender applications@one-aim.org.
-- [ ] **Auth redirect addresses:** Authentication → URL Configuration: Site URL https://team.one-aim.org, and add team. and network.one-aim.org to the redirect list, so password links work.
-- [ ] **Bank connection (Enable Banking):** add the redirect https://team.one-aim.org/bank-callback, set `ENABLE_BANKING_APP_ID` and `ENABLE_BANKING_PRIVATE_KEY` yourself, connect each city's account in Finance.
-- [ ] **Turn email test mode off:** team area → Settings → Emails. From now on emails go to the real recipients.
-
-## 3. Right after launch
-
-### Smoke tests
-
-- [ ] **Apply once on apply.one-aim.org with your own address:** check the confirmation email arrives and all its links go to the real subdomains. Delete the test afterwards.
-- [ ] **Publish a round and see it on one-aim.org:** it should appear on the city and program pages within about 5 minutes.
-- [ ] **Sign in on team. and network.one-aim.org,** and try "Forgot password?" once.
-- [ ] **Old links still work:** one-aim.org/team, /portal and /members links from earlier emails should forward.
-
-### Search engines and people
-
-- [ ] **Google Search Console:** add one-aim.org and apply.one-aim.org, submit the sitemap, check that the team and network sites are not indexed.
-- [ ] **Invite the team:** Team overview → Invite member, for everyone who doesn't have a personal account yet.
-- [ ] **Decide what happens to the test sites:** keep lambent and oneaim-test as test copies on `branchLucas`, or switch them off.
+## 5. Afterwards
+- [ ] Google Search Console: submit `https://one-aim.org/sitemap.xml`.
+- [ ] Keep lambent online: emails sent earlier link to it.
+- [ ] Tell everyone who edits the website: rounds are created in the team area, not in `applications.ts`.
+- [ ] Tests after launch create real data (one shared database).

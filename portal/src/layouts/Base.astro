@@ -1,5 +1,6 @@
 ---
 // Shared HTML shell for the team area (/), apply (/apply) and network (/network) pages.
+import "../../../src/styles/fonts.css";
 import "../styles/portal.css";
 
 interface Props { title: string; noindex?: boolean }
@@ -15,9 +16,6 @@ const noindex = hidden || import.meta.env.PUBLIC_INDEXABLE !== "true";
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     {noindex && <meta name="robots" content="noindex" />}
     <link rel="icon" type="image/png" href="/favicon.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Raleway:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <title>{title}</title>
   </head>
   <body>

@@ -234,7 +234,9 @@ export function FormRenderer({ fields, preview, onSubmit, submitLabel = "Submit 
           <span>
             <strong>I agree that OneAIM stores my data</strong> from this application to process my application and keeps it
             in OneAIM's <strong>internal talent network</strong>, which the OneAIM teams in all cities can access, to contact me
-            about future programs, events and opportunities. I can ask for my data to be deleted at any time by email to
+            about future programs, events and opportunities. <strong>If I'm accepted</strong>, I get a profile in the OneAIM
+            network: other members can then see my name, contact details (email, phone, LinkedIn), studies and work experience,
+            but not my application answers or CV. I can ask for my data to be deleted at any time by email to
             contact@one-aim.org. See our <a href="https://one-aim.org/datenschutz" target="_blank" rel="noopener">privacy policy</a>.<span class="req" style="color:var(--color-accent-pink)">*</span>
           </span>
         </label>

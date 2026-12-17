@@ -106,7 +106,7 @@ export function FormBuilder({ fields, onChange, readOnly, note, feedback }: {
             <span class="fb__icon fb__icon--lock" aria-hidden="true">✓</span>
             <div style="flex:1">
               <strong>Data storage consent</strong>
-              <div class="muted small">Always at the end of every form, mandatory: "I agree that OneAIM stores my data … and keeps it in OneAIM's internal talent network, which the OneAIM teams in all cities can access …"</div>
+              <div class="muted small">Always at the end of every form, mandatory: "I agree that OneAIM stores my data … and keeps it in OneAIM's internal talent network, which the OneAIM teams in all cities can access … If I'm accepted, I get a profile in the OneAIM network …"</div>
             </div>
           </div>
         </div>}
