@@ -103,7 +103,9 @@ export const teamMembers: TeamMember[] = [
   { name: "Anna Hohlweger",   team: "Marketing",                teamLead: true, president: false, city: "munich",
     linkedIn: "https://www.linkedin.com/in/anna-hohlweger/",
     photo: "/images/team/anna-hohlweger.jpg" },
-  { name: "Nadja",            team: "Partnerships",             teamLead: true, president: false, city: "munich" },
+  { name: "Nadejda Babina",   team: "Partnerships",             teamLead: true, president: false, city: "munich",
+    linkedIn: "https://www.linkedin.com/in/nadejda-b-0b3b81243/",
+    photo: "/images/team/nadejda-babina.jpg" },
   { name: "Maren Raab",       team: "Community & Recruitment",  teamLead: true, president: false, city: "munich",
     linkedIn: "https://www.linkedin.com/in/maren-raab/",
     photo: "/images/team/maren-raab.jpg" },
@@ -218,7 +220,10 @@ export const teamMembers: TeamMember[] = [
   // ── Munich – Community & Recruitment ───────────────────────────────────
   { name: "Sophie Ihrler",   team: "Community & Recruitment", teamLead: false, president: false, city: "munich" },
   { name: "Sidney Radsak",   team: "Community & Recruitment", teamLead: false, president: false, city: "munich" },
-  { name: "Laura Bauer",     team: "Community & Recruitment", teamLead: false, president: false, city: "munich" },
+  { name: "Laura Bauer",     team: "Community & Recruitment", teamLead: false, president: false, city: "munich",
+    linkedIn: "https://www.linkedin.com/in/laura-bauer-03863b279",
+    photo: "/images/team/laura-bauer.jpeg"
+  },
   { name: "Felix Möllmann",  team: "Community & Recruitment", teamLead: false, president: false, city: "munich", formerMember:true },
   { name: "Felix Gillhuber",  team: "Community & Recruitment", teamLead: false, president: false, city: "munich", 
     linkedIn: "https://www.linkedin.com/in/felix-gillhuber/",
@@ -267,6 +272,8 @@ export const teamMembers: TeamMember[] = [
     photo: "/images/team/alexander-mladenov.jpg" },
   { name: "Yujin Song",         team: "Kickoff",            teamLead: true, president: false, city: "aachen", linkedIn: "https://www.linkedin.com/in/yujin-song-b341433a7/",
     photo: "/images/team/yujin-song.jpg" },
+  { name: "Esther Hund",         team: "Sponsorship",            teamLead: true, president: false, city: "aachen", linkedIn: "https://www.linkedin.com/in/e-hund/",
+    photo: "/images/team/esther-hund.jpeg" },
 
   // ── Aachen – Advisors ──────────────────────────────────────────────────
   { name: "Karl Kindermann",   team: "General", teamLead: false, president: false, city: "aachen", position: "Member", linkedIn: "https://www.linkedin.com/in/karlkindermann/",

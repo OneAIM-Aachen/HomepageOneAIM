@@ -579,7 +579,7 @@ export const partners: Partner[] = [
     id: "mirantus-health",
     type: "partner",
     name: "Mirantus Health",
-    logo: "/images/partners/mirantus-health.svg",
+    logo: "/images/partners/mirantus_logo_grun.jpg",
     logoAlt: "Mirantus Health – Logo",
     website: "https://www.mirantus.com/",
   },
