@@ -35,6 +35,7 @@ Decide between A and B. In both cases trigger a deploy on `oneaim-test` and `lam
 
 ### 1.1c Heidelberg
 - [ ] Optional: ask the university whether its logo may be used.
+- [ ] Academic advisor (Prof. Kather): get their OK for the entry and a photo with permission to use it (`advisor.photo` in `cityData.ts`).
 - [ ] Complete the entry in `src/data/cityData.ts`: own photo (now one from Frankfurt), partners when there are some. Team members are added in the portal. The page is shown as soon as this version is online.
 - [ ] Before launch: postal address of the responsible person in the imprint section "Heidelberg" (the rest is there) and Heidelberg in section 5 of the privacy policy.
 - [ ] Once OneAIM Heidelberg e.V. is in the register: full name, board, register court and number in the imprint.

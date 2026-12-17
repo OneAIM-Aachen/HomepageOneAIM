@@ -133,6 +133,10 @@ const story          = props.story          ?? db?.story;
 const introHeading   = db?.introHeading ?? `Rooted in ${city}, part of something bigger`;
 const introText      = db?.introText;
 const introImage     = props.introImage     ?? db?.introImage;
+const advisor        = db?.advisor;
+// Initials of first and last name, without titles ("Prof. Jane Doe, MSc" → "JD")
+const advisorInitials = advisor?.name.split(",")[0].split(" ").filter(w => !w.endsWith("."))
+  .map(w => w[0]).filter((_, i, a) => i === 0 || i === a.length - 1).join("");
 const introImageAlt  = props.introImageAlt  ?? db?.introImageAlt  ?? "";
 
 // ── Applications ────────────────────────────────────────────────────────
@@ -321,6 +325,28 @@ const resolvedNews = news ?? (cityNews.length
           </div>
         )}
       </section>
+
+      <!-- Academic advisor (cityData.ts → advisor) -->
+      {advisor && (
+        <section class="bp__advisor" aria-labelledby="bp-advisor">
+          <div class="bp__advisor-card">
+            {advisor.photo
+              ? <img class="bp__advisor-photo" src={advisor.photo} alt={advisor.name} loading="lazy" decoding="async" />
+              : <span class="bp__advisor-photo bp__advisor-initials" aria-hidden="true">{advisorInitials}</span>}
+            <div class="bp__advisor-copy">
+              <p class="bp__overline">Our academic advisor</p>
+              <h3 id="bp-advisor" class="bp__advisor-name">{advisor.name}</h3>
+              <p class="bp__advisor-position">{advisor.position}</p>
+              {advisor.text && <p class="bp__advisor-text">{advisor.text}</p>}
+              {advisor.href && (
+                <a class="bp__more" href={advisor.href} target="_blank" rel="noopener noreferrer">
+                  {new URL(advisor.href).hostname.replace(/^www\./, "")} ↗
+                </a>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
 
       <!-- ③ Programs on site (draft 6a: "Full Connect panel" –
            program pills, structure, semester timeline, partners) -->
@@ -581,6 +607,36 @@ const resolvedNews = news ?? (cityNews.length
   .bp__intro-media { height: 300px; border-radius: 16px; overflow: hidden; }
   .bp__intro-media img { width: 100%; height: 100%; object-fit: cover; }
 
+  /* ── Academic advisor ─────────────────────────────────────── */
+  .bp__advisor { padding: 0 clamp(var(--space-6), 5vw, 64px) clamp(var(--space-10, 40px), 4.5vw, 56px); }
+
+  .bp__advisor-card {
+    display:       flex;
+    align-items:   center;
+    gap:           clamp(var(--space-6), 3vw, 40px);
+    background:    #EDF2FF;
+    border-radius: 20px;
+    padding:       clamp(var(--space-6), 3vw, 36px);
+  }
+
+  .bp__advisor-photo { flex: none; width: 132px; height: 132px; border-radius: 50%; object-fit: cover; }
+
+  .bp__advisor-initials {
+    display:         flex;
+    align-items:     center;
+    justify-content: center;
+    background:      #fff;
+    color:           var(--color-brand-blue);
+    font-family:     var(--font-display);
+    font-size:       36px;
+    font-weight:     800;
+  }
+
+  .bp__advisor-copy     { display: flex; flex-direction: column; gap: var(--space-2); }
+  .bp__advisor-name     { font-size: 22px; line-height: 1.25; }
+  .bp__advisor-position { font-size: 15px; font-weight: var(--fw-bold); line-height: 1.5; }
+  .bp__advisor-text     { font-size: 15px; line-height: 1.6; max-width: 75ch; }
+
   /* ── ③ Programs ───────────────────────────────────────────── */
   .bp__more { font-size: 14px; font-weight: var(--fw-bold); color: var(--color-brand-blue); }
 
@@ -695,6 +751,7 @@ const resolvedNews = news ?? (cityNews.length
   }
 
   @media (max-width: 560px) {
+    .bp__advisor-card { flex-direction: column; align-items: flex-start; }
     .bp__news-card  { grid-template-columns: minmax(0, 1fr); }
     .bp__news-thumb { height: 140px; }
     .bp__btn        { white-space: normal; }

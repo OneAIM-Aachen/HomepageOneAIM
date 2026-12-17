@@ -161,6 +161,19 @@ export interface CityData {
   connectFieldTerm?: string;
   introImage?: string;
   introImageAlt?: string;
+
+  /** Academic advisor of the chapter, card below the intro. Without photo: initials. */
+  advisor?: {
+    /** With titles, e.g. "Prof. Dr. Jane Doe" */
+    name: string;
+    /** Position and institution */
+    position: string;
+    /** 1–2 sentences: what they work on, how they support the chapter */
+    text?: string;
+    photo?: string;
+    /** Website of the person or institute */
+    href?: string;
+  };
 }
 
 // AIM Connect recap of the Munich batch. Also embedded on the
@@ -588,6 +601,15 @@ export const cityData: Record<CitySlug, CityData> = {
     universityLogos: [
       { src: "/images/universities/heidelberg-uni.svg", alt: "Heidelberg University", large: true },
     ],
+    advisor: {
+      name:     "Prof. Jakob Nikolas Kather, MSc",
+      position: "Founding Director of the Institute for Medical AI (IMAI), Heidelberg University Hospital",
+      text:
+        "Hopp Foundation Professor of Artificial Intelligence in Medicine. The Kather " +
+        "Lab works on clinical AI, from computational pathology to language models " +
+        "and autonomous agents.",
+      href: "https://imai-heidelberg.de/",
+    },
     instagram:     "@oneaim.heidelberg",
     instagramHref: "https://www.instagram.com/oneaim.heidelberg/",
     contactEmail:  "heidelberg@one-aim.org",
