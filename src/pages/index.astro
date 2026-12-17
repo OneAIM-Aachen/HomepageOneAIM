@@ -8,6 +8,7 @@
 //   2. PartnersSection – logo marquee (selection from partners.ts)
 //   3. WhatIsOneAIM    – photo + scrim, "What is OneAIM?"
 //   4. ProgramsBento   – bento grid of all programs
+//      EventsSection  – upcoming events, if there are any
 //   5. JoinSection     – closing banner "Sounds interesting?"
 
 import BaseLayout        from "../layouts/BaseLayout.astro";
@@ -16,6 +17,7 @@ import MapHero           from "../components/sections/MapHero.astro";
 import PartnersSection   from "../components/sections/PartnersSection.astro";
 import WhatIsOneAIM      from "../components/sections/WhatIsOneAIM.astro";
 import ProgramsBento     from "../components/sections/ProgramsBento.astro";
+import EventsSection     from "../components/sections/EventsSection.astro";
 import JoinSection       from "../components/sections/JoinSection.astro";
 import NewsSection       from "../components/sections/NewsSection.astro";
 import { liveContent } from "../data/liveContent";
@@ -44,6 +46,9 @@ await liveContent(Astro);
 
   <!-- ④ Programs – bento mosaic (draft 4A) -->
   <ProgramsBento />
+
+  <!-- Upcoming events (only if there are any) -->
+  <EventsSection />
 
   <!-- ⑤ Closing banner: ways to OneAIM (draft 9A) -->
   <JoinSection />

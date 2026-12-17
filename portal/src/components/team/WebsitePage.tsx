@@ -24,7 +24,7 @@ const TABS: { table: Table; label: string; one: string; note: string; page: (slu
   { table: "website_publications", label: "Publications", one: "publication", page: s => `/publications/${s}`,
     note: "Books, papers and course material. The newest one is highlighted at the top of the publications page." },
   { table: "website_events", label: "Events", one: "event", page: () => "/programs/aim-educate",
-    note: "Open events on the AIM Educate page. Upcoming ones also appear on the city pages. After their date they move to “Past events” by themselves." },
+    note: "Open events on the AIM Educate page. Upcoming ones also appear on the homepage and the city pages. After their date they move to “Past events” by themselves." },
   { table: "website_partners", label: "Partners", one: "partner", page: () => "/partners",
     note: "Partners and sponsors, in the order shown on the website." },
 ];
@@ -352,12 +352,12 @@ function PublicationForm(p: FormProps<PublicationRow>) {
 function EventForm(p: FormProps<EventRow>) {
   const e = useEntry("website_events", p, {
     title: "", date: "", end_date: null, date_label: null, city: null, venue: null, text: null,
-    image_url: null, image_alt: null, register_url: null, recap_url: null,
+    image_url: null, image_alt: null, register_url: null,
   }, { image: "image_url", folder: d => `events/${d.date.slice(0, 4)}`, name: d => d.title });
   const { d, set } = e;
-  const register = linkProblem(d.register_url), recap = d.recap_url?.trim().startsWith("/") ? undefined : linkProblem(d.recap_url);
+  const register = linkProblem(d.register_url);
   const endBad = !!d.end_date && d.end_date < d.date;
-  const missing = [d.title.trim().length < 3 && "title", !d.date && "date", endBad && "a valid end date", (register || recap) && "valid links"].filter((x): x is string => !!x);
+  const missing = [d.title.trim().length < 3 && "title", !d.date && "date", endBad && "a valid end date", register && "a valid link"].filter((x): x is string => !!x);
   return (
     <Frame e={e} row={p.row} tab="website_events" missing={missing}>
       <section class="card stack">
@@ -379,11 +379,8 @@ function EventForm(p: FormProps<EventRow>) {
         <Field label="Description" help="One or two sentences: what it is about, who speaks."><textarea class="input" rows={3} maxLength={600} value={d.text ?? ""} onInput={x => set({ text: x.currentTarget.value })} /></Field>
       </section>
       <section class="card stack">
-        <div class="grid-2">
-          <Field label="Registration link" help="“Register” button until the event is over" error={register}><input class="input" type="url" placeholder="https://…" value={d.register_url ?? ""} onInput={x => set({ register_url: x.currentTarget.value })} /></Field>
-          <Field label="Recap link" help="Shown afterwards, e.g. a news post" error={recap}><input class="input" placeholder="https://… or /news/…" value={d.recap_url ?? ""} onInput={x => set({ recap_url: x.currentTarget.value })} /></Field>
-        </div>
-        <ImageField label="Photo" help="Shown once the event is over." url={d.image_url} file={e.file} onFile={e.setFile} onRemove={() => set({ image_url: null })} />
+        <Field label="Registration link" help="“Register” button until the event is over" error={register}><input class="input" type="url" placeholder="https://…" value={d.register_url ?? ""} onInput={x => set({ register_url: x.currentTarget.value })} /></Field>
+        <ImageField label="Photo" help="Shown on the event, and afterwards under “Past events”. Landscape works best." url={d.image_url} file={e.file} onFile={e.setFile} onRemove={() => set({ image_url: null })} />
         <Field label="What is on the photo?" help="Read aloud to people who can't see it."><input class="input" maxLength={300} value={d.image_alt ?? ""} onInput={x => set({ image_alt: x.currentTarget.value })} /></Field>
       </section>
     </Frame>

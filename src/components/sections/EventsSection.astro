@@ -1,0 +1,49 @@
+---
+// src/components/sections/EventsSection.astro
+// "Upcoming events" on the homepage: the next three from all cities (team area:
+// Website → Events). Without upcoming events the section is left out.
+
+import EventCard from "../EventCard.astro";
+import { getUpcomingEvents } from "../../data/eventsData";
+
+const events = getUpcomingEvents().slice(0, 3);
+---
+
+{events.length > 0 && (
+  <section class="levents" aria-labelledby="levents-heading">
+    <div class="container">
+      <div class="levents__head">
+        <h2 id="levents-heading">Upcoming events</h2>
+        <a class="levents__more" href="/programs/aim-educate#upcoming">All events →</a>
+      </div>
+      <div class="levents__grid">
+        {events.map(e => <EventCard event={e} />)}
+      </div>
+    </div>
+  </section>
+)}
+
+<style>
+  .levents { background: var(--color-bg-surface); padding-block: var(--space-12); }
+
+  .levents__head {
+    display:         flex;
+    align-items:     flex-end;
+    justify-content: space-between;
+    gap:             var(--space-4);
+    flex-wrap:       wrap;
+    margin-bottom:   var(--space-6);
+  }
+
+  .levents__head h2 { font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.125rem); }
+  .levents__more    { font-size: 14px; font-weight: var(--fw-bold); color: var(--color-brand-blue); }
+
+  .levents__grid {
+    display:               grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    gap:                   20px;
+  }
+
+  /* A single event shouldn't stretch across the whole page */
+  .levents__grid > :only-child { max-width: 640px; }
+</style>

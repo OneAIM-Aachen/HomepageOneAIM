@@ -14,9 +14,10 @@
 //   ⑤ Never miss      – Instagram per location (cityData.ts) + LinkedIn
 
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import { cities, cityData } from "../../data/cityData";
+import { cities } from "../../data/cityData";
 import { getUpcomingEvents, getPastEvents, getEventDateLabel } from "../../data/eventsData";
 import { liveContent } from "../../data/liveContent";
+import EventCard from "../../components/EventCard.astro";
 
 // Created when opened, with the content from the team area (see data/liveContent.ts)
 export const prerender = false;
@@ -24,8 +25,6 @@ await liveContent(Astro);
 
 const upcoming = getUpcomingEvents();
 const past     = getPastEvents();
-
-const cityName = (slug?: string) => (slug ? cityData[slug as keyof typeof cityData]?.displayName : undefined);
 
 // Instagram buttons per location – only cities with a stored handle.
 const instagramCities = cities.filter(c => c.instagramHref);
@@ -89,19 +88,7 @@ const linkedInHref = "https://www.linkedin.com/company/oneaimmunich";
           {upcoming.length > 0 ? (
             <div class="ace__event-grid">
               {upcoming.map(e => (
-                <div class="ace__event">
-                  <div class="ace__event-top">
-                    <span class="ace__event-date">{getEventDateLabel(e)}</span>
-                    {cityName(e.city) && <span class="ace__event-city">{cityName(e.city)}</span>}
-                  </div>
-                  <h3 class="ace__event-title">{e.title}</h3>
-                  {(e.text || e.location) && (
-                    <p class="ace__event-text">{e.text}{e.text && e.location ? " " : ""}{e.location}</p>
-                  )}
-                  {e.registerUrl && (
-                    <a class="ace__btn ace__btn--sm" href={e.registerUrl} target="_blank" rel="noopener noreferrer">Register</a>
-                  )}
-                </div>
+                <EventCard event={e} />
               ))}
             </div>
           ) : (
@@ -131,21 +118,15 @@ const linkedInHref = "https://www.linkedin.com/company/oneaimmunich";
             )}
           </div>
           <div class="ace__past-row" data-past-row>
-            {past.map(e => {
-              const Tag = e.recapUrl ? "a" : "div";
-              return (
-                <Tag class="ace__past-card" href={e.recapUrl} target={e.recapUrl ? "_blank" : undefined} rel={e.recapUrl ? "noopener noreferrer" : undefined}>
-                  {e.image
-                    ? <img src={e.image} alt={e.imageAlt ?? ""} loading="lazy" decoding="async" />
-                    : <span class="ace__slot ace__slot--card">Event photo</span>}
-                  <span class="ace__past-body">
-                    <span class="ace__past-date">{getEventDateLabel(e)}</span>
-                    <span class="ace__past-title">{e.title}</span>
-                    {e.recapUrl && <span class="ace__past-recap">Recap →</span>}
-                  </span>
-                </Tag>
-              );
-            })}
+            {past.map(e => (
+              <div class="ace__past-card">
+                {e.image && <img src={e.image} alt={e.imageAlt ?? ""} loading="lazy" decoding="async" />}
+                <div class="ace__past-body">
+                  <span class="ace__past-date">{getEventDateLabel(e)}</span>
+                  <span class="ace__past-title">{e.title}</span>
+                </div>
+              </div>
+            ))}
           </div>
         </section>
 
@@ -206,22 +187,7 @@ const linkedInHref = "https://www.linkedin.com/company/oneaimmunich";
 
   .ace__section-head { display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
 
-  .ace__slot {
-    display:         flex;
-    align-items:     center;
-    justify-content: center;
-    width:           100%;
-    padding:         var(--space-4);
-    text-align:      center;
-    font-size:       var(--fs-small);
-    font-weight:     var(--fw-semibold);
-    color:           var(--color-text-muted);
-    background:      #F7F9FE;
-    border:          2px dashed var(--color-border-subtle);
-  }
-
   .ace__hero-img { width: 100%; height: 340px; object-fit: cover; border-radius: 20px; display: block; }
-  .ace__slot--card { height: 170px; border: none; border-bottom: 2px dashed var(--color-border-subtle); }
 
   /* ── Buttons ──────────────────────────────────────────────── */
   .ace__btn {
@@ -310,9 +276,6 @@ const linkedInHref = "https://www.linkedin.com/company/oneaimmunich";
     max-width:  640px;
   }
 
-  .ace__event-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-
-  .ace__event-date,
   .ace__event-badge {
     background:    #fff;
     color:         var(--color-brand-blue);
@@ -325,14 +288,6 @@ const linkedInHref = "https://www.linkedin.com/company/oneaimmunich";
   }
 
   .ace__event--empty .ace__event-badge { background: #EEF1F7; color: #98A1B4; }
-
-  .ace__event-city {
-    font-size:      12px;
-    font-weight:    800;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
-    color:          var(--color-accent-purple);
-  }
 
   .ace__event-title { font-size: 21px; font-weight: 800; color: #232ACF; }
   .ace__event--empty .ace__event-title { color: #98A1B4; }
@@ -399,11 +354,7 @@ const linkedInHref = "https://www.linkedin.com/company/oneaimmunich";
     box-shadow:      0 6px 20px rgba(35, 42, 207, 0.12);
     display:         flex;
     flex-direction:  column;
-    text-decoration: none;
-    transition:      transform var(--transition-base);
   }
-
-  a.ace__past-card:hover { transform: translateY(-3px); text-decoration: none; }
 
   .ace__past-card img { width: 100%; height: 170px; object-fit: cover; display: block; }
 
@@ -418,7 +369,6 @@ const linkedInHref = "https://www.linkedin.com/company/oneaimmunich";
   }
 
   .ace__past-title { font-size: 16px; font-weight: 800; color: #232ACF; }
-  .ace__past-recap { font-size: 13px; font-weight: 800; color: var(--color-brand-blue); margin-top: 4px; }
 
   /* ── ⑤ Never miss an event ────────────────────────────────── */
   .ace__follow {

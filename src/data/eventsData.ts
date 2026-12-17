@@ -22,7 +22,6 @@ export interface EducateEvent {
   image?: string;
   imageAlt?: string;
   registerUrl?: string;
-  recapUrl?: string;
 }
 
 /** Filled by liveContent() */
