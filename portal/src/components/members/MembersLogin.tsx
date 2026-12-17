@@ -6,6 +6,8 @@ import { areaHref } from "../../lib/areas";
 export default function MembersLogin() {
   // Prefilled when coming from a welcome link whose password is already set
   const [email, setEmail] = useState(() => new URLSearchParams(location.search).get("email") ?? "");
+  // From the welcome link: there is a login with this email from before
+  const [known] = useState(() => new URLSearchParams(location.search).get("known") === "1");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
@@ -56,6 +58,7 @@ export default function MembersLogin() {
             <h1>Log in</h1>
             <p class="muted">OneAIM network</p>
           </div>
+          {known && <div class="demo-hint">You already have a OneAIM login with this email address, so there is no new password to set. Use your existing password, or request a login link below if you don't remember it.</div>}
           <Field label="Email">
             <input class="input" type="email" autoComplete="username" required value={email}
               onInput={e => { setEmail(e.currentTarget.value); setError(""); }} />

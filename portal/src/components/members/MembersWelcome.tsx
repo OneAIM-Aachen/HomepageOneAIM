@@ -24,7 +24,7 @@ export default function MembersWelcome() {
         try {
           if (await currentMember()) { window.location.replace(areaHref("network")); return; }
           const st = await welcomeStatus(invite);
-          if (st.state === "login") { window.location.replace(areaHref("network", `/login${st.email ? `?email=${encodeURIComponent(st.email)}` : ""}`)); return; }
+          if (st.state === "login") { window.location.replace(areaHref("network", `/login?known=1${st.email ? `&email=${encodeURIComponent(st.email)}` : ""}`)); return; }
           if (st.state === "invalid") throw new Error("This link is not valid, or your account is not part of the OneAIM network.");
           setInviteToken(invite);
           setKind("invite");
