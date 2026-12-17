@@ -43,7 +43,7 @@ export const KINDS: Record<FieldKind, KindInfo> = {
 };
 
 /** Optional profile fields (the core ones are in every form anyway) */
-export const PROFILE_KINDS: FieldKind[] = ["cv", "phone", "linkedin", "researchGroup", "publications"];
+export const PROFILE_KINDS: FieldKind[] = ["cv", "linkedin", "researchGroup", "publications"];
 export const CUSTOM_KINDS: FieldKind[] =
   ["shortText", "longText", "single", "multi", "dropdown", "file", "url", "number", "date", "yesno"];
 /** Feedback forms: questions only (participants are known, no file uploads) */
@@ -106,13 +106,14 @@ export function newField(kind: FieldKind): Field {
 }
 
 /** Core fields: part of every form, always mandatory (enforced by the database too). */
-export const LOCKED_KINDS: FieldKind[] = ["firstName", "lastName", "email", "university", "studyProgram", "company", "semester", "degree"];
+export const LOCKED_KINDS: FieldKind[] = ["firstName", "lastName", "email", "phone", "university", "studyProgram", "company", "semester", "degree"];
 
 export function baseFields(): Field[] {
   return [
     { id: "firstName", kind: "firstName", label: "First name(s)", help: "Including middle names, e.g. Anna Lena", required: true },
     { id: "lastName", kind: "lastName", label: "Last name", help: "Including prefixes, e.g. van der Berg", required: true },
     { id: "email", kind: "email", label: "Email address", required: true },
+    { id: "phone", kind: "phone", label: "Phone number", help: "We add everyone who takes part to the WhatsApp group of the program.", required: true },
     { id: "university", kind: "university", label: "University affiliations", help: UNIVERSITY_HELP, required: true },
     { id: "studyProgram", kind: "studyProgram", label: "Study program(s)", required: true },
     { id: "company", kind: "company", label: "Company affiliations", help: COMPANY_HELP, required: true },

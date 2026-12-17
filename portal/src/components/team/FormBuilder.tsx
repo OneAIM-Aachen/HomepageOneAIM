@@ -37,7 +37,7 @@ export function FormBuilder({ fields, onChange, readOnly, note, feedback }: {
       <div class="fb__list">
         {note && <div class="card card--tint small">{note}</div>}
         {fields.map((f, i) => {
-          const locked = LOCKED_KINDS.includes(f.kind);
+          const locked = !feedback && LOCKED_KINDS.includes(f.kind);
           const profile = KINDS[f.kind].profile;
           const isOpen = open === f.id && !readOnly;
           return (
@@ -116,7 +116,7 @@ export function FormBuilder({ fields, onChange, readOnly, note, feedback }: {
         <aside class="palette">
           {!feedback && <div class="card stack-s">
             <h3>Optional profile fields</h3>
-            <p class="muted small">Saved to the person's CRM profile. University, study program, semester and degree level are always included.</p>
+            <p class="muted small">Saved to the person's CRM profile. Phone number, university, study program, semester and degree level are always included.</p>
             <div class="palette__grid">
               {PROFILE_KINDS.map(k => (
                 <button class="palette__btn" disabled={has(k)} onClick={() => add(k)}>+ {KINDS[k].label}</button>
