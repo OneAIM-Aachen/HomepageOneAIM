@@ -504,7 +504,14 @@ function BatchPartnerForm(p: FormProps<BatchPartnerRow>) {
     setPosition(city === p.row?.city && semester_id === p.row?.semester_id ? now : inBatch(city, semester_id).length + 1);   // last in the new list
   };
   const dates = p.data.batches.find(b => b.location_id === d.city && b.semester_id === d.semester_id)?.schedule.map(x => x.title) ?? [];
-  const missing = [!d.city && "city", !d.semester_id && "semester", !d.name.trim() && "name", !d.logo_url && !e.file && "logo",
+  // The AIM Connect applications (rounds): each one is a batch of a city in a semester, latest first
+  const order = p.data.semesters.map(x => x.id);
+  const label = (city: string, semester: string) => `AIM Connect ${p.data.locations.find(l => l.id === city)?.name ?? city} · ${p.data.semesters.find(x => x.id === semester)?.label ?? semester}`;
+  const rounds = [...new Map(p.data.batches.map(b => [`${b.location_id}|${b.semester_id}`, b])).values()]
+    .sort((a, b) => order.indexOf(b.semester_id) - order.indexOf(a.semester_id) || a.location_id.localeCompare(b.location_id));
+  const current = `${d.city}|${d.semester_id}`;
+  const noRound = !!d.city && !!d.semester_id && !rounds.some(b => `${b.location_id}|${b.semester_id}` === current);
+  const missing = [(!d.city || !d.semester_id) && "application", !d.name.trim() && "name", !d.logo_url && !e.file && "logo",
     d.city && d.semester_id && !(position >= 1 && position <= total) && "a valid position"].filter((x): x is string => !!x);
   // Logos that are already there, e.g. from the partners page or another city
   const logos = [...new Map([...p.data.website_partners, ...p.data.website_batch_partners].filter(x => x.logo_url).map(x => [x.logo_url!, x.name])).entries()]
@@ -513,16 +520,11 @@ function BatchPartnerForm(p: FormProps<BatchPartnerRow>) {
     <Frame e={e} row={p.row} tab="website_batch_partners" missing={missing}>
       <section class="card stack">
         <div class="grid-3">
-          <Field label="City" required>
-            <select class="input" value={d.city} onChange={x => setBatch(x.currentTarget.value, d.semester_id)}>
+          <Field label="Application" required help={rounds.length ? "The AIM Connect round this partner belongs to: city and semester come from it." : "Create the AIM Connect application first, under Applications."}>
+            <select class="input" value={d.city && d.semester_id ? current : ""} onChange={x => { const [city = "", semester = ""] = x.currentTarget.value.split("|"); setBatch(city, semester); }}>
               <option value="">Please choose</option>
-              {p.data.locations.map(l => <option value={l.id}>{l.name}</option>)}
-            </select>
-          </Field>
-          <Field label="Semester" required>
-            <select class="input" value={d.semester_id} onChange={x => setBatch(d.city, x.currentTarget.value)}>
-              <option value="">Please choose</option>
-              {p.data.semesters.map(x => <option value={x.id}>{x.label}</option>)}
+              {rounds.map(b => <option value={`${b.location_id}|${b.semester_id}`}>{label(b.location_id, b.semester_id)}</option>)}
+              {noRound && <option value={current}>{label(d.city, d.semester_id)} (no application)</option>}
             </select>
           </Field>
           <Field label="Program date" help={dates.length ? "Where they appear in the timeline once the program has started." : "Can be chosen once the application has program dates."}>
