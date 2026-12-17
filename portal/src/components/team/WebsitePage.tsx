@@ -574,7 +574,7 @@ export function BatchView({ data, batch, onAdd, onOpen, onMoved }: { data: Websi
                     <span class="web-drag__handle" aria-hidden="true" title="Drag to change the order">⋮⋮</span>
                     <button class="web-row" onClick={() => onOpen(x.id)}>
                       <span class="web-thumb web-thumb--logo">{x.logo_url && <img src={imageUrl(x.logo_url)} alt="" loading="lazy" />}</span>
-                      <span class="web-row__text"><strong>{x.name}</strong><span class="muted small">{[x.program_date, x.text].filter(Boolean).join(" · ")}</span></span>
+                      <span class="web-row__text"><strong>{x.name}</strong><span class="muted small">{x.label && <span class="chip chip--blue" style="margin-right:6px">{x.label}</span>}{[x.program_date, x.text].filter(Boolean).join(" · ")}</span></span>
                       <span class={`chip chip--dot ${x.published ? "chip--green" : "chip--gray"}`}>{x.published ? "Published" : "Draft"}</span>
                     </button>
                     <span class="web-drag__arrows">
@@ -635,11 +635,14 @@ export function LogoPicker({ logos, value, onPick }: { logos: { name: string; ur
 
 function BatchPartnerForm(p: FormProps<BatchPartnerRow> & { preset?: Batch | null }) {
   const inBatch = (city: string, semester: string) => p.data.website_batch_partners.filter(x => x.city === city && x.semester_id === semester);
+  // Standard text of a semester visit: the next week ("Week 1", "Week 2", …)
+  const nextWeek = (city: string, semester: string) => `Week ${inBatch(city, semester).filter(x => x.category === "visit" && x.id !== p.row?.id).length + 1}`;
   const [position, setPosition] = useState(p.row ? inBatch(p.row.city, p.row.semester_id).findIndex(x => x.id === p.row!.id) + 1
     : p.preset ? inBatch(p.preset.city, p.preset.semester).length + 1 : 0);
   const [now] = useState(position);
   const e = useEntry("website_batch_partners", p, {
-    city: p.preset?.city ?? "", semester_id: p.preset?.semester ?? "", program_date: null, category: p.preset?.category ?? "visit", name: "", text: "", logo_url: null, wide: false, sort_order: 0,
+    city: p.preset?.city ?? "", semester_id: p.preset?.semester ?? "", program_date: null, category: p.preset?.category ?? "visit",
+    label: (p.preset?.category ?? "visit") === "visit" && p.preset ? nextWeek(p.preset.city, p.preset.semester) : null, name: "", text: "", logo_url: null, wide: false, sort_order: 0,
   }, {
     image: "logo_url", folder: d => `partners/aim-connect/${d.semester_id}/${d.city}`, name: d => d.name, changed: position !== now,
     after: id => movePartner(id, position, "batch"),
@@ -673,9 +676,16 @@ function BatchPartnerForm(p: FormProps<BatchPartnerRow> & { preset?: Batch | nul
             </select>
           </Field>
           <Field label="Part of the semester" required help="Where they appear in the timeline of the batch on the city page.">
-            <select class="input" value={d.category} onChange={x => set({ category: x.currentTarget.value as PartnerCategory, program_date: null })}>
+            <select class="input" value={d.category} onChange={x => {
+              const category = x.currentTarget.value as PartnerCategory;
+              const standard = !d.label || /^Week \d+$/.test(d.label);   // only replace the standard text, never one that was typed
+              set({ category, program_date: null, ...(standard ? { label: category === "visit" && d.city ? nextWeek(d.city, d.semester_id) : null } : {}) });
+            }}>
               {PARTNER_CATEGORIES.map(k => <option value={k.id}>{k.label}</option>)}
             </select>
+          </Field>
+          <Field label="Short text" help="Optional. Shown with the partner in the list and on the website, e.g. “Week 3”.">
+            <input class="input" maxLength={40} value={d.label ?? ""} placeholder={d.category === "visit" ? "Week 1" : "e.g. Keynote"} onInput={x => set({ label: x.currentTarget.value || null })} />
           </Field>
           <Field label="Name" required><input class="input" maxLength={120} value={d.name} onInput={x => set({ name: x.currentTarget.value })} /></Field>
         </div>

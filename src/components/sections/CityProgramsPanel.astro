@@ -176,7 +176,7 @@ function withPartners(dates: ProgramDate[], list: BatchPartner[]): TimelineRow[]
   return rows;
 }
 const batchRows = (r: Application) => withPartners(r.schedule ?? [], partnersOf(r.city, getTermId(r)));
-const miniPartner = (p: BatchPartner) => ({ name: p.name, detail: p.text, logo: p.logo, wide: p.wide });
+const miniPartner = (p: BatchPartner) => ({ label: p.label, name: p.name, detail: p.text, logo: p.logo, wide: p.wide });
 function programRow(p: ProgramDate): TimelineRow {
   return {
     date:  p.from ? dateOf(p) : p.when || "TBA",

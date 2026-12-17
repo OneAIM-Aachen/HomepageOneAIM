@@ -29,7 +29,7 @@ export const PARTNER_CATEGORIES: { id: PartnerCategory; label: string; help: str
 
 /** Partner of an AIM Connect batch on a city page; program_date = title of one of the round's program dates */
 export interface BatchPartnerRow extends Entry {
-  city: string; semester_id: string; program_date: string | null; category: PartnerCategory; name: string; text: string; logo_url: string | null; wide: boolean; sort_order: number;
+  city: string; semester_id: string; program_date: string | null; category: PartnerCategory; label: string | null; name: string; text: string; logo_url: string | null; wide: boolean; sort_order: number;
 }
 export interface Rows {
   website_news: NewsRow; website_publications: PublicationRow; website_events: EventRow; website_partners: PartnerRow;

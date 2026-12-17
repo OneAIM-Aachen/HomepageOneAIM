@@ -29,6 +29,8 @@ export interface BatchPartner {
   date?: string;
   /** Part of the semester: kickoff, semester visits or Makeathon/Summit */
   category: "kickoff" | "visit" | "finale";
+  /** Short text shown with the partner, e.g. "Week 3" */
+  label?: string;
   name: string;
   text: string;
   logo: string;
