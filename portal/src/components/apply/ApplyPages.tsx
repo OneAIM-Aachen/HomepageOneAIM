@@ -7,7 +7,7 @@ import {
   bookSlot, cancelSignup, fetchFormOptions, fetchPublishedApplications, getBooking, getFeedback, openSignup, submitApplication, submitFeedback,
   type Booking, type PublicApplication, type PublicFeedback, type Signup,
 } from "../../lib/store";
-import { appTitle, fmtDate, fmtSlot, firstName, formatFee } from "../../lib/fields";
+import { appTitle, fmtDate, fmtSlot, firstName, formatFee, isTba, programDateLabel } from "../../lib/fields";
 import { FormRenderer } from "./FormRenderer";
 import { useParam } from "../ui/Ui";
 import { IconCalendar } from "../ui/Icons";
@@ -38,6 +38,31 @@ function usePublished() {
     fetchPublishedApplications().then(setApps).catch(e => setError(e instanceof Error ? e.message : String(e)));
   }, []);
   return { apps, error };
+}
+
+/** When everything takes place, before people start filling in the form */
+function SaveTheDates({ app }: { app: PublicApplication }) {
+  if (!app.schedule.length) return null;
+  const { interviewsFrom: from, interviewsTo: to, decisionBy } = app.dates;
+  const rows = [
+    ...(app.pipeline === "interview" && from ? [{ title: "Interviews", when: programDateLabel({ from, to }), text: "If you're invited, you pick a time slot." }] : []),
+    ...(app.pipeline !== "instant" && decisionBy ? [{ title: "You hear back from us", when: `by ${programDateLabel({ from: decisionBy })}`, text: undefined }] : []),
+    ...app.schedule.map(d => ({ title: d.title, when: programDateLabel(d), text: d.text })),
+  ];
+  return (
+    <section class="save-dates" aria-labelledby="save-dates">
+      <h2 id="save-dates">Save the dates</h2>
+      <dl>
+        {rows.map(r => (
+          <div>
+            <dt>{r.when}</dt>
+            <dd><strong>{r.title}</strong>{r.text && <span class="muted small">{r.text}</span>}</dd>
+          </div>
+        ))}
+      </dl>
+      {app.schedule.some(isTba) && <p class="muted small">TBA: to be announced, we'll let you know as soon as it's fixed.</p>}
+    </section>
+  );
 }
 
 function Facts({ app }: { app: PublicApplication }) {
@@ -180,6 +205,7 @@ export function ApplyForm() {
           <div style="height:30px" />
         </div>
         <div class="form-card">
+          <SaveTheDates app={app} />
           {app.phase === "open" ? (
             <>
               <div class="stack-s">

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { Account, Application, PlannedDecision, ReviewStage, Scorecard, Slot, Submission, SubmissionStatus, TemplateKey } from "../../lib/types";
+import type { Account, Application, PlannedDecision, ReviewStage, Scorecard, Slot, Submission, SubmissionStatus, TemplateKey, ProgramDate } from "../../lib/types";
 import {
   addComment, addSlots, decide, deleteApplication, inviteBlocker, removeSlot, renderTemplate, saveApplication,
   sendInterviewDetails, slotComplete, slotIsPast, slotTaken, updateSlot, useStore, type Decision,
@@ -11,7 +11,7 @@ import { FeedbackTab } from "./FeedbackTab";
 import { AddMember, fmtScore, MemberChips, ScorecardEditor, scorecardValid, ScoreSheetForm, STAGE_LABEL } from "./Review";
 import {
   appPhase, appTitle, CURRENCIES, feeValue, fmtDate, parseFee, fmtShort, fmtSlot, KINDS, PIPELINES, PLACEHOLDER_ONLY, PLACEHOLDERS, STATUS_LABEL, TEMPLATE_LABEL, today, nowLocal,
-  templatesFor,
+  templatesFor, firstDate, isTba,
 } from "../../lib/fields";
 import { TeamShell, PageHead } from "./TeamShell";
 import { FormBuilder } from "./FormBuilder";
@@ -541,7 +541,7 @@ function Setup({ app, hasSubs }: { app: Application; hasSubs: boolean }) {
   const fee = parseFee(d.fee);
   const feeBad = !!fee.amount && !fee.currency;
   const dateErr = dateProblems(d);
-  const bad = !d.dates.opensAt || !d.dates.deadline || d.dates.deadline < d.dates.opensAt || feeBad || Object.keys(dateErr).length > 0;
+  const bad = d.schedule.some(x => Object.keys(programDateProblem(x)).length > 0) || !d.dates.opensAt || !d.dates.deadline || d.dates.deadline < d.dates.opensAt || feeBad || Object.keys(dateErr).length > 0;
   const [busy, setBusy] = useState(false);
   const save = async () => { setBusy(true); await act(() => saveApplication({ ...d, published: app.published }), "Application saved"); setBusy(false); };
   const upload = (e: Event) => {
@@ -571,16 +571,18 @@ function Setup({ app, hasSubs }: { app: Application; hasSubs: boolean }) {
       </section>
 
       <section class="card stack">
-        <div class="stack-s"><h3>Dates</h3><p class="muted small">These fill the timeline and status card on one-aim.org.</p></div>
+        <div class="stack-s"><h3>Application dates</h3><p class="muted small">Shown on one-aim.org and at the top of the form.</p></div>
         <div class="grid-3">
           <Field label="Applications open" required>{date("opensAt")}</Field>
           <Field label="Deadline" required help="Applications close at 23:59 (German time) on this day." helpBelow error={d.dates.deadline && d.dates.opensAt && d.dates.deadline < d.dates.opensAt ? "Deadline is before the opening date." : undefined}>{date("deadline")}</Field>
           {d.pipeline !== "instant" && <Field label="Final decision by" required error={dateErr.decisionBy}>{date("decisionBy")}</Field>}
           {d.pipeline === "interview" && <Field label="Interviews from" required error={dateErr.interviewsFrom}>{date("interviewsFrom")}</Field>}
           {d.pipeline === "interview" && <Field label="Interviews to" required error={dateErr.interviewsTo}>{date("interviewsTo")}</Field>}
-          <Field label={d.pipeline === "instant" ? "Event date" : "Program start"} required error={dateErr.startsAt}>{date("startsAt")}</Field>
         </div>
       </section>
+
+      <ProgramDates rows={d.schedule} error={dateErr.startsAt}
+        onChange={schedule => setD({ ...d, schedule, dates: { ...d.dates, startsAt: firstDate(schedule) } })} />
 
       <section class="card stack">
         <h3>Spots & fee</h3>
@@ -642,6 +644,47 @@ function Setup({ app, hasSubs }: { app: Application; hasSubs: boolean }) {
       </section>
     </div>
   );
+}
+
+/** Kickoff, visits, makeathon …: the form and the timeline on the city page show this list */
+function ProgramDates({ rows, error, onChange }: { rows: ProgramDate[]; error?: string; onChange: (rows: ProgramDate[]) => void }) {
+  const set = (i: number, patch: Partial<ProgramDate>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const up = (i: number) => onChange(rows.map((r, j) => (j === i - 1 ? rows[i]! : j === i ? rows[i - 1]! : r)));
+  return (
+    <section class="card stack">
+      <div class="stack-s">
+        <h3>Program dates</h3>
+        <p class="muted small">So people know when to be there before they apply: shown at the top of the form and in the timeline on the city page. Not fixed yet? Write a rough date like “mid-April”, or leave it empty: it shows as “TBA”.</p>
+        {error && <p class="small" style="color:var(--p-red)" role="alert">First program date: {error}</p>}
+      </div>
+      {rows.map((r, i) => {
+        const bad = programDateProblem(r);
+        return (
+          <div class="program-date" key={i}>
+            <div class="program-date__fields">
+              <Field label="What" required error={bad.title}><input class="input" maxLength={80} value={r.title} onInput={e => set(i, { title: e.currentTarget.value })} /></Field>
+              <Field label="First day"><input class="input" type="date" value={r.from ?? ""} onInput={e => set(i, { from: e.currentTarget.value || undefined })} /></Field>
+              <Field label="Last day" error={bad.to}><input class="input" type="date" min={r.from} value={r.to ?? ""} onInput={e => set(i, { to: e.currentTarget.value || undefined })} /></Field>
+              <Field label="Time or rough date"><input class="input" maxLength={60} placeholder={isTba(r) ? "TBA" : "e.g. Tuesdays, 17:00"} value={r.when ?? ""} onInput={e => set(i, { when: e.currentTarget.value || undefined })} /></Field>
+            </div>
+            <div class="row" style="flex-wrap:nowrap">
+              <input class="input" aria-label="Description" maxLength={300} placeholder="One sentence: what happens, where (optional)" value={r.text ?? ""} onInput={e => set(i, { text: e.currentTarget.value || undefined })} />
+              <button type="button" class="btn btn--ghost btn--sm" disabled={i === 0} aria-label={`Move ${r.title} up`} title="Move up" onClick={() => up(i)}>↑</button>
+              <button type="button" class="btn btn--ghost btn--sm" aria-label={`Remove ${r.title}`} title="Remove" onClick={() => onChange(rows.filter((_, j) => j !== i))}><IconTrash width={16} /></button>
+            </div>
+          </div>
+        );
+      })}
+      <button type="button" class="btn btn--secondary btn--sm" style="align-self:flex-start" disabled={rows.length >= 30} onClick={() => onChange([...rows, { title: "" }])}>+ Add date</button>
+    </section>
+  );
+}
+
+function programDateProblem(r: ProgramDate): { title?: string; to?: string } {
+  return {
+    ...(!r.title.trim() && { title: "Required." }),
+    ...(r.to && (!r.from || r.to < r.from) && { to: r.from ? "Before the first day." : "Enter the first day too." }),
+  };
 }
 
 // ── Form ─────────────────────────────────────────────────────────────────
@@ -1162,11 +1205,14 @@ function reviewStages(app: Application, sub: Submission): ReviewStage[] {
 function PublishBar({ app }: { app: Application }) {
   const [busy, setBusy] = useState(false);
   const missing = Object.keys(dateProblems(app)).length > 0;
+  const open = app.schedule.filter(isTba).map(x => x.title);
+  const hint = !app.schedule.length ? "\n\nThere are no program dates yet, so people won't know when it takes place."
+    : open.length ? `\n\nStill without a date: ${open.join(", ")}. People see “TBA” there.` : "";
   const toggle = async (on: boolean) => {
-    if (on && missing) { toast("Fill in all dates under “Setup & dates” first (final decision, interviews, program start)."); return; }
+    if (on && missing) { toast("Fill in all dates under “Setup & dates” first (final decision, interviews)."); return; }
     if (!(await confirmDialog(on
       ? { title: "Publish this application?", confirmLabel: "Publish",
-          message: `It becomes visible on the apply site and one-aim.org from ${fmtDate(app.dates.opensAt)} (opening date) until the deadline ${fmtDate(app.dates.deadline)}. Check form, dates and emails first.` }
+          message: `It becomes visible on the apply site and one-aim.org from ${fmtDate(app.dates.opensAt)} (opening date) until the deadline ${fmtDate(app.dates.deadline)}. Check form, dates and emails first.${hint}` }
       : { title: "Take it offline?", confirmLabel: "Unpublish", danger: true,
           message: "The form disappears from the apply site and one-aim.org. Applications already submitted stay." }))) return;
     setBusy(true);
@@ -1267,8 +1313,8 @@ export function dateProblems(app: Pick<Application, "dates" | "pipeline">): Part
     if (!d.decisionBy) out.decisionBy = need;
     else if (after && d.decisionBy < after) out.decisionBy = app.pipeline === "interview" ? "Before the end of the interviews." : "Before the deadline.";
   }
-  if (!d.startsAt) out.startsAt = need;
-  else if (app.pipeline !== "instant" && d.decisionBy && d.startsAt < d.decisionBy) out.startsAt = "Before the final decision.";
-  else if (app.pipeline === "instant" && d.deadline && d.startsAt < d.deadline) out.startsAt = "Before the registration deadline.";
+  // Program dates may still be open (TBA)
+  if (app.pipeline !== "instant" && d.decisionBy && d.startsAt && d.startsAt < d.decisionBy) out.startsAt = "Before the final decision.";
+  else if (app.pipeline === "instant" && d.deadline && d.startsAt && d.startsAt < d.deadline) out.startsAt = "Before the registration deadline.";
   return out;
 }

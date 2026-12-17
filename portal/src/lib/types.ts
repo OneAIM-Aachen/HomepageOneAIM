@@ -75,6 +75,17 @@ export interface Tags {
   location: string;
 }
 
+/** A date of the program (kickoff, visits …). Without `from` and `when` it shows as TBA. */
+export interface ProgramDate {
+  title: string;
+  /** YYYY-MM-DD; `to` only for several days */
+  from?: string;
+  to?: string;
+  /** Time or rough date, e.g. "Tuesdays, 17:00" or "mid-April" */
+  when?: string;
+  text?: string;
+}
+
 export interface Application {
   id: string;
   /** Public key, e.g. "aachen-aim-connect-ws26" */
@@ -92,8 +103,10 @@ export interface Application {
     interviewsFrom?: string;
     interviewsTo?: string;
     decisionBy?: string;
+    /** Earliest date in `schedule` (set when saving) */
     startsAt?: string;
   };
+  schedule: ProgramDate[];
   spots?: number;
   fee?: string;
   intro: string;

@@ -14,6 +14,9 @@ export interface OneAimEvent {
   endDate?: string;
   /** Free-form date display, e.g. "Oct 2023 to Feb 2024" (overrides date/endDate) */
   dateLabel?: string;
+  /** "18:00", German time */
+  startTime?: string;
+  endTime?: string;
   city?: CitySlug;
   /** Venue, e.g. "LMU Klinikum, Großhadern" */
   location?: string;
@@ -57,6 +60,10 @@ export function getEventDateLabel(e: OneAimEvent): string {
     : `${dayMonthYear.format(a)} to ${dayMonthYear.format(b)}`;
 }
 
+/** With the time: "14 Jan 2027, 18:00 to 20:00" */
+export const getEventWhen = (e: OneAimEvent): string =>
+  getEventDateLabel(e) + (e.startTime ? `, ${e.startTime}${e.endTime ? ` to ${e.endTime}` : ""}` : "");
+
 export const getEventCity = (e: OneAimEvent): string => (e.city ? cityData[e.city].displayName : "All cities");
 
 /** The event's card with all details: on its city's page, otherwise on the events page */
@@ -67,7 +74,7 @@ export function signupAttributes(e: OneAimEvent) {
   return {
     "data-signup-event": e.id,
     "data-title": e.title,
-    "data-meta": `${getEventCity(e)} · ${getEventDateLabel(e)}`,
+    "data-meta": `${getEventCity(e)} · ${getEventWhen(e)}`,
     "data-text": [e.text, e.location && `Where: ${e.location}`].filter(Boolean).join("\n"),
   };
 }

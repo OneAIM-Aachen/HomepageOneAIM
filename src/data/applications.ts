@@ -15,6 +15,9 @@ export type ApplicationStatus = "upcoming" | "open" | "closed";
 /** WS = winter semester, SS = summer semester. */
 export type Semester = "WS" | "SS";
 
+/** A date of the program (team area → application → Program dates). Without `from` and `when`: TBA. */
+export interface ProgramDate { title: string; from?: string; to?: string; when?: string; text?: string }
+
 export interface Application {
   /** Stable key, one round: "munich-aim-connect-ws26" */
   id: string;
@@ -55,8 +58,10 @@ export interface Application {
   interviewsLabel?: string;
   /** ISO YYYY-MM-DD – offers sent by this date at the latest */
   decisionBy?: string;
-  /** ISO YYYY-MM-DD – program start */
+  /** ISO YYYY-MM-DD – program start (first of the program dates) */
   startsAt?: string;
+  /** Kickoff, visits, makeathon … */
+  schedule?: ProgramDate[];
   /** Number of spots */
   spots?: number;
   /** The city's own text about the round (team area → Applications → intro) */
@@ -277,6 +282,7 @@ function fromDatabase(r: any): Application | undefined {
     interviewsLabel: r.interviews_label ?? undefined,
     decisionBy: r.decision_by ?? undefined,
     startsAt: r.starts_at ?? undefined,
+    schedule: r.schedule ?? [],
     spots: r.spots ?? undefined,
     intro: r.intro || undefined,
     applyUrl: `${APPLY_URL}/form?a=${encodeURIComponent(r.slug)}`,

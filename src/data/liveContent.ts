@@ -36,6 +36,7 @@ function apply(c: any) {
   })));
   fill(events, c.events.filter((e: any) => !e.city || isCity(e.city)).map((e: any) => ({
     id: e.slug, title: e.title, date: e.date, endDate: e.end_date ?? undefined, dateLabel: e.date_label ?? undefined,
+    startTime: e.start_time?.slice(0, 5), endTime: e.end_time?.slice(0, 5),
     city: e.city ?? undefined, location: e.venue ?? undefined, text: e.text ?? undefined,
     image: imageSrc(e.image_url), imageAlt: e.image_alt ?? undefined,
     signup: e.signup === true, registerUrl: e.register_url ?? undefined,

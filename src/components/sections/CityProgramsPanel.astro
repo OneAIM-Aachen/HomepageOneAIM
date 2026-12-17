@@ -21,7 +21,7 @@
 //
 // Interactivity is pure inline JS (hidden attributes) – no framework.
 
-import { getApplicationFor, getCurrentRoundFor, getDeadlineLabel, getStatus, getTermLabel, type Application } from "../../data/applications";
+import { getApplicationFor, getCurrentRoundFor, getDeadlineLabel, getStatus, getTermLabel, type Application, type ProgramDate } from "../../data/applications";
 import { cityData, type CitySlug } from "../../data/cityData";
 
 interface TimelineRow {
@@ -51,8 +51,6 @@ interface Props {
   applyHref?: string;
   /** Recap timeline "How the last batch went" */
   pastTimeline?: TimelineRow[];
-  /** Fixed dates of the upcoming semester (after the application steps) */
-  upcomingEvents?: TimelineRow[];
   fee?: { amount: string; note: string; includes: string[] };
   securedPartners?: SecuredPartner[];
   codeRecap?: { term: string; text: string };
@@ -64,12 +62,13 @@ const SECURED_PLACEHOLDER: SecuredPartner[] = [1, 2, 3, 4, 5].map(n => ({
   chips: ["[Visit type]", "[Week]", "[Name · Position]"],
 }));
 
-const UPCOMING_PLACEHOLDER: TimelineRow[] = [
-    { date: "[24–26 Oct]", dot: "filled", title: "Kickoff Weekend", text: "Meet the cohort: team building and intro talks." },
-    { date: "Week 1–8", dot: "filled", title: "Partner visits & workshops", text: "One visit or workshop per week with our partners: hospitals, labs, MedTech companies and startups." },
-    { date: "[06–08 Feb]", dot: "accent", title: "Makeathon", text: "48-hour build weekend. Your team turns its project into a prototype." },
-    { date: "[20 Feb]", dot: "accent", title: "Summit", text: "The closing event: final pitches in front of partners and guests." },
-  ];
+// While no round with program dates is published
+const USUAL_DATES: ProgramDate[] = [
+  { title: "Kickoff Weekend", text: "Get to know your cohort: team building and intro talks." },
+  { title: "Partner visits & workshops", when: "Weekly", text: "One visit or workshop per week with our partners: hospitals, labs, companies and startups." },
+  { title: "Makeathon", text: "An intensive build weekend. Your team turns its project into a prototype." },
+  { title: "Summit", text: "The closing event: final pitches in front of partners and guests." },
+];
 
 const PAST_PLACEHOLDER: TimelineRow[] = [
     { date: "[Date]", dot: "filled", title: "Kickoff Weekend", text: "[One line about the kickoff.]",
@@ -121,12 +120,6 @@ const securedPartners =
   ?? (citySlug ? cityData[citySlug]?.connectSecuredPartners : undefined)
   ?? SECURED_PLACEHOLDER;
 
-// Fixed dates of the upcoming round: prop → location database → placeholder.
-const upcomingEvents =
-  (Astro.props as Props).upcomingEvents
-  ?? (citySlug ? cityData[citySlug]?.connectUpcomingEvents : undefined)
-  ?? UPCOMING_PLACEHOLDER;
-
 // Recap timeline: explicit prop → location database → placeholder.
 const pastTimeline =
   (Astro.props as Props).pastTimeline
@@ -158,6 +151,8 @@ const dRange = (from?: string, to?: string) => {
     ? `${dayNum.format(a)}–${compact.format(b)}`
     : `${compact.format(a)}–${compact.format(b)}`;
 };
+
+const dateOf = (p: ProgramDate) => (p.to && p.to !== p.from ? dRange(p.from, p.to) : d(p.from));
 
 const applicationSteps: TimelineRow[] = [
   { date: d(round?.opensAt),  dot: "hollow", title: "Applications open",     text: "Apply online. Open to students of all disciplines." },
@@ -203,7 +198,7 @@ const showCode = citySlug ? cityData[citySlug]?.showCode !== false || Boolean(co
 const roundFacts = (r: Application) => [
   getStatus(r) === "open" ? undefined : `Applications open: ${d(r.opensAt)}`,
   r.deadline && `Application deadline: ${getDeadlineLabel(r)}`,
-  r.startsAt && `Start: ${d(r.startsAt)}`,
+  ...(r.schedule ?? []).map(p => `${p.title}: ${[p.from && dateOf(p), p.when].filter(Boolean).join(", ") || "TBA"}`),
   r.spots && `Spots: ${r.spots}`,
 ].filter(Boolean);
 
@@ -252,7 +247,17 @@ const pastViews = exampleFrom.length
       cols: pastCols,
     }];
 
-const upcomingRows = [...applicationSteps, ...upcomingEvents];
+// Dates of the program, from the team area (application → Program dates)
+const programDates = round?.schedule?.length ? round.schedule : USUAL_DATES;
+const upcomingRows: TimelineRow[] = [
+  ...applicationSteps,
+  ...programDates.map(p => ({
+    date:  p.from ? dateOf(p) : p.when || "TBA",
+    title: p.title,
+    text:  [p.from && p.when && `${p.when}.`, p.text].filter(Boolean).join(" "),
+    dot:   /makeathon|summit|final/i.test(p.title) ? "accent" as const : "filled" as const,
+  })),
+];
 ---
 
 <section class="cpp" id="programs" aria-labelledby="cpp-heading">
@@ -869,7 +874,7 @@ const upcomingRows = [...applicationSteps, ...upcomingEvents];
     font-size:   13px;
     font-weight: 800;
     color:       var(--color-brand-blue);
-    white-space: nowrap;
+    overflow-wrap: anywhere;
     padding-top: 2px;
   }
 

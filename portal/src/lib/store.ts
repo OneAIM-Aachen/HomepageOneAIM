@@ -15,7 +15,7 @@ import type {
   Account, Answer, Application, Blueprint, Department, FeedbackForm, FeedbackResponse, FileRef, FormOptions, InboxMessage, Person, SentEmail, Slot, State, Submission,
   SubmissionStatus, Tags, TemplateKey, Pipeline, RoleEntry, TeamMember, ReviewStage, ScoreSheet, Scorecard, PlannedDecision,
 } from "./types";
-import { appTitle, baseFields, defaultTemplates, firstName, fmtDate, LOCKED_KINDS, nowLocal, today } from "./fields";
+import { appTitle, baseFields, defaultSchedule, defaultTemplates, firstDate, firstName, fmtDate, LOCKED_KINDS, nowLocal, today } from "./fields";
 import { FILES_BUCKET, friendlyError, supabase } from "./supabase";
 import { isDemo, withDemo } from "./demo";
 import { fileUrl, uploadFile } from "./files";
@@ -85,6 +85,7 @@ function mapApplication(r: any, slots: Slot[]): Application {
       interviewsFrom: r.interviews_from ?? undefined, interviewsTo: r.interviews_to ?? undefined,
       decisionBy: r.decision_by ?? undefined, startsAt: r.starts_at ?? undefined,
     },
+    schedule: r.schedule ?? [],
     spots: r.spots ?? undefined,
     fee: r.fee ?? undefined,
     intro: r.intro ?? "",
@@ -116,7 +117,8 @@ function applicationRow(a: Application) {
     interviews_to: a.dates.interviewsTo || null,
     interviews_label: null,   // interview period comes from the from/to dates
     decision_by: a.dates.decisionBy || null,
-    starts_at: a.dates.startsAt || null,
+    starts_at: firstDate(a.schedule) ?? null,
+    schedule: a.schedule.map(d => ({ title: d.title.trim(), from: d.from || undefined, to: d.to || undefined, when: d.when?.trim() || undefined, text: d.text?.trim() || undefined })),
     spots: a.spots ?? null,
     fee: a.fee?.trim() || null,
     intro: a.intro,
@@ -453,7 +455,7 @@ export async function createApplication(input: {
     id: "", slug, title: input.title?.trim() || undefined, blueprintName: bp.name,
     fields: structuredClone(bp.fields),       // copy on use
     tags: { ...input.tags }, pipeline: input.pipeline, published: false,
-    dates: { opensAt: t, deadline: in30 }, intro: bp.description,
+    dates: { opensAt: t, deadline: in30 }, schedule: defaultSchedule(idOf(maps.program, input.tags.program)), intro: bp.description,
     templates: defaultTemplates(input.pipeline), slots: [], createdAt: t, createdBy: input.createdBy,
     scorecards: defaultScorecards(input.pipeline),
   };
@@ -555,7 +557,7 @@ export function renderTemplate(text: string, app: Application, person: Pick<Pers
     "{location}": app.tags.location,
     "{semester}": app.tags.semester,
     "{deadline}": fmtDate(app.dates.deadline),
-    "{start_date}": fmtDate(app.dates.startsAt),
+    "{start_date}": app.dates.startsAt ? fmtDate(app.dates.startsAt) : "soon (date to be announced)",
     "{booking_link}": sub ? bookingLink(sub) : areaUrl("apply", "/book?t=…"),
     "{feedback_link}": areaUrl("apply", "/feedback?t=…"),
     ...interviewVars(app, sub),
@@ -647,7 +649,7 @@ export async function fetchPublishedApplications(): Promise<PublicApplication[]>
       interviewsTo: r.interviews_to ?? undefined, decisionBy: r.decision_by ?? undefined, startsAt: r.starts_at ?? undefined,
 
     },
-    spots: r.spots ?? undefined, fee: r.fee ?? undefined,
+    schedule: r.schedule ?? [], spots: r.spots ?? undefined, fee: r.fee ?? undefined,
     intro: r.intro ?? "", image: r.image_path ?? undefined,
     templates: defaultTemplates(r.pipeline), slots: [], createdAt: "", createdBy: "", scorecards: {},
   }));

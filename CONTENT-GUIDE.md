@@ -67,7 +67,7 @@ is hidden.
 
   // AIM Connect panel
   connectImage: "...", connectImageAlt: "...",   // (optional) photo next to the Connect intro
-  connectUpcomingEvents: [ /* TimelineRow[] */ ],// (optional) fixed dates of the next round
+  // Dates of the next round: team area → application → Setup & dates → Program dates
   connectPastTimeline:   [ /* TimelineRow[] */ ],// (optional) "How the last batch went"
   connectPastTerm: "SS 26",                      // (optional) semester caption of the recap
   connectPastToggleLabel: "Example program",     // (optional) recap toggle label override

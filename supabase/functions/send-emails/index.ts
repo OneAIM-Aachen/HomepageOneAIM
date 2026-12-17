@@ -171,7 +171,7 @@ Deno.serve(async req => {
         "{location}": location,
         "{semester}": semester,
         "{deadline}": fmt(a?.deadline),
-        "{start_date}": fmt(a?.starts_at),
+        "{start_date}": a?.starts_at ? fmt(a.starts_at) : "soon (date to be announced)",
         "{booking_link}": sub ? areaLink(settings, "apply", `/book?t=${sub.booking_token}`) : "",
         "{feedback_link}": sub ? areaLink(settings, "apply", `/feedback?t=${sub.feedback_token}${fb ? `&f=${fb.id}` : ""}`) : "",
         "{interview_time}": slot ? `${slotFmt.format(new Date(slot.starts_at))} (${slot.duration_min} min, German time)` : "",

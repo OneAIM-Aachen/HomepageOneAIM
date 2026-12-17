@@ -4,8 +4,7 @@
 // helpers shared by the team and the apply side.
 
 import type {
-  Application, EmailTemplate, Field, FieldKind, Pipeline, SubmissionStatus, TemplateKey,
-} from "./types";
+  Application, EmailTemplate, Field, FieldKind, Pipeline, SubmissionStatus, TemplateKey, ProgramDate } from "./types";
 
 export interface KindInfo {
   label: string;
@@ -248,6 +247,32 @@ export const fmtDate = (iso?: string) => (iso ? dFmt.format(new Date(iso)).repla
 export const fmtShort = (iso?: string) => (iso ? dShort.format(new Date(iso)).replace("Sept", "Sep") : "–");
 export const fmtTime = (iso: string) => tFmt.format(new Date(iso));
 export const fmtSlot = (iso: string) => `${wdFmt.format(new Date(iso)).replace("Sept", "Sep")}, ${fmtTime(iso)}`;
+
+/** Usual dates of a program: what a new application starts with */
+export function defaultSchedule(programId: string): ProgramDate[] {
+  switch (programId) {
+    case "aim-connect": return [
+      { title: "Kickoff Weekend", text: "Get to know your cohort: team building and intro talks." },
+      { title: "Partner visits & workshops", when: "Weekly", text: "One visit or workshop per week with our partners: hospitals, labs, companies and startups." },
+      { title: "Makeathon", text: "An intensive build weekend. Your team turns its project into a prototype." },
+      { title: "Summit", text: "The closing event: final pitches in front of partners and guests." },
+    ];
+    case "aim-code": return [{ title: "Course" }];
+    case "aim-innovate": return [{ title: "Kickoff" }, { title: "Final pitches" }];
+    default: return [{ title: "Program start" }];
+  }
+}
+
+export const firstDate = (schedule: ProgramDate[]) => schedule.map(d => d.from).filter((x): x is string => !!x).sort()[0];
+export const isTba = (d: ProgramDate) => !d.from && !d.when?.trim();
+
+const wdShort = new Intl.DateTimeFormat("en-GB", { weekday: "short" });
+/** "Fri 16 Apr – Sun 18 Apr 2027", "Tuesdays, 17:00" or "TBA" */
+export function programDateLabel(d: Omit<ProgramDate, "title">): string {
+  const day = (iso: string) => `${wdShort.format(new Date(iso))} ${fmtShort(iso)}`;
+  const date = d.from && `${day(d.from)}${d.to && d.to !== d.from ? ` – ${day(d.to)}` : ""} ${(d.to ?? d.from).slice(0, 4)}`;
+  return [date, d.when?.trim()].filter(Boolean).join(", ") || "TBA";
+}
 
 export function appTitle(app: Pick<Application, "title" | "tags">): string {
   return app.title || `${app.tags.program} ${app.tags.location} – ${app.tags.semester}`;

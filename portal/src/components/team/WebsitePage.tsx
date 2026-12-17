@@ -351,7 +351,7 @@ function PublicationForm(p: FormProps<PublicationRow>) {
 
 function EventForm(p: FormProps<EventRow>) {
   const e = useEntry("website_events", p, {
-    title: "", date: "", end_date: null, date_label: null, city: null, venue: null, text: null,
+    title: "", date: "", end_date: null, date_label: null, start_time: null, end_time: null, city: null, venue: null, text: null,
     image_url: null, image_alt: null, register_url: null, signup: true,
   }, { image: "image_url", folder: d => `events/${d.date.slice(0, 4)}`, name: d => d.title });
   const { d, set } = e;
@@ -361,7 +361,8 @@ function EventForm(p: FormProps<EventRow>) {
   const register = how === "link" && !d.register_url?.trim() ? "Please enter the link." : linkProblem(d.register_url);
   const signups = p.row ? p.data.signups.filter(x => x.event_id === p.row!.id) : [];
   const endBad = !!d.end_date && d.end_date < d.date;
-  const missing = [d.title.trim().length < 3 && "title", !d.date && "date", endBad && "a valid end date", register && "a valid link"].filter((x): x is string => !!x);
+  const timeBad = !!d.end_time && (!d.start_time ? "Enter the start too" : (!d.end_date || d.end_date === d.date) && d.end_time <= d.start_time && "Before the start");
+  const missing = [d.title.trim().length < 3 && "title", !d.date && "date", endBad && "a valid end date", timeBad && "a valid time", register && "a valid link"].filter((x): x is string => !!x);
   return (
     <Frame e={e} row={p.row} tab="website_events" missing={missing}>
       <section class="card stack">
@@ -375,6 +376,10 @@ function EventForm(p: FormProps<EventRow>) {
               {p.data.locations.map(l => <option value={l.id}>{l.name}</option>)}
             </select>
           </Field>
+        </div>
+        <div class="grid-3">
+          <Field label="Starts at"><input class="input" type="time" value={d.start_time?.slice(0, 5) ?? ""} onInput={x => set({ start_time: x.currentTarget.value || null })} /></Field>
+          <Field label="Ends at" error={timeBad || undefined}><input class="input" type="time" value={d.end_time?.slice(0, 5) ?? ""} onInput={x => set({ end_time: x.currentTarget.value || null })} /></Field>
         </div>
         <div class="grid-2">
           <Field label="Place"><input class="input" maxLength={160} placeholder="e.g. LMU Klinikum, Großhadern" value={d.venue ?? ""} onInput={x => set({ venue: x.currentTarget.value })} /></Field>

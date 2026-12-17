@@ -196,7 +196,7 @@ export function withDemo(s: State): State {
         id: `demo-${o.city}-${o.program}-${round}-${o.day ?? "01"}`.replace(/\W+/g, "-").toLowerCase(), slug: `demo-${o.city}-${round}`.toLowerCase(),
         title: o.pipeline === "instant" ? `${o.program.replace("AIM ", "")} Summit ${o.city} – ${round}` : undefined,
         blueprintName: "Demo", fields: [], tags: { semester: round, program: o.program, location: o.city }, pipeline: o.pipeline,
-        published: true, dates: { opensAt: opens, deadline: `${month}-28` }, intro: "", image: undefined,
+        published: true, dates: { opensAt: opens, deadline: `${month}-28` }, schedule: [], intro: "", image: undefined,
         templates: defaultTemplates(o.pipeline), slots: [], createdAt: opens, createdBy: o.city, scorecards: demoScorecards(s, o.pipeline),
       };
       apps.push(app);

@@ -105,8 +105,6 @@ export interface CityData {
   connectShowSecuredPartners?: boolean;
   /** "Already on board for the next batch" – confirmed partners of the upcoming round */
   connectSecuredPartners?: SecuredPartner[];
-  /** Fixed dates of the upcoming round (after the application steps in the timeline) */
-  connectUpcomingEvents?: TimelineRow[];
   /**
    * true = show the AIM Innovate tab in the program panel (locations that
    * offer the program – currently Munich).
@@ -376,16 +374,6 @@ export const cityData: Record<CitySlug, CityData> = {
       "community that is now growing all across Germany.",
     connectImage:    "/images/cities/munich-connect.jpg",
     connectImageAlt: "AIM Connect Munich cohort at the Brandenburg Gate during the Berlin kickoff weekend",
-    connectUpcomingEvents: [
-      { date: "16–18 Oct", dot: "filled", title: "Kickoff Weekend in Berlin",
-        text: "Get to know your cohort: team building and intro talks." },
-      { date: "Week 1–8", dot: "filled", title: "Partner visits & workshops",
-        text: "One visit or workshop per week with our partners: hospitals, labs, HealthTech companies and startups. Visits take place on Tuesdays at 5 pm." },
-      { date: "11–13 Dec", dot: "accent", title: "Makeathon",
-        text: "An intensive build weekend. Your team turns its project into a prototype." },
-      { date: "15 Dec", dot: "accent", title: "Summit",
-        text: "The closing event: final pitches in front of partners and guests." },
-    ],
     connectPastTerm: "SS 26",
     connectPastTimeline: munichConnectTimeline,
     // TODO: foundedYear, story, …
@@ -436,16 +424,6 @@ export const cityData: Record<CitySlug, CityData> = {
       },
     ],
     connectShowFee: true,
-    connectUpcomingEvents: [
-      { date: "23–25 Oct", dot: "filled", title: "Kickoff Weekend in Berlin",
-        text: "Get to know your cohort: team building and intro talks." },
-      { date: "Week 1–8", dot: "filled", title: "Partner visits & workshops",
-        text: "One visit or workshop per week with our partners: hospitals, labs, MedTech companies and startups. Most visits take place on Tuesday afternoons; exact times will be communicated in October." },
-      { date: "15–17 Jan", dot: "accent", title: "Makeathon",
-        text: "An intensive build weekend. Your team turns its project into a prototype." },
-      { date: "19 Jan", dot: "accent", title: "OneAIM x CSI Summit",
-        text: "The closing event: final pitches in front of partners and guests." },
-    ],
     connectSecuredPartners: [
       { name: "Harvard University",
         text: "Session with Harvard/MIT professor for AI in critical care Leo Celi on the risks and benefits of AI in healthcare.",
@@ -517,16 +495,6 @@ export const cityData: Record<CitySlug, CityData> = {
       "cities as an example: it is representative of the general structure of " +
       "AIM Connect, but Frankfurt will run its sessions with local partners.",
     connectExampleFrom: ["munich", "aachen"],
-    connectUpcomingEvents: [
-      { date: "24–25 Oct", dot: "filled", title: "Kickoff Weekend in Frankfurt",
-        text: "Get to know your cohort: team building and intro talks." },
-      { date: "Week 1–8", dot: "filled", title: "Partner visits & workshops",
-        text: "One visit or workshop per week with our partners: hospitals, labs, MedTech companies and startups. Exact dates will be announced." },
-      { date: "Jan", dot: "accent", title: "Makeathon",
-        text: "An intensive build weekend. Your team turns its project into a prototype. The exact date will be announced." },
-      { date: "Jan", dot: "accent", title: "Summit",
-        text: "The closing event: final pitches in front of partners and guests. The exact date will be announced." },
-    ],
     connectSecuredPartners: [
       { name: "Cinven", wide: true,
         text: "European private equity fund investing heavily in healthcare. Hear their vision for the field and lessons from investments like Stada.",
@@ -587,16 +555,6 @@ export const cityData: Record<CitySlug, CityData> = {
       "AIM Connect, but Heidelberg will run its sessions with local partners.",
     connectExampleFrom: ["munich", "aachen"],
     connectShowSecuredPartners: false,
-    connectUpcomingEvents: [
-      { date: "TBA", dot: "filled", title: "Kickoff Weekend",
-        text: "Get to know your cohort: team building and intro talks." },
-      { date: "Week 1–8", dot: "filled", title: "Partner visits & workshops",
-        text: "One visit or workshop per week with our partners: hospitals, labs, MedTech companies and startups." },
-      { date: "TBA", dot: "accent", title: "Makeathon",
-        text: "An intensive build weekend. Your team turns its project into a prototype." },
-      { date: "TBA", dot: "accent", title: "Summit",
-        text: "The closing event: final pitches in front of partners and guests." },
-    ],
     displayName: "Heidelberg",
     coords:      { lon: 8.6724, lat: 49.3988 },
     uniShort:    "Heidelberg Uni",
