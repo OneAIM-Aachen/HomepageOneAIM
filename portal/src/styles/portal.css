@@ -1054,3 +1054,11 @@ img.receipt { max-height: 340px; background: #fff; }
 .web-signups { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow: auto; }
 .web-signups li { display: flex; align-items: center; gap: 4px 14px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--p-line); font-size: 14px; }
 .web-signups li .btn { margin-left: auto; }
+
+/* AIM Connect partner: logos we already have, with a preview */
+.logo-picker__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; max-height: 360px; overflow-y: auto; padding: 2px; }
+.logo-version { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 8px 8px; border: 1px solid var(--p-line); border-radius: 10px; background: #fff; cursor: pointer; font: inherit; }
+.logo-version img { width: 100%; height: 44px; object-fit: contain; }
+.logo-version span { font-size: 12px; font-weight: 600; color: var(--color-text-body); text-align: center; line-height: 1.25; overflow-wrap: anywhere; }
+.logo-version:hover { border-color: var(--color-brand-blue); }
+.logo-version.is-active { border-color: var(--color-brand-blue); box-shadow: var(--focus-ring); }

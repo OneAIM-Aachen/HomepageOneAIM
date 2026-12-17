@@ -486,6 +486,46 @@ function PartnerForm(p: FormProps<PartnerRow>) {
   );
 }
 
+/** Logos we already have, with a preview: each company once, really different versions side by side
+ *  (copies of the same file count once) */
+export function LogoPicker({ logos, value, onPick }: { logos: { name: string; url: string }[]; value: string | null; onPick: (url: string) => void }) {
+  const [q, setQ] = useState("");
+  const [same, setSame] = useState<Map<string, string>>(new Map());   // url → first url with the same file
+  const urls = [...new Set(logos.map(x => x.url))];
+  useEffect(() => {
+    let stop = false;
+    Promise.all(urls.map(u => fetch(u).then(r => r.arrayBuffer()).then(b => crypto.subtle.digest("SHA-1", b))
+      .then(h => Array.from(new Uint8Array(h), x => x.toString(16)).join("")).catch(() => u)))
+      .then(hashes => {
+        if (stop) return;
+        const first = new Map<string, string>();
+        setSame(new Map(urls.map((u, i) => { if (!first.has(hashes[i]!)) first.set(hashes[i]!, u); return [u, first.get(hashes[i]!)!]; })));
+      });
+    return () => { stop = true; };
+  }, []);
+  const groups = new Map<string, { name: string; urls: string[] }>();
+  for (const x of logos) {
+    const key = x.name.toLowerCase(), url = same.get(x.url) ?? x.url;
+    if (!groups.has(key)) groups.set(key, { name: x.name, urls: [] });
+    if (!groups.get(key)!.urls.includes(url)) groups.get(key)!.urls.push(url);
+  }
+  const shown = [...groups.values()].filter(g => g.name.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => a.name.localeCompare(b.name));
+  return (
+    <div class="logo-picker stack-s">
+      <input class="input" style="max-width:340px" placeholder="Search by name…" value={q} onInput={x => setQ(x.currentTarget.value)} autoFocus />
+      <div class="logo-picker__grid">
+        {shown.flatMap(g => g.urls.map((url, i) => (
+          <button type="button" class={`logo-version ${value && (same.get(value) ?? value) === url ? "is-active" : ""}`} title={g.name} onClick={() => onPick(url)}>
+            <img src={url} alt="" loading="lazy" />
+            <span>{g.name}{g.urls.length > 1 ? ` (${i + 1})` : ""}</span>
+          </button>
+        )))}
+        {!shown.length && <span class="muted small">No logo with this name.</span>}
+      </div>
+    </div>
+  );
+}
+
 function BatchPartnerForm(p: FormProps<BatchPartnerRow>) {
   const inBatch = (city: string, semester: string) => p.data.website_batch_partners.filter(x => x.city === city && x.semester_id === semester);
   const [position, setPosition] = useState(p.row ? inBatch(p.row.city, p.row.semester_id).findIndex(x => x.id === p.row!.id) + 1 : 0);
@@ -513,9 +553,9 @@ function BatchPartnerForm(p: FormProps<BatchPartnerRow>) {
   const noRound = !!d.city && !!d.semester_id && !rounds.some(b => `${b.location_id}|${b.semester_id}` === current);
   const missing = [(!d.city || !d.semester_id) && "application", !d.name.trim() && "name", !d.logo_url && !e.file && "logo",
     d.city && d.semester_id && !(position >= 1 && position <= total) && "a valid position"].filter((x): x is string => !!x);
-  // Logos that are already there, e.g. from the partners page or another city
-  const logos = [...new Map([...p.data.website_partners, ...p.data.website_batch_partners].filter(x => x.logo_url).map(x => [x.logo_url!, x.name])).entries()]
-    .sort((a, b) => a[1].localeCompare(b[1]));
+  // Logos that are already there (partners page, other batches)
+  const known = [...p.data.website_partners, ...p.data.website_batch_partners].filter(x => x.logo_url).map(x => ({ name: x.name.trim(), url: x.logo_url! }));
+  const [picking, setPicking] = useState(false);
   return (
     <Frame e={e} row={p.row} tab="website_batch_partners" missing={missing}>
       <section class="card stack">
@@ -538,12 +578,11 @@ function BatchPartnerForm(p: FormProps<BatchPartnerRow>) {
         </div>
         <Field label="Description" help="One or two sentences: what participants experience with them, or who hosts it."><textarea class="input" rows={3} maxLength={400} value={d.text} onInput={x => set({ text: x.currentTarget.value })} /></Field>
         <ImageField logo label="Logo *" help="SVG or PNG with a transparent or white background." url={d.logo_url} file={e.file} onFile={e.setFile} onRemove={() => set({ logo_url: null })} />
-        <Field label="Or use a logo we already have">
-          <select class="input" style="max-width:340px" value={e.file ? "" : d.logo_url ?? ""} onChange={x => { e.setFile(null); set({ logo_url: x.currentTarget.value || null }); }}>
-            <option value="">Please choose</option>
-            {logos.map(([url, name]) => <option value={url}>{name}</option>)}
-          </select>
-        </Field>
+        <div class="stack-s">
+          <button type="button" class="btn btn--secondary btn--sm" style="align-self:flex-start" onClick={() => setPicking(!picking)}>
+            {picking ? "Close" : "Or use a logo we already have"}</button>
+          {picking && <LogoPicker logos={known} value={e.file ? null : d.logo_url} onPick={url => { e.setFile(null); set({ logo_url: url }); setPicking(false); }} />}
+        </div>
         <label class="check"><input type="checkbox" checked={d.wide} onChange={x => set({ wide: x.currentTarget.checked })} /><span>Wide logo (the name written out, not a symbol)</span></label>
       </section>
     </Frame>
