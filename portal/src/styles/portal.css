@@ -785,7 +785,7 @@ ol.history { list-style: none; padding: 0; margin: 0; }
 @media (max-width: 640px) {
   .members__bar { flex-wrap: wrap; gap: 8px 12px; }
   .members__nav { order: 3; width: 100%; overflow-x: auto; }
-  .members__me span { display: none; }
+  .members__me span:not(.avatar) { display: none; }
   .member-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 }
 
@@ -799,7 +799,7 @@ ol.history { list-style: none; padding: 0; margin: 0; }
 @media (max-width: 640px) { .board { grid-template-columns: 1fr; } }
 .members__demo { margin-top: 0; padding: 6px 10px; font-size: 13px; }
 @media (max-width: 640px) { .members__demo span:last-child { display: none; } }
-.members__me.is-active span { color: var(--color-brand-blue); }
+.members__me.is-active span:not(.avatar) { color: var(--color-brand-blue); }
 .chip-btn__count { margin-left: 4px; opacity: .65; font-weight: 700; }
 .chip-btn.is-active .chip-btn__count { opacity: .85; }
 
