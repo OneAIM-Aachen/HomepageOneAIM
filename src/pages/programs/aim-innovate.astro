@@ -19,7 +19,6 @@
 //   ⑥ News            – latest posts with programs: ["aim-innovate"]
 
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import SignupDialog from "../../components/SignupDialog.astro";
 import { getOpenApplications } from "../../data/applications";
 import ApplicationCard from "../../components/ApplicationCard.astro";
 import { cities } from "../../data/cityData";
@@ -464,8 +463,6 @@ const faqs: { q: string; a: string }[] = [
       </div>
     </div>
   </article>
-
-  <SignupDialog />
 </BaseLayout>
 
 <style>

@@ -7,6 +7,11 @@
 // per section, sub-items as <h3> or lists.
 
 import LegalLayout from "../layouts/LegalLayout.astro";
+import { liveContent } from "../data/liveContent";
+
+// Created when opened: the "Apply" button in the menu bar needs the open applications
+export const prerender = false;
+await liveContent(Astro);
 ---
 
 <LegalLayout

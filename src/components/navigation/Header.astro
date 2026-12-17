@@ -10,6 +10,12 @@
 //   The mobile menu also closes for hash links via JS (see <script>).
 
 import { globalNavItems as navItems } from "./navData";
+import WhatsOnBar from "../sections/WhatsOnBar.astro";
+import { getOpenApplications } from "../../data/applications";
+
+// "Apply" button: only while applications are open (the page must load them: liveContent).
+// It drops the banner of the homepage down from the menu bar.
+const canApply = getOpenApplications().length > 0;
 
 const currentPath = new URL(Astro.request.url).pathname;
 
@@ -88,8 +94,17 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
       </ul>
     </nav>
 
-    <!-- Actions: LinkedIn icon + burger button -->
+    <!-- Actions: Apply + LinkedIn icon + burger button -->
     <div class="site-header__actions">
+      {canApply && (
+        <button
+          type="button"
+          id="apply-toggle"
+          class:list={["site-header__apply", currentPath === "/" && "is-away"]}
+          aria-expanded="false"
+          aria-controls="apply-panel"
+        >Apply</button>
+      )}
       <a
         href="https://www.linkedin.com/company/oneaimmunich"
         class="site-header__icon-link"
@@ -120,6 +135,8 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
       </button>
     </div>
   </div>
+
+  {canApply && <div id="apply-panel" class="site-header__panel" hidden><WhatsOnBar /></div>}
 
   <!-- Mobile navigation (via burger menu) -->
   <nav
@@ -313,6 +330,38 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
     flex-shrink: 0;
   }
 
+  .site-header__apply {
+    padding:       8px 20px;
+    border:        0;
+    border-radius: var(--radius-pill);
+    background:    var(--color-brand-blue);
+    color:         #fff;
+    font-family:   var(--font-display);
+    font-size:     15px;
+    font-weight:   800;
+    line-height:   20px;
+    cursor:        pointer;
+    transition:    background var(--transition-fast), opacity var(--transition-fast), visibility var(--transition-fast);
+  }
+  .site-header__apply:hover, .site-header__apply[aria-expanded="true"] { background: var(--color-brand-blue-dark); }
+  /* Homepage: hidden while the banner itself is in view */
+  .site-header__apply.is-away { opacity: 0; visibility: hidden; }
+
+  /* The banner, dropping down from the menu bar */
+  .site-header__panel {
+    position:            absolute;
+    top:                 100%;
+    left:                0;
+    right:               0;
+    max-height:          calc(100dvh - var(--header-height));
+    overflow-y:          auto;
+    overscroll-behavior: contain;
+    box-shadow:          0 16px 40px rgba(6, 10, 30, 0.22);
+    animation:           panel-down 0.22s ease-out;
+  }
+  @keyframes panel-down { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 -60px 0); } }
+  @media (prefers-reduced-motion: reduce) { .site-header__panel { animation: none; } }
+
   .site-header__icon-link {
     display:       inline-flex;
     color:         var(--color-text-heading);
@@ -392,12 +441,19 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
   .site-header__mobile-link--child { padding-left: var(--space-4); }
 
   /* ── Responsive ───────────────────────────────────────────── */
-  @media (max-width: 880px) {
+  @media (max-width: 980px) {
     .site-header__nav       { display: none; }
     .site-header__menu-toggle { display: inline-flex; }
+    .site-header__actions   { gap: var(--space-3); }
   }
 
-  @media (min-width: 881px) {
+  /* Very small phones */
+  @media (max-width: 360px) {
+    .site-header__inner, .site-header__actions { gap: var(--space-2); }
+    .site-header__apply { padding-inline: 14px; }
+  }
+
+  @media (min-width: 981px) {
     .site-header__mobile-nav { display: none !important; }
   }
 </style>
@@ -449,9 +505,42 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
     if (!dropdowns.some(d => d.contains(target))) closeDropdowns();
   });
 
+  // ── "Apply": drops the banner down ─────────────────────────
+
+  const applyToggle = document.getElementById("apply-toggle");
+  const applyPanel  = document.getElementById("apply-panel");
+
+  function setPanel(open: boolean) {
+    if (!applyPanel) return;
+    applyPanel.hidden = !open;
+    applyToggle?.setAttribute("aria-expanded", String(open));
+  }
+
+  applyToggle?.addEventListener("click", () => {
+    const open = applyPanel!.hidden;
+    if (open) closeMenu();
+    setPanel(open);
+  });
+  // Closes on a click beside it, and after choosing a line (form or pop-up)
+  document.addEventListener("click", event => {
+    const target = event.target as Element;
+    if (!applyToggle?.contains(target) && (!applyPanel?.contains(target) || target.closest("a"))) setPanel(false);
+  });
+
+  // Homepage: the button appears once the banner at the top is out of view
+  const banner = document.querySelector("main .whats-on");
+  if (applyToggle && banner) {
+    new IntersectionObserver(entries => {
+      const inView = entries[entries.length - 1].isIntersecting;
+      applyToggle.classList.toggle("is-away", inView);
+      if (inView) setPanel(false);
+    }, { rootMargin: "-72px 0px 0px" }).observe(banner);
+  }
+
   // ── Burger toggle ──────────────────────────────────────────
 
   function openMenu() {
+    setPanel(false);
     mobileNav?.removeAttribute("hidden");
     toggle?.setAttribute("aria-expanded", "true");
     toggle?.setAttribute("aria-label", "Menü schließen");
@@ -482,7 +571,7 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
 
   // ── Close menu on resize to desktop width ─────────────────
 
-  window.matchMedia("(min-width: 881px)").addEventListener("change", e => {
+  window.matchMedia("(min-width: 981px)").addEventListener("change", e => {
     if (e.matches) closeMenu();
   });
 
@@ -493,6 +582,10 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
     if (toggle?.getAttribute("aria-expanded") === "true") {
       closeMenu();
       toggle?.focus();   // Focus back on the toggle button
+    }
+    if (applyToggle?.getAttribute("aria-expanded") === "true") {
+      setPanel(false);
+      applyToggle.focus();
     }
     closeDropdowns();
   });

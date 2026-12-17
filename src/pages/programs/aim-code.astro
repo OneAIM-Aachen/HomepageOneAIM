@@ -17,7 +17,6 @@
 // automatically (open / opens on … / in planning).
 
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import SignupDialog from "../../components/SignupDialog.astro";
 import { getCityName, getOpenApplications } from "../../data/applications";
 import ApplicationCard from "../../components/ApplicationCard.astro";
 import { cities } from "../../data/cityData";
@@ -173,8 +172,6 @@ type CardState = "open" | "upcoming" | "planned";
       </div>
     </div>
   </article>
-
-  <SignupDialog />
 </BaseLayout>
 
 <style>

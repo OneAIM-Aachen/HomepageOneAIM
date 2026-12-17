@@ -7,6 +7,7 @@
 
 import Header      from "../components/navigation/Header.astro";
 import Footer      from "../components/navigation/Footer.astro";
+import SignupDialog from "../components/SignupDialog.astro";
 import "../styles/global.css";
 
 interface Props {
@@ -66,5 +67,6 @@ const hidden = noindex || import.meta.env.PUBLIC_NOINDEX === "true";
     </main>
 
     <Footer />
+    <SignupDialog />
   </body>
 </html>
