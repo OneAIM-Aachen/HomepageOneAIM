@@ -7,8 +7,8 @@
 //   1. MapHero         – DACH map with location pins, headline, CTAs
 //   2. PartnersSection – logo marquee (selection from partners.ts)
 //   3. WhatIsOneAIM    – photo + scrim, "What is OneAIM?"
-//   4. ProgramsBento   – bento grid of all programs
-//      EventsSection  – upcoming events, if there are any
+//   4. ProgramsBento   – bento grid of all programs (by application)
+//      EventsSection  – events open to everyone
 //   5. JoinSection     – closing banner "Sounds interesting?"
 
 import BaseLayout        from "../layouts/BaseLayout.astro";
@@ -47,7 +47,7 @@ await liveContent(Astro);
   <!-- ④ Programs – bento mosaic (draft 4A) -->
   <ProgramsBento />
 
-  <!-- Upcoming events (only if there are any) -->
+  <!-- Events: open to everyone, no application -->
   <EventsSection />
 
   <!-- ⑤ Closing banner: ways to OneAIM (draft 9A) -->

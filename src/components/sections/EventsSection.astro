@@ -1,49 +1,146 @@
 ---
 // src/components/sections/EventsSection.astro
-// "Upcoming events" on the homepage: the next three from all cities (team area:
-// Website → Events). Without upcoming events the section is left out.
+// Events on the homepage: open to everyone, in contrast to the programs above
+// (by application). Shows the next three events from all cities (team area:
+// Website → Events), or photos of the latest past ones while none are planned.
 
 import EventCard from "../EventCard.astro";
-import { getUpcomingEvents } from "../../data/eventsData";
+import { cityData } from "../../data/cityData";
+import { getEventDateLabel, getPastEvents, getUpcomingEvents } from "../../data/eventsData";
 
-const events = getUpcomingEvents().slice(0, 3);
+const upcoming = getUpcomingEvents().slice(0, 3);
+const past = upcoming.length ? [] : getPastEvents().filter(e => e.image).slice(0, 3);
 ---
 
-{events.length > 0 && (
-  <section class="levents" id="events" aria-labelledby="levents-heading">
-    <div class="container">
+<section class="levents" id="events" aria-labelledby="levents-heading">
+  <div class="container">
+    <div class="levents__panel">
       <div class="levents__head">
-        <h2 id="levents-heading">Upcoming events</h2>
-        <a class="levents__more" href="/events">All events →</a>
+        <div class="levents__copy">
+          <p class="levents__overline">Open to everyone</p>
+          <h2 id="levents-heading" class="levents__heading">Events</h2>
+          <p class="levents__lead">
+            Summits, lecture series and expert talks on Health AI and MedTech. No
+            application and no commitment: pick what interests you and come along.
+          </p>
+        </div>
+        <a class="levents__btn" href="/events">All events →</a>
       </div>
-      <div class="levents__grid">
-        {events.map(e => <EventCard event={e} />)}
-      </div>
+
+      {upcoming.length > 0 && (
+        <div class="levents__grid">
+          {upcoming.map(e => <EventCard event={e} />)}
+        </div>
+      )}
+
+      {past.length > 0 && (
+        <div>
+          <p class="levents__label">Past events</p>
+          <div class="levents__grid">
+            {past.map(e => (
+              <a class="levents__past" href="/events#past">
+                <img src={e.image} alt={e.imageAlt ?? ""} loading="lazy" decoding="async" />
+                <span class="levents__past-body">
+                  <span class="levents__past-meta">{e.city && `${cityData[e.city].displayName} · `}{getEventDateLabel(e)}</span>
+                  <span class="levents__past-title">{e.title}</span>
+                </span>
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
-  </section>
-)}
+  </div>
+</section>
 
 <style>
-  .levents { background: var(--color-bg-surface); padding-block: var(--space-12); scroll-margin-top: var(--header-height); }
+  .levents { background: var(--color-bg-surface); padding-block: var(--space-6); scroll-margin-top: var(--header-height); }
+
+  /* Light blue panel (like the events page), so it reads as something
+     different from the white programs panel above */
+  .levents__panel {
+    background:     #C9D8FF;
+    border-radius:  var(--radius-lg);
+    padding:        clamp(var(--space-8), 5vw, 72px) clamp(var(--space-6), 5vw, 72px);
+    display:        flex;
+    flex-direction: column;
+    gap:            var(--space-8);
+  }
 
   .levents__head {
     display:         flex;
     align-items:     flex-end;
     justify-content: space-between;
-    gap:             var(--space-4);
+    gap:             var(--space-6);
     flex-wrap:       wrap;
-    margin-bottom:   var(--space-6);
   }
 
-  .levents__head h2 { font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.125rem); }
-  .levents__more    { font-size: 14px; font-weight: var(--fw-bold); color: var(--color-brand-blue); }
+  .levents__copy { display: flex; flex-direction: column; gap: var(--space-4); max-width: 640px; }
+
+  .levents__overline {
+    font-size:      13px;
+    font-weight:    var(--fw-bold);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color:          var(--color-accent-purple);
+  }
+
+  .levents__heading {
+    font-size:      clamp(1.9rem, 1.3rem + 2vw, 2.75rem);
+    line-height:    1.1;
+    letter-spacing: -0.01em;
+    color:          #232ACF;
+  }
+
+  .levents__lead { font-size: var(--fs-body); line-height: var(--lh-body); color: #232ACF; max-width: 58ch; }
+
+  .levents__btn {
+    background:      var(--color-brand-blue);
+    color:           #fff;
+    font-size:       15px;
+    font-weight:     800;
+    padding:         14px 28px;
+    border-radius:   var(--radius-pill);
+    text-decoration: none;
+    white-space:     nowrap;
+    transition:      background var(--transition-fast);
+  }
+
+  .levents__btn:hover { background: var(--color-brand-blue-dark); text-decoration: none; }
+
+  .levents__label { font-size: 14px; font-weight: 800; color: #232ACF; margin-bottom: var(--space-4); }
 
   .levents__grid {
     display:               grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
     gap:                   20px;
   }
 
-  /* A single event shouldn't stretch across the whole page */
-  .levents__grid > :only-child { max-width: 640px; }
+  .levents__grid :global(.event-card)       { background: #fff; }
+  .levents__grid :global(.event-card__date) { background: #EDF2FF; }
+
+  /* A single event shouldn't stretch across the whole panel */
+  .levents__grid > :global(:only-child) { max-width: 640px; }
+
+  .levents__past {
+    background:      #fff;
+    border-radius:   18px;
+    overflow:        hidden;
+    text-decoration: none;
+    transition:      transform var(--transition-base);
+  }
+
+  .levents__past:hover { text-decoration: none; transform: translateY(-2px); }
+  .levents__past img   { width: 100%; height: 170px; object-fit: cover; display: block; }
+  .levents__past-body  { padding: 18px 22px 22px; display: flex; flex-direction: column; gap: 6px; }
+
+  .levents__past-meta {
+    font-size:      12px;
+    font-weight:    800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color:          var(--color-accent-purple);
+  }
+
+  .levents__past-title { font-size: 16px; font-weight: 800; color: #232ACF; }
 </style>

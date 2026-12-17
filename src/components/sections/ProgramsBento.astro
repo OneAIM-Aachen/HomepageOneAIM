@@ -1,6 +1,7 @@
 ---
 // src/components/sections/ProgramsBento.astro
-// "Our Programs" – bento mosaic with all AIM programs and the events.
+// "Our Programs" – bento mosaic with all AIM programs (by application; the open
+// events have their own section, EventsSection.astro).
 // Implementation of draft 4A from the Claude design project
 // ("What is OneAIM Options.dc.html", section 4A "TALL BENTO MOSAIC").
 //
@@ -10,9 +11,7 @@
 //   │  AIM Connect  ├───────────────┤
 //   │  (photo top,  │  AIM Innovate │  ← blue/violet gradient
 //   │   text below) │               │
-//   ├───────────────┴───────────────┤
-//   │  Events (link to /events)     │
-//   └───────────────────────────────┘
+//   └───────────────┴───────────────┘
 //
 // Not to be confused with ProgramTeasers.astro – that is the
 // city-specific teaser grid on /munich and /aachen.
@@ -24,13 +23,14 @@ import { programs } from "../../data/programs";
   <div class="container">
     <div class="programs__panel">
       <header class="programs__header">
-        <p class="programs__overline">What we do</p>
+        <p class="programs__overline">By application</p>
         <h2 id="programs-heading" class="programs__heading">
           Our <span class="text-accent">Programs</span>
         </h2>
         <p class="programs__lead">
-          Each chapter runs its own programs on the shared OneAIM blueprint: the
-          same formats in every city, with local partners, projects and dates.
+          Exclusive programs with a fixed group and a limited number of places, so
+          you apply to take part. Each chapter runs them with its own local
+          partners, projects and dates.
         </p>
       </header>
 
@@ -70,15 +70,6 @@ import { programs } from "../../data/programs";
             </a>
           </li>
         ))}
-        <li class="programs__cell programs__cell--events">
-          <a class="programs__card" href="/events">
-            <span class="programs__body">
-              <h3 class="programs__name">Events</h3>
-              <span class="programs__text">Summits, lecture series and expert talks. Open to everyone, no commitment needed.</span>
-              <span class="programs__more">See all events <span class="programs__more-arrow" aria-hidden="true">→</span></span>
-            </span>
-          </a>
-        </li>
       </ul>
     </div>
   </div>
@@ -147,14 +138,12 @@ import { programs } from "../../data/programs";
   .programs__cell--feature   { grid-column: span 3; grid-row: span 4; }
   .programs__cell--photo,
   .programs__cell--gradient  { grid-column: span 3; grid-row: span 2; }
-  .programs__cell--events    { grid-column: 1 / -1; grid-row: span 1; }
 
   /* Visual order only (data order stays: it also drives the nav dropdown):
      the Impact Hub tile sits above AIM Code on the right. */
   .programs__cell--feature  { order: 1; }
   .programs__cell--gradient { order: 2; }
   .programs__cell--photo    { order: 3; }
-  .programs__cell--events   { order: 4; }
 
   /* ── Card (shared base) ───────────────────────────────────── */
   .programs__card {
@@ -302,20 +291,6 @@ import { programs } from "../../data/programs";
   .programs__cell--gradient .programs__name { color: var(--color-text-on-dark); }
   .programs__cell--gradient .programs__text { color: rgba(255, 255, 255, 0.9); }
 
-  /* ── Events: light blue ───────────────────────────────────── */
-  .programs__cell--events .programs__card {
-    background:      var(--color-brand-blue-light);
-    justify-content: center;
-  }
-
-  .programs__cell--events .programs__card:hover {
-    box-shadow: 0 12px 32px rgba(35, 42, 207, 0.18);
-  }
-
-  .programs__cell--events .programs__body { padding: 16px 30px; gap: var(--space-1); }
-  .programs__cell--events .programs__name,
-  .programs__cell--events .programs__text { color: var(--color-brand-blue-dark); }
-
   /* ── Responsive ───────────────────────────────────────────────
      Below 900px the 6-column grid no longer works: one column,
      heights follow the content. The two photo variants
@@ -329,8 +304,7 @@ import { programs } from "../../data/programs";
 
     .programs__cell--feature,
     .programs__cell--photo,
-    .programs__cell--gradient,
-    .programs__cell--events {
+    .programs__cell--gradient {
       grid-column: 1 / -1;
       grid-row:    auto;
     }
