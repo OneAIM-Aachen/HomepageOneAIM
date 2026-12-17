@@ -2,6 +2,7 @@
 // renders the sidebar and passes the city account to the page.
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { DateInput } from "../ui/DateInput";
 import type { Account } from "../../lib/types";
 import { currentAccount, fixEmailLinkBase, loadAll, logout, startLive, useStore } from "../../lib/store";
 import { demoAvailable, isDemo, setDemo } from "../../lib/demo";
@@ -201,7 +202,7 @@ function SimDateControl() {
       onSubmit={e => { e.preventDefault(); apply(); }}>
       <span>Simulated date</span>
       <span class="row" style="gap:6px;flex-wrap:nowrap">
-        <input class="input input--sm" type="date" value={value} onInput={e => setValue(e.currentTarget.value)} aria-label="Simulated date" />
+        <DateInput small label="Simulated date" value={value} onChange={setValue} />
         <button class="btn btn--secondary btn--sm" disabled={!valid || value === simDate()}>Set</button>
       </span>
       {simDate() && <button type="button" class="link-btn small" style="color:var(--color-brand-blue)" onClick={() => setSimDate(null)}>Back to today</button>}

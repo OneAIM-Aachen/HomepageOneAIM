@@ -122,6 +122,21 @@ select.input { appearance: none; padding-right: 36px;
 .input--sm { padding: 7px 11px; border-radius: 10px; font-size: 14px; }
 .input--invalid { border-color: var(--p-red); }
 
+.clear-answer { align-self: flex-start; color: var(--color-brand-blue); }
+
+/* Date and time (DateInput.tsx): one box, the cursor jumps from part to part */
+.date-input { display: flex; align-items: center; cursor: text; min-width: 0; }
+.date-input:focus-within { border-color: var(--color-brand-blue); box-shadow: var(--focus-ring); }
+.date-input.is-disabled { opacity: .6; cursor: not-allowed; }
+.date-input__part { width: 2.7ch; padding: 0; border: 0; border-radius: 5px; background: none; font: inherit; color: inherit; text-align: center; font-variant-numeric: tabular-nums; outline: none; }
+.date-input__part--year { width: 4.9ch; }
+.date-input__part:focus { background: rgba(0, 82, 233, 0.09); }
+.date-input__sep { padding: 0 2px; color: var(--color-text-muted); }
+.date-input__end { display: flex; gap: 2px; margin-left: auto; padding-left: 8px; }
+.date-input__btn { position: relative; display: grid; place-items: center; width: 24px; height: 24px; margin: -2px 0; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--color-text-muted); font-size: 18px; line-height: 1; cursor: pointer; }
+.date-input__btn:hover, .date-input__btn:focus-visible { background: var(--p-chip); color: var(--color-text-heading); outline: none; }
+.date-input__calendar { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+
 .check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
 .check input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--color-brand-blue); flex-shrink: 0; }
 

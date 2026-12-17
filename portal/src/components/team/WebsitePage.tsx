@@ -1,6 +1,7 @@
 // Team portal: content of the main website. Write and edit news, publications,
 // events and partners; published entries show on one-aim.org by themselves.
 import { useEffect, useRef, useState } from "preact/hooks";
+import { DateInput, useUnfinished } from "../ui/DateInput";
 import type { ComponentChildren } from "preact";
 import { TeamShell, PageHead } from "./TeamShell";
 import { TextEditor } from "./TextEditor";
@@ -110,7 +111,7 @@ function rowsFor(data: WebsiteData, table: Table, city: (id: string) => string, 
   switch (table) {
     case "website_news": return data.website_news.map(n => ({ id: n.id, title: n.title, image: n.image_url, published: n.published, meta: [fmtDate(n.date), ...n.cities.map(city), ...n.programs.map(program)] }));
     case "website_publications": return data.website_publications.map(p => ({ id: p.id, title: p.title, image: p.image_url, published: p.published, meta: [String(p.year), p.kind ?? "", p.authors.join(", ")] }));
-    case "website_events": return data.website_events.map(e => ({ id: e.id, title: e.title, image: e.image_url, published: e.published, meta: [e.date_label ?? fmtDate(e.date), e.city ? city(e.city) : "All cities", e.signup ? `${data.signups.filter(x => x.event_id === e.id).length} signed up` : ""] }));
+    case "website_events": return data.website_events.map(e => ({ id: e.id, title: e.title, image: e.image_url, published: e.published, meta: [e.date_label ?? fmtDate(e.date), e.city ? city(e.city) : e.online ? "All cities / online" : "All cities / in person", e.signup ? `${data.signups.filter(x => x.event_id === e.id).length} signed up` : ""] }));
     case "website_partners": return data.website_partners.map((p, i) => ({ id: p.id, title: p.name, image: p.logo_url, published: p.published, meta: [`${i + 1}.`, p.type === "sponsor" ? "Sponsor" : "Partner", p.on_landing ? "On the home page" : ""] }));
     case "website_batch_partners": return data.website_batch_partners.map(p => ({ id: p.id, title: p.name, image: p.logo_url, published: p.published, meta: [data.semesters.find(x => x.id === p.semester_id)?.label ?? "", city(p.city), p.program_date ?? "", p.text] }));
   }
@@ -310,7 +311,7 @@ function NewsForm(p: FormProps<NewsRow>) {
       </section>
       <section class="card stack">
         <div class="grid-2">
-          <Field label="Date" required><input class="input" type="date" value={d.date} onInput={x => set({ date: x.currentTarget.value })} /></Field>
+          <Field label="Date" required><DateInput value={d.date} onChange={date => set({ date })} /></Field>
           <Field label="Extra labels" help="Optional, separated by commas"><ListInput value={d.tags} onChange={tags => set({ tags })} placeholder="e.g. Makeathon, Partnership" /></Field>
         </div>
         <Choices label="Cities" help="The post also appears on these city pages." options={p.data.locations} value={d.cities} onChange={cities => set({ cities })} />
@@ -355,7 +356,7 @@ function PublicationForm(p: FormProps<PublicationRow>) {
 
 function EventForm(p: FormProps<EventRow>) {
   const e = useEntry("website_events", p, {
-    title: "", date: "", end_date: null, date_label: null, start_time: null, end_time: null, city: null, venue: null, text: null,
+    title: "", date: "", end_date: null, date_label: null, start_time: null, end_time: null, city: null, online: false, venue: null, text: null,
     image_url: null, image_alt: null, register_url: null, signup: true,
   }, { image: "image_url", folder: d => `events/${d.date.slice(0, 4)}`, name: d => d.title });
   const { d, set } = e;
@@ -364,30 +365,32 @@ function EventForm(p: FormProps<EventRow>) {
   const choose = (h: typeof how) => { setHow(h); set({ signup: h === "site", ...(h !== "link" && { register_url: null }) }); };
   const register = how === "link" && !d.register_url?.trim() ? "Please enter the link." : linkProblem(d.register_url);
   const signups = p.row ? p.data.signups.filter(x => x.event_id === p.row!.id) : [];
+  const unfinished = useUnfinished();
   const endBad = !!d.end_date && d.end_date < d.date;
   const timeBad = !!d.end_time && (!d.start_time ? "Enter the start too" : (!d.end_date || d.end_date === d.date) && d.end_time <= d.start_time && "Before the start");
-  const missing = [d.title.trim().length < 3 && "title", !d.date && "date", endBad && "a valid end date", timeBad && "a valid time", register && "a valid link"].filter((x): x is string => !!x);
+  const missing = [d.title.trim().length < 3 && "title", !d.date && "date", endBad && "a valid end date", timeBad && "a valid time", unfinished.any && "a complete date or time", register && "a valid link"].filter((x): x is string => !!x);
   return (
     <Frame e={e} row={p.row} tab="website_events" missing={missing}>
       <section class="card stack">
         <Field label="Title" required><input class="input" maxLength={160} value={d.title} onInput={x => set({ title: x.currentTarget.value })} /></Field>
         <div class="grid-3">
-          <Field label="Date" required><input class="input" type="date" value={d.date} onInput={x => set({ date: x.currentTarget.value })} /></Field>
-          <Field label="Last day" error={endBad ? "Before the first day" : undefined}><input class="input" type="date" value={d.end_date ?? ""} min={d.date} onInput={x => set({ end_date: x.currentTarget.value || null })} /></Field>
+          <Field label="Date" required><DateInput value={d.date} onChange={date => set({ date })} /></Field>
+          <Field label="Last day" error={endBad ? "Before the first day" : undefined}><DateInput value={d.end_date} min={d.date} onChange={v => set({ end_date: v || null })} onUnfinished={unfinished.report} /></Field>
           <Field label="City">
-            <select class="input" value={d.city ?? ""} onChange={x => set({ city: x.currentTarget.value || null })}>
-              <option value="">All cities / online</option>
+            <select class="input" value={d.city ?? (d.online ? "online" : "")} onChange={x => { const v = x.currentTarget.value; set({ online: v === "online", city: v && v !== "online" ? v : null }); }}>
+              <option value="">All cities / in person</option>
+              <option value="online">All cities / online</option>
               {p.data.locations.map(l => <option value={l.id}>{l.name}</option>)}
             </select>
           </Field>
         </div>
         <div class="grid-3">
-          <Field label="Starts at"><input class="input" type="time" value={d.start_time?.slice(0, 5) ?? ""} onInput={x => set({ start_time: x.currentTarget.value || null })} /></Field>
-          <Field label="Ends at" error={timeBad || undefined}><input class="input" type="time" value={d.end_time?.slice(0, 5) ?? ""} onInput={x => set({ end_time: x.currentTarget.value || null })} /></Field>
+          <Field label="Starts at"><DateInput kind="time" value={d.start_time?.slice(0, 5)} onChange={v => set({ start_time: v || null })} onUnfinished={unfinished.report} /></Field>
+          <Field label="Ends at" error={timeBad || undefined}><DateInput kind="time" value={d.end_time?.slice(0, 5)} onChange={v => set({ end_time: v || null })} onUnfinished={unfinished.report} /></Field>
         </div>
         <div class="grid-2">
-          <Field label="Place"><input class="input" maxLength={160} placeholder="e.g. LMU Klinikum, Großhadern" value={d.venue ?? ""} onInput={x => set({ venue: x.currentTarget.value })} /></Field>
-          <Field label="Date as text"><input class="input" maxLength={60} placeholder="Optional, e.g. Oct 2026 to Feb 2027" value={d.date_label ?? ""} onInput={x => set({ date_label: x.currentTarget.value })} /></Field>
+          <Field label="Place"><input class="input" maxLength={160} placeholder={d.online ? "e.g. Zoom" : "e.g. LMU Klinikum, Großhadern"} value={d.venue ?? ""} onInput={x => set({ venue: x.currentTarget.value })} /></Field>
+          <Field label="Show this text instead of the date" help="Optional, for events without one fixed day." helpBelow><input class="input" maxLength={60} placeholder="e.g. Oct 2026 to Feb 2027" value={d.date_label ?? ""} onInput={x => set({ date_label: x.currentTarget.value })} /></Field>
         </div>
         <Field label="Description" help="One or two sentences: what it is about, who speaks."><textarea class="input" rows={3} maxLength={600} value={d.text ?? ""} onInput={x => set({ text: x.currentTarget.value })} /></Field>
       </section>

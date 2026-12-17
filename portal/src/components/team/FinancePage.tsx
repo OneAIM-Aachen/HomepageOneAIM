@@ -4,6 +4,7 @@
 // transactions are still to come. With demo data on, everything is a
 // clickable mockup with made-up data that lives only in this browser tab.
 import { useEffect, useMemo, useState } from "preact/hooks";
+import { DateInput } from "../ui/DateInput";
 import type { Account, TeamMember } from "../../lib/types";
 import { useStore } from "../../lib/store";
 import { appTitle, fmtDate, fmtShort } from "../../lib/fields";
@@ -442,7 +443,7 @@ function NewClaim({ me, memberId, city, onClose, onSubmit }: { me: string; membe
         <div class="stack-s">
           <div class="grid-2">
             <Field label="Amount (€)" required><input class="input" inputMode="decimal" placeholder="23,90" value={amount} onInput={e => setAmount(e.currentTarget.value)} /></Field>
-            <Field label="Paid on" required><input class="input" type="date" value={date} onInput={e => setDate(e.currentTarget.value)} /></Field>
+            <Field label="Paid on" required><DateInput value={date} onChange={setDate} /></Field>
           </div>
           <Field label="What was it for?" required><input class="input" placeholder="e.g. Pizza for the interview day" value={what} onInput={e => setWhat(e.currentTarget.value)} /></Field>
           <div class="grid-2">

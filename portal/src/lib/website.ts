@@ -13,7 +13,7 @@ export interface PublicationRow extends Entry {
   image_url: string | null; image_alt: string | null; link_label: string | null; link_url: string | null;
 }
 export interface EventRow extends Entry {
-  title: string; date: string; end_date: string | null; date_label: string | null; start_time: string | null; end_time: string | null; city: string | null; venue: string | null;
+  title: string; date: string; end_date: string | null; date_label: string | null; start_time: string | null; end_time: string | null; city: string | null; online: boolean; venue: string | null;
   text: string | null; image_url: string | null; image_alt: string | null; register_url: string | null; signup: boolean;
 }
 export interface PartnerRow extends Entry {

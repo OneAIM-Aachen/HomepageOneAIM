@@ -1,6 +1,7 @@
 // Renders an application form from its field list. Used on one-aim.org/apply
 // and as a preview in the team area.
 import { useRef, useState } from "preact/hooks";
+import { DateInput } from "../ui/DateInput";
 import { EmailInput, PhoneInput } from "../ui/ContactInputs";
 import { emailProblem, storedPhoneProblem } from "../../lib/contact";
 import type { Answer, CompanyEntry, Field as FieldT, FileRef } from "../../lib/types";
@@ -33,11 +34,23 @@ export function FormRenderer({ fields, preview, onSubmit, submitLabel = "Submit 
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
+  /** Dates that are started but not finished */
+  const unfinished = useRef(new Set<string>());
 
   const set = (id: string, v: Answer) => {
     setAnswers(a => ({ ...a, [id]: v }));
     setErrors(e => { const n = { ...e }; delete n[id]; return n; });
   };
+
+  /** Takes an answer back (optional questions, files) */
+  const clear = (id: string) => {
+    setAnswers(a => { const n = { ...a }; delete n[id]; return n; });
+    setFiles(x => { const n = { ...x }; delete n[id]; return n; });
+    setErrors(e => { const n = { ...e }; delete n[id]; return n; });
+  };
+  const clearButton = (f: FieldT) => !f.required && answers[f.id] !== undefined && (
+    <button type="button" class="link-btn small clear-answer" onClick={() => clear(f.id)}>Clear answer</button>
+  );
 
   const validate = (): boolean => {
     const e: Record<string, string> = {};
@@ -54,6 +67,7 @@ export function FormRenderer({ fields, preview, onSubmit, submitLabel = "Submit 
         if (problem) e[f.id] = problem;
         continue;
       }
+      if (f.kind === "date" && unfinished.current.has(f.id)) { e[f.id] = f.required ? "Please enter a full date." : "Please finish the date, or clear it."; continue; }
       if (f.required && empty && f.kind !== "yesno") e[f.id] = "This field is required.";
       if (f.required && f.kind === "yesno" && v === undefined) e[f.id] = "Please answer yes or no.";
       if (!empty && f.kind === "email" && !EMAIL_RE.test(String(v))) e[f.id] = "Please enter a valid email address.";
@@ -146,6 +160,7 @@ export function FormRenderer({ fields, preview, onSubmit, submitLabel = "Submit 
             {f.options?.map(o => (
               <label class="check"><input type="radio" name={f.id} checked={v === o} onChange={() => set(f.id, o)} /><span>{o}</span></label>
             ))}
+            {clearButton(f)}
           </div>
         );
       case "multi":
@@ -176,16 +191,19 @@ export function FormRenderer({ fields, preview, onSubmit, submitLabel = "Submit 
             {[true, false].map(b => (
               <button type="button" class={`chip-btn ${v === b ? "is-active" : ""}`} onClick={() => set(f.id, b)}>{b ? "Yes" : "No"}</button>
             ))}
+            {clearButton(f)}
           </div>
         );
       case "cv":
       case "file": {
         const file = v as FileRef | undefined;
         return (
+          <>
           <label class="upload" style={errors[f.id] ? "border-color:var(--p-red)" : ""}>
             <input type="file" accept={f.kind === "cv" ? ".pdf,application/pdf" : ".pdf,.png,.jpg,.jpeg,.docx,.pptx"}
               onChange={e => {
                 const x = e.currentTarget.files?.[0];
+                e.currentTarget.value = "";   // the same file can be chosen again after removing it
                 if (!x) return;
                 if (x.size > 10 * 1024 * 1024) { setErrors(er => ({ ...er, [f.id]: "This file is larger than 10 MB." })); return; }
                 setFiles(fs => ({ ...fs, [f.id]: x }));
@@ -195,15 +213,20 @@ export function FormRenderer({ fields, preview, onSubmit, submitLabel = "Submit 
               ? <span class="file-pill"><IconFile width={18} />{file.fileName} · {Math.round(file.size / 1024)} KB</span>
               : <span><strong style="color:var(--color-brand-blue)">Choose a file</strong> <span class="muted">{f.kind === "cv" ? "PDF, max. 10 MB" : "max. 10 MB"}</span></span>}
           </label>
+          {file && <button type="button" class="link-btn small clear-answer" onClick={() => clear(f.id)}>Remove file</button>}
+          </>
         );
       }
       case "email":
         return <EmailInput invalid={!!errors[f.id]} value={(v as string) ?? ""} onChange={x => set(f.id, x)} />;
       case "phone":
         return <PhoneInput invalid={!!errors[f.id]} value={(v as string) ?? ""} onChange={x => set(f.id, x)} />;
+      case "date":
+        return <DateInput invalid={!!errors[f.id]} value={v as string} onChange={x => set(f.id, x)}
+          onUnfinished={b => { if (b) unfinished.current.add(f.id); else unfinished.current.delete(f.id); }} />;
       default: {
         const type = f.kind === "number" ? "number"
-          : f.kind === "date" ? "date" : f.kind === "url" || f.kind === "linkedin" ? "url" : "text";
+          : f.kind === "url" || f.kind === "linkedin" ? "url" : "text";
         const ph = f.kind === "linkedin" ? "https://linkedin.com/in/…" : f.kind === "url" ? "https://…" : "";
         return <input class={`input ${invalid}`} type={type as "text"} placeholder={ph} min={type === "number" ? 0 : undefined}
           value={(v as string) ?? ""} onInput={e => set(f.id, e.currentTarget.value)} />;

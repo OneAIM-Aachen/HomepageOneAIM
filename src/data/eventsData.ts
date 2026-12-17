@@ -18,6 +18,8 @@ export interface OneAimEvent {
   startTime?: string;
   endTime?: string;
   city?: CitySlug;
+  /** Online event for all cities (then without city) */
+  online?: boolean;
   /** Venue, e.g. "LMU Klinikum, Großhadern" */
   location?: string;
   /** 1–2 sentences: what it is about, who speaks */
@@ -64,7 +66,7 @@ export function getEventDateLabel(e: OneAimEvent): string {
 export const getEventWhen = (e: OneAimEvent): string =>
   getEventDateLabel(e) + (e.startTime ? `, ${e.startTime}${e.endTime ? ` to ${e.endTime}` : ""}` : "");
 
-export const getEventCity = (e: OneAimEvent): string => (e.city ? cityData[e.city].displayName : "All cities");
+export const getEventCity = (e: OneAimEvent): string => (e.city ? cityData[e.city].displayName : e.online ? "Online" : "All cities");
 
 /** The event's card with all details: on its city's page, otherwise on the events page */
 export const getEventHref = (e: OneAimEvent): string => `/${e.city ?? "events"}#event-${e.id}`;

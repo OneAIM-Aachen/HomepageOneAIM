@@ -4,6 +4,7 @@
 // every 5 minutes) to every accepted participant who hasn't got it yet;
 // "Send now" does the same right away.
 import { useState } from "preact/hooks";
+import { DateInput, useUnfinished } from "../ui/DateInput";
 import type { Answer, Application, FeedbackForm, Field as FieldT, Submission } from "../../lib/types";
 import {
   createFeedback, deleteFeedback, feedbackLink, renderTemplate, saveFeedback, sendFeedbackNow, useStore,
@@ -198,7 +199,7 @@ function NewFeedback({ app, participants, onClose, onCreated }: {
           <span><strong>At a date and time</strong></span></label>
         {when === "scheduled" && (
           <div style="padding-left:28px" class="stack-s">
-            <input class="input" type="datetime-local" style="max-width:260px" value={sendAt} onInput={e => setSendAt(e.currentTarget.value)} aria-label="Send on" />
+            <div style="max-width:290px"><DateInput kind="datetime" label="Send on" value={sendAt} onChange={setSendAt} /></div>
             <span class="field__help">German time. Goes out within 5 minutes after this time, to everyone accepted by then.</span>
             {past && <span class="field__error">This time is in the past.</span>}
           </div>
@@ -275,6 +276,7 @@ function Settings({ fb, subs, demo, onDeleted }: { fb: FeedbackForm; subs: Submi
   const r = useReach(fb, subs);
   const [name, setName] = useState(fb.name);
   const [sendAt, setSendAt] = useState(fb.sendAt ?? "");
+  const unfinished = useUnfinished();
   const changed = name.trim() !== fb.name || sendAt !== (fb.sendAt ?? "");
   const past = !!sendAt && sendAt !== fb.sendAt && sendAt <= nowLocal();
 
@@ -297,17 +299,14 @@ function Settings({ fb, subs, demo, onDeleted }: { fb: FeedbackForm; subs: Submi
           <p class="muted small">Sent on {fmtSlot(localOf(fb.sentAt))}. Participants accepted later can get it with “Send now”.</p>
         ) : (
           <Field label="Send on" help="German time. Goes out within 5 minutes after this time, to everyone accepted by then. Leave empty to send by hand.">
-            <div class="row" style="flex-wrap:nowrap">
-              <input class="input" type="datetime-local" value={sendAt} disabled={demo} style="max-width:260px" onInput={e => setSendAt(e.currentTarget.value)} />
-              {sendAt && <button class="btn btn--ghost btn--sm" disabled={demo} onClick={() => setSendAt("")}>Clear</button>}
-            </div>
+            <DateInput kind="datetime" value={sendAt} disabled={demo} onChange={setSendAt} onUnfinished={unfinished.report} />
           </Field>
         )}
         {past && <p class="field__error">This time is in the past. Pick a later time, or use “Send now”.</p>}
         <div class="row">
           <button class="btn btn--ghost btn--sm" disabled={demo} onClick={remove}>Delete feedback</button>
           <span class="spacer" />
-          <button class="btn btn--primary btn--sm" disabled={demo || !changed || !name.trim() || past}
+          <button class="btn btn--primary btn--sm" disabled={demo || !changed || !name.trim() || past || unfinished.any}
             onClick={() => act(() => saveFeedback({ ...fb, name, sendAt: fb.sentAt ? fb.sendAt : sendAt || undefined }), "Saved")}>Save</button>
         </div>
       </section>

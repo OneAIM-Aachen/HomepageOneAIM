@@ -2,6 +2,7 @@
 // department, photo…) plus studies and contact from their network profile.
 // Opened from the Team overview and from "my profile" in the sidebar.
 import { useState } from "preact/hooks";
+import { DateInput, useUnfinished } from "../ui/DateInput";
 import type { Account, Department, RoleEntry, TeamMember, TeamRole } from "../../lib/types";
 import { activateMember, changePersonEmail, checkinNow, formOptionsFromState, removeMember, cityKey, removeRoleEntry, resendInvite, saveRoleEntry, setMemberStatus, ROLE_LABEL, updateMember, updatePersonDetails, useStore } from "../../lib/store";
 import { IMAGE_ACCEPT, removeOldImage, uploadImage } from "../../lib/images";
@@ -300,6 +301,8 @@ function HistorySection({ m, demo }: { m: TeamMember; demo: boolean }) {
   const departments = useStore(x => x.departments);
   const cities = useStore(x => x.tagLists.locations);
   const [edit, setEdit] = useState<Draft | null>(null);
+  const unfinished = useUnfinished();
+  const toBad = !!edit?.from && !!edit.to && edit.to < edit.from;
   const entries = [...m.history].reverse();
 
   const save = (e: Event) => {
@@ -310,8 +313,8 @@ function HistorySection({ m, demo }: { m: TeamMember; demo: boolean }) {
   const form = edit && (
     <form class="card stack-s" style="padding:14px" onSubmit={save}>
       <div class="grid-2">
-        <Field label="From" required><input class="input input--sm" type="date" required value={edit.from} onInput={e => setEdit({ ...edit, from: e.currentTarget.value })} /></Field>
-        <Field label="Until" help="Empty = current position"><input class="input input--sm" type="date" value={edit.to ?? ""} min={edit.from} onInput={e => setEdit({ ...edit, to: e.currentTarget.value || undefined })} /></Field>
+        <Field label="From" required><DateInput small value={edit.from} onChange={v => setEdit(x => x && { ...x, from: v })} onUnfinished={unfinished.report} /></Field>
+        <Field label="Until" help="Empty = current position" error={toBad ? "Before the first day." : undefined}><DateInput small value={edit.to} min={edit.from} onChange={v => setEdit(x => x && { ...x, to: v || undefined })} onUnfinished={unfinished.report} /></Field>
         <Field label="City"><select class="input input--sm" value={edit.city} onChange={e => setEdit({ ...edit, city: e.currentTarget.value })}>{cities.map(c => <option>{c}</option>)}</select></Field>
         <Field label="Role"><select class="input input--sm" value={edit.role} onChange={e => setEdit({ ...edit, role: e.currentTarget.value as TeamRole })}>
           {(Object.keys(ROLE_LABEL) as TeamRole[]).map(x => <option value={x}>{ROLE_LABEL[x]}</option>)}</select></Field>
@@ -322,7 +325,7 @@ function HistorySection({ m, demo }: { m: TeamMember; demo: boolean }) {
       </div>
       <div class="row" style="justify-content:flex-end">
         <button type="button" class="btn btn--ghost btn--sm" onClick={() => setEdit(null)}>Cancel</button>
-        <button class="btn btn--primary btn--sm" disabled={!edit.from}>Save</button>
+        <button class="btn btn--primary btn--sm" disabled={!edit.from || toBad || unfinished.any}>Save</button>
       </div>
     </form>
   );

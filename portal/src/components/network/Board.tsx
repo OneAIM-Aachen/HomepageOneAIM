@@ -2,6 +2,7 @@
 // a post card and the form to write / edit a post.
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
+import { DateInput, useUnfinished } from "../ui/DateInput";
 import { fmtDate } from "../../lib/fields";
 import { Field, Modal } from "../ui/Ui";
 import { IconExternal } from "../ui/Icons";
@@ -76,7 +77,8 @@ export function PostForm({ initial, title, submitLabel, note, onSubmit, onClose 
   const [d, setD] = useState<PostDraft>(initial ?? { kind: "job", title: "", body: "" });
   const [busy, setBusy] = useState(false);
   const linkOk = !d.link?.trim() || /^https?:\/\/\S+$/.test(d.link.trim());
-  const valid = d.title.trim().length >= 3 && d.body.trim() && linkOk;
+  const unfinished = useUnfinished();
+  const valid = d.title.trim().length >= 3 && d.body.trim() && linkOk && !unfinished.any;
   return (
     <Modal title={title} onClose={onClose} wide>
       <form class="stack" onSubmit={async e => {
@@ -96,7 +98,7 @@ export function PostForm({ initial, title, submitLabel, note, onSubmit, onClose 
         <div class="grid-2">
           <Field label={d.kind === "job" ? "Company" : "Organizer"}><input class="input" maxLength={120} value={d.organization ?? ""} onInput={e => setD({ ...d, organization: e.currentTarget.value })} /></Field>
           <Field label="Location"><input class="input" maxLength={120} placeholder="City, or Online" value={d.location ?? ""} onInput={e => setD({ ...d, location: e.currentTarget.value })} /></Field>
-          <Field label={d.kind === "job" ? "Apply by" : "Date"}><input class="input" type="date" value={d.date ?? ""} onInput={e => setD({ ...d, date: e.currentTarget.value || undefined })} /></Field>
+          <Field label={d.kind === "job" ? "Apply by" : "Date"}><DateInput value={d.date} onChange={v => setD(x => ({ ...x, date: v || undefined }))} onUnfinished={unfinished.report} /></Field>
           <Field label="Link" error={linkOk ? undefined : "Please enter a full link (https://…)."}><input class="input" type="url" placeholder="https://…" value={d.link ?? ""} onInput={e => setD({ ...d, link: e.currentTarget.value })} /></Field>
         </div>
         <Field label="Description" required><textarea class="input" rows={7} maxLength={5000} value={d.body} onInput={e => setD({ ...d, body: e.currentTarget.value })} /></Field>

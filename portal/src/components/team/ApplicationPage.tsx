@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { DateInput, useUnfinished } from "../ui/DateInput";
 import type { Account, Application, PlannedDecision, ReviewStage, Scorecard, Slot, Submission, SubmissionStatus, TemplateKey, ProgramDate } from "../../lib/types";
 import {
   addComment, addSlots, decide, deleteApplication, inviteBlocker, removeSlot, renderTemplate, saveApplication,
@@ -535,13 +536,14 @@ function Setup({ app, hasSubs }: { app: Application; hasSubs: boolean }) {
   const [d, setD] = useState<Application>(structuredClone(app));
   // "Published" is switched in the header; Setup never overwrites it
   const dirty = JSON.stringify({ ...d, published: app.published }) !== JSON.stringify(app);
+  const unfinished = useUnfinished();
   const date = (k: keyof Application["dates"]) => (
-    <input class="input" type="date" value={d.dates[k] ?? ""} onInput={e => setD({ ...d, dates: { ...d.dates, [k]: e.currentTarget.value || undefined } })} />
+    <DateInput value={d.dates[k]} onChange={v => setD(x => ({ ...x, dates: { ...x.dates, [k]: v || undefined } }))} onUnfinished={unfinished.report} />
   );
   const fee = parseFee(d.fee);
   const feeBad = !!fee.amount && !fee.currency;
   const dateErr = dateProblems(d);
-  const bad = d.schedule.some(x => Object.keys(programDateProblem(x)).length > 0) || !d.dates.opensAt || !d.dates.deadline || d.dates.deadline < d.dates.opensAt || feeBad || Object.keys(dateErr).length > 0;
+  const bad = unfinished.any || d.schedule.some(x => Object.keys(programDateProblem(x)).length > 0) || !d.dates.opensAt || !d.dates.deadline || d.dates.deadline < d.dates.opensAt || feeBad || Object.keys(dateErr).length > 0;
   const [busy, setBusy] = useState(false);
   const save = async () => { setBusy(true); await act(() => saveApplication({ ...d, published: app.published }), "Application saved"); setBusy(false); };
   const upload = (e: Event) => {
@@ -581,7 +583,7 @@ function Setup({ app, hasSubs }: { app: Application; hasSubs: boolean }) {
         </div>
       </section>
 
-      <ProgramDates rows={d.schedule} error={dateErr.startsAt}
+      <ProgramDates rows={d.schedule} error={dateErr.startsAt} onUnfinished={unfinished.report}
         onChange={schedule => setD({ ...d, schedule, dates: { ...d.dates, startsAt: firstDate(schedule) } })} />
 
       <section class="card stack">
@@ -611,13 +613,14 @@ function Setup({ app, hasSubs }: { app: Application; hasSubs: boolean }) {
           <span class="field__label">Header image</span>
           <div class="row">
             {IMAGES.map(src => (
-              <button type="button" onClick={() => setD({ ...d, image: src })} aria-label={src}
+              <button type="button" onClick={() => setD({ ...d, image: d.image === src ? undefined : src })} aria-label={src} aria-pressed={d.image === src}
                 style={`width:112px;height:64px;border-radius:12px;border:3px solid ${d.image === src ? "var(--color-brand-blue)" : "transparent"};background:url(${src}) center/cover;cursor:pointer`} />
             ))}
             {d.image && !IMAGES.includes(d.image) && (
               <span style={`width:112px;height:64px;border-radius:12px;border:3px solid var(--color-brand-blue);background:url(${d.image}) center/cover`} />
             )}
             <label class="btn btn--ghost btn--sm" style="cursor:pointer">+ Upload<input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={upload} /></label>
+            {d.image && <button type="button" class="btn btn--ghost btn--sm" onClick={() => setD({ ...d, image: undefined })}>No image</button>}
           </div>
         </div>
       </section>
@@ -647,7 +650,7 @@ function Setup({ app, hasSubs }: { app: Application; hasSubs: boolean }) {
 }
 
 /** Kickoff, visits, makeathon …: the form and the timeline on the city page show this list */
-function ProgramDates({ rows, error, onChange }: { rows: ProgramDate[]; error?: string; onChange: (rows: ProgramDate[]) => void }) {
+function ProgramDates({ rows, error, onChange, onUnfinished }: { rows: ProgramDate[]; error?: string; onUnfinished: (b: boolean) => void; onChange: (rows: ProgramDate[]) => void }) {
   const set = (i: number, patch: Partial<ProgramDate>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const up = (i: number) => onChange(rows.map((r, j) => (j === i - 1 ? rows[i]! : j === i ? rows[i - 1]! : r)));
   return (
@@ -663,8 +666,8 @@ function ProgramDates({ rows, error, onChange }: { rows: ProgramDate[]; error?: 
           <div class="program-date" key={i}>
             <div class="program-date__fields">
               <Field label="What" required error={bad.title}><input class="input" maxLength={80} value={r.title} onInput={e => set(i, { title: e.currentTarget.value })} /></Field>
-              <Field label="First day"><input class="input" type="date" value={r.from ?? ""} onInput={e => set(i, { from: e.currentTarget.value || undefined })} /></Field>
-              <Field label="Last day" error={bad.to}><input class="input" type="date" min={r.from} value={r.to ?? ""} onInput={e => set(i, { to: e.currentTarget.value || undefined })} /></Field>
+              <Field label="First day"><DateInput value={r.from} onChange={v => set(i, { from: v || undefined })} onUnfinished={onUnfinished} /></Field>
+              <Field label="Last day" error={bad.to}><DateInput min={r.from} value={r.to} onChange={v => set(i, { to: v || undefined })} onUnfinished={onUnfinished} /></Field>
               <Field label="Time or rough date"><input class="input" maxLength={60} placeholder={isTba(r) ? "TBA" : "e.g. Tuesdays, 17:00"} value={r.when ?? ""} onInput={e => set(i, { when: e.currentTarget.value || undefined })} /></Field>
             </div>
             <div class="row" style="flex-wrap:nowrap">
@@ -777,7 +780,9 @@ function Slots({ app, subs }: { app: Application; subs: Submission[] }) {
   const blocker = inviteBlocker(app);
 
   const add = () => {
-    const list = times.split(/[,\s]+/).filter(x => /^\d{1,2}:\d{2}$/.test(x));
+    const list = times.split(/[,\s]+/).filter(Boolean);
+    const wrong = list.filter(x => !/^([01]?\d|2[0-3]):[0-5]\d$/.test(x));
+    if (wrong.length) { toast(`Please finish these times, e.g. 17:00: ${wrong.join(", ")}`); return; }
     if (!day || list.length === 0) { toast("Pick a date and at least one time like 17:00"); return; }
     const past = list.filter(tm => new Date(`${day}T${tm.padStart(5, "0")}`) <= new Date());
     if (past.length) { toast(`These times are in the past: ${past.join(", ")}. Please pick a future date or time.`); return; }
@@ -847,7 +852,7 @@ function Slots({ app, subs }: { app: Application; subs: Submission[] }) {
           ))}
         </div>
         <div class="grid-2">
-          <Field label="Date"><input class="input" type="date" min={new Date().toISOString().slice(0, 10)} value={day} onInput={e => setDay(e.currentTarget.value)} /></Field>
+          <Field label="Date"><DateInput min={new Date().toISOString().slice(0, 10)} value={day} onChange={setDay} /></Field>
           <Field label="Start times" help="Comma separated, e.g. 17:00, 17:20, 17:40" helpBelow><input class="input" value={times} onInput={e => setTimes(e.currentTarget.value)} /></Field>
           {mode === "online" ? (
             <Field label="Meeting link" required help="Zoom, Teams or Meet. Only sent by email after booking." helpBelow error={meetingLink && !linkOk ? "Paste the full link starting with https://" : undefined}>
@@ -859,7 +864,7 @@ function Slots({ app, subs }: { app: Application; subs: Submission[] }) {
             </Field>
           )}
           <Field label="Parallel interviews" help="Interviews at the same time. Each becomes its own slot with its own interviewers." helpBelow>
-            <input class="input" type="number" min={1} max={30} value={parallel} onInput={e => setParallel(Math.min(30, Math.max(1, Number(e.currentTarget.value) || 1)))} />
+            <input class="input" type="number" min={1} max={30} value={parallel || ""} onInput={e => setParallel(Math.min(30, Math.max(0, Number(e.currentTarget.value) || 0)))} />
           </Field>
         </div>
         <button class="btn btn--primary" style="align-self:flex-start" disabled={!canAdd} onClick={add}><IconPlus width={16} />Add slots</button>
