@@ -19,9 +19,9 @@ export interface EventRow extends Entry {
 export interface PartnerRow extends Entry {
   name: string; type: "partner" | "sponsor"; on_landing: boolean; logo_url: string | null; website: string | null; sort_order: number;
 }
-/** "Already on board for the upcoming batch" on a city page (AIM Connect) */
+/** Partner of an AIM Connect batch on a city page; program_date = title of one of the round's program dates */
 export interface BatchPartnerRow extends Entry {
-  city: string; name: string; text: string; logo_url: string | null; wide: boolean; sort_order: number;
+  city: string; semester_id: string; program_date: string | null; name: string; text: string; logo_url: string | null; wide: boolean; sort_order: number;
 }
 export interface Rows {
   website_news: NewsRow; website_publications: PublicationRow; website_events: EventRow; website_partners: PartnerRow;
@@ -38,6 +38,10 @@ export interface WebsiteData {
   website_batch_partners: BatchPartnerRow[];
   locations: { id: string; name: string }[];
   programs: { id: string; name: string }[];
+  /** Chronological */
+  semesters: { id: string; label: string }[];
+  /** Program dates of the AIM Connect rounds, for the partners */
+  batches: { location_id: string; semester_id: string; schedule: { title: string }[] }[];
 }
 
 function check<T>(r: { data: T; error: unknown }): T {
@@ -46,20 +50,23 @@ function check<T>(r: { data: T; error: unknown }): T {
 }
 
 export async function loadWebsite(): Promise<WebsiteData> {
-  const [news, pubs, events, partners, batch, locations, programs, signups] = await Promise.all([
+  const [news, pubs, events, partners, batch, locations, programs, signups, semesters, batches] = await Promise.all([
     supabase.from("website_news").select("*").order("date", { ascending: false }).order("created_at", { ascending: false }),
     supabase.from("website_publications").select("*").order("year", { ascending: false }).order("created_at", { ascending: false }),
     supabase.from("website_events").select("*").order("date", { ascending: false }),
     supabase.from("website_partners").select("*").order("sort_order").order("name"),
-    supabase.from("website_batch_partners").select("*").order("city").order("sort_order").order("name"),
+    supabase.from("website_batch_partners").select("*").order("semester_id").order("city").order("sort_order").order("name"),
     supabase.from("locations").select("id, name").order("sort_order"),
     supabase.from("programs").select("id, name").order("sort_order"),
     supabase.from("event_signups").select("id, event_id, name, email, created_at").order("created_at"),
+    supabase.from("semesters").select("id, label, term, start_year").order("start_year").order("term"),   // SS before WS
+    supabase.from("applications").select("location_id, semester_id, schedule").eq("program_id", "aim-connect").order("deadline", { ascending: false }),
   ]);
+  const terms = (check(semesters) ?? []).map(s => s.id as string);
   return {
     website_news: check(news) ?? [], website_publications: check(pubs) ?? [], website_events: check(events) ?? [],
-    website_partners: check(partners) ?? [], website_batch_partners: check(batch) ?? [], locations: check(locations) ?? [], programs: check(programs) ?? [],
-    signups: check(signups) ?? [],
+    website_partners: check(partners) ?? [], website_batch_partners: ((check(batch) ?? []) as BatchPartnerRow[]).sort((a, b) => terms.indexOf(b.semester_id) - terms.indexOf(a.semester_id)), locations: check(locations) ?? [], programs: check(programs) ?? [],
+    signups: check(signups) ?? [], semesters: check(semesters) ?? [], batches: check(batches) ?? [],
   };
 }
 
@@ -72,7 +79,7 @@ export const slugOf = (s: string) => s.toLowerCase()
 export async function saveEntry<T extends Table>(table: T, draft: Draft<T>, taken: string[]): Promise<string> {
   const { id, ...row } = draft as Record<string, unknown> & { id?: string };
   for (const [k, v] of Object.entries(row)) {
-    if (typeof v === "string") row[k] = v.trim() || (["excerpt", "body", "description"].includes(k) ? "" : null);
+    if (typeof v === "string") row[k] = v.trim() || (["excerpt", "body", "description", ...(table === "website_batch_partners" ? ["text"] : [])].includes(k) ? "" : null);
   }
   if (id) {
     delete row.sort_order;

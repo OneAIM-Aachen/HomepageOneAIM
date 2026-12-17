@@ -28,7 +28,7 @@ const TABS: { table: Table; label: string; one: string; note: string; page: (slu
   { table: "website_partners", label: "Partners", one: "partner", page: () => "/partners",
     note: "Partners and sponsors, in the order shown on the website." },
   { table: "website_batch_partners", label: "AIM Connect partners", one: "AIM Connect partner", page: (_, city) => (city ? `/${city}#aim-connect-timeline` : "/"),
-    note: "“Already on board for the upcoming batch” on the city pages. Before a new semester: add the new partners and take off those who aren't part of it. A city without partners doesn't show this section." },
+    note: "Partners of each batch on the city pages. Before the program starts they are “Already on board for the upcoming batch”, then they move into the timeline of the current batch, and after the last program date into the past batches. So just add the partners of a new semester and leave the old ones." },
 ];
 
 type Editing = { table: Table; id?: string };
@@ -112,7 +112,7 @@ function rowsFor(data: WebsiteData, table: Table, city: (id: string) => string, 
     case "website_publications": return data.website_publications.map(p => ({ id: p.id, title: p.title, image: p.image_url, published: p.published, meta: [String(p.year), p.kind ?? "", p.authors.join(", ")] }));
     case "website_events": return data.website_events.map(e => ({ id: e.id, title: e.title, image: e.image_url, published: e.published, meta: [e.date_label ?? fmtDate(e.date), e.city ? city(e.city) : "All cities", e.signup ? `${data.signups.filter(x => x.event_id === e.id).length} signed up` : ""] }));
     case "website_partners": return data.website_partners.map((p, i) => ({ id: p.id, title: p.name, image: p.logo_url, published: p.published, meta: [`${i + 1}.`, p.type === "sponsor" ? "Sponsor" : "Partner", p.on_landing ? "On the home page" : ""] }));
-    case "website_batch_partners": return data.website_batch_partners.map(p => ({ id: p.id, title: p.name, image: p.logo_url, published: p.published, meta: [city(p.city), p.text] }));
+    case "website_batch_partners": return data.website_batch_partners.map(p => ({ id: p.id, title: p.name, image: p.logo_url, published: p.published, meta: [data.semesters.find(x => x.id === p.semester_id)?.label ?? "", city(p.city), p.program_date ?? "", p.text] }));
   }
 }
 
@@ -483,19 +483,25 @@ function PartnerForm(p: FormProps<PartnerRow>) {
 }
 
 function BatchPartnerForm(p: FormProps<BatchPartnerRow>) {
-  const inCity = (city: string) => p.data.website_batch_partners.filter(x => x.city === city);
-  const [position, setPosition] = useState(p.row ? inCity(p.row.city).findIndex(x => x.id === p.row!.id) + 1 : 0);
+  const inBatch = (city: string, semester: string) => p.data.website_batch_partners.filter(x => x.city === city && x.semester_id === semester);
+  const [position, setPosition] = useState(p.row ? inBatch(p.row.city, p.row.semester_id).findIndex(x => x.id === p.row!.id) + 1 : 0);
   const [now] = useState(position);
   const e = useEntry("website_batch_partners", p, {
-    city: "", name: "", text: "", logo_url: null, wide: false, sort_order: 0,
+    city: "", semester_id: "", program_date: null, name: "", text: "", logo_url: null, wide: false, sort_order: 0,
   }, {
     image: "logo_url", folder: () => "partners", name: d => d.name, changed: position !== now,
     after: id => movePartner(id, position, "batch"),
   });
   const { d, set } = e;
-  const total = inCity(d.city).length + (p.row?.city === d.city ? 0 : 1);
-  const missing = [!d.city && "city", !d.name.trim() && "name", !d.text.trim() && "description", !d.logo_url && !e.file && "logo",
-    d.city && !(position >= 1 && position <= total) && "a valid position"].filter((x): x is string => !!x);
+  const sameBatch = p.row?.city === d.city && p.row?.semester_id === d.semester_id;
+  const total = inBatch(d.city, d.semester_id).length + (sameBatch ? 0 : 1);
+  const setBatch = (city: string, semester_id: string) => {
+    set({ city, semester_id, program_date: null });
+    setPosition(city === p.row?.city && semester_id === p.row?.semester_id ? now : inBatch(city, semester_id).length + 1);   // last in the new list
+  };
+  const dates = p.data.batches.find(b => b.location_id === d.city && b.semester_id === d.semester_id)?.schedule.map(x => x.title) ?? [];
+  const missing = [!d.city && "city", !d.semester_id && "semester", !d.name.trim() && "name", !d.logo_url && !e.file && "logo",
+    d.city && d.semester_id && !(position >= 1 && position <= total) && "a valid position"].filter((x): x is string => !!x);
   // Logos that are already there, e.g. from the partners page or another city
   const logos = [...new Map([...p.data.website_partners, ...p.data.website_batch_partners].filter(x => x.logo_url).map(x => [x.logo_url!, x.name])).entries()]
     .sort((a, b) => a[1].localeCompare(b[1]));
@@ -504,19 +510,27 @@ function BatchPartnerForm(p: FormProps<BatchPartnerRow>) {
       <section class="card stack">
         <div class="grid-3">
           <Field label="City" required>
-            <select class="input" value={d.city} onChange={x => {
-              const city = x.currentTarget.value;
-              set({ city });
-              setPosition(city === p.row?.city ? now : inCity(city).length + 1);   // last in the new list
-            }}>
+            <select class="input" value={d.city} onChange={x => setBatch(x.currentTarget.value, d.semester_id)}>
               <option value="">Please choose</option>
               {p.data.locations.map(l => <option value={l.id}>{l.name}</option>)}
             </select>
           </Field>
+          <Field label="Semester" required>
+            <select class="input" value={d.semester_id} onChange={x => setBatch(d.city, x.currentTarget.value)}>
+              <option value="">Please choose</option>
+              {p.data.semesters.map(x => <option value={x.id}>{x.label}</option>)}
+            </select>
+          </Field>
+          <Field label="Program date" help={dates.length ? "Where they appear in the timeline once the program has started." : "Can be chosen once the application has program dates."}>
+            <select class="input" disabled={!dates.length} value={d.program_date ?? ""} onChange={x => set({ program_date: x.currentTarget.value || null })}>
+              <option value="">With the partner visits</option>
+              {[...new Set([...dates, ...(d.program_date ? [d.program_date] : [])])].map(x => <option>{x}</option>)}
+            </select>
+          </Field>
           <Field label="Name" required><input class="input" maxLength={120} value={d.name} onInput={x => set({ name: x.currentTarget.value })} /></Field>
-          <Field label="Position in the list" help={d.city ? `1 = first, ${total} = last` : undefined}><input class="input" type="number" min={1} max={total} disabled={!d.city} value={position || ""} onInput={x => setPosition(Number(x.currentTarget.value))} /></Field>
+          <Field label="Position in the list" help={d.city && d.semester_id ? `1 = first, ${total} = last` : undefined}><input class="input" type="number" min={1} max={total} disabled={!d.city || !d.semester_id} value={position || ""} onInput={x => setPosition(Number(x.currentTarget.value))} /></Field>
         </div>
-        <Field label="Description" required help="One or two sentences: who they are and what participants will experience with them."><textarea class="input" rows={3} maxLength={400} value={d.text} onInput={x => set({ text: x.currentTarget.value })} /></Field>
+        <Field label="Description" help="One or two sentences: what participants experience with them, or who hosts it."><textarea class="input" rows={3} maxLength={400} value={d.text} onInput={x => set({ text: x.currentTarget.value })} /></Field>
         <ImageField logo label="Logo *" help="SVG or PNG with a transparent or white background." url={d.logo_url} file={e.file} onFile={e.setFile} onRemove={() => set({ logo_url: null })} />
         <Field label="Or use a logo we already have">
           <select class="input" style="max-width:340px" value={e.file ? "" : d.logo_url ?? ""} onChange={x => { e.setFile(null); set({ logo_url: x.currentTarget.value || null }); }}>

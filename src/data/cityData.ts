@@ -23,16 +23,6 @@
 // automatically from applications.ts, newsData.ts and teamData.ts.
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Row of the program timeline ("How the last batch went" in the Connect panel). */
-export interface TimelineRow {
-  date: string;
-  title: string;
-  text: string;
-  /** "hollow" = application step, "filled" = scheduled event, "accent" = highlight */
-  dot?: "hollow" | "filled" | "accent";
-  partners?: { name: string; detail?: string; logo?: string; wide?: boolean }[];
-}
-
 /** Canonical location slugs – the same everywhere in the project. */
 export type CitySlug = "munich" | "aachen" | "frankfurt" | "heidelberg";
 
@@ -77,19 +67,12 @@ export interface CityData {
   /** Photo next to the AIM Connect intro ("AIM Connect is an exclusive …") */
   connectImage?: string;
   connectImageAlt?: string;
-  /** Recap "How the last batch went" – replaces the placeholder timeline */
-  connectPastTimeline?: TimelineRow[];
-  /** Label of the recap toggle (default: "How the last batch went") */
-  connectPastToggleLabel?: string;
-  /** Note above the recap, e.g. "Example program from Munich" */
-  connectPastNote?: string;
   /**
-   * Replace the recap with the timelines of other cities (with a toggle),
-   * e.g. ["munich", "aachen"] for locations without their own batch.
+   * Until the city has a past batch of its own: the past batches of these
+   * cities as an example, e.g. ["munich", "aachen"], with a note above.
    */
   connectExampleFrom?: CitySlug[];
-  /** Semester of the last batch, e.g. "SS 26" – label above the recap */
-  connectPastTerm?: string;
+  connectExampleNote?: string;
   /**
    * true = show the AIM Innovate tab in the program panel (locations that
    * offer the program – currently Munich).
@@ -156,177 +139,6 @@ export interface CityData {
   };
 }
 
-// AIM Connect recap of the Munich batch. Also embedded on the
-// Frankfurt page as an example program as long as there is no
-// batch of its own there yet.
-const munichConnectTimeline: TimelineRow[] = [
-      { date: "24–26 Apr", dot: "filled", title: "Kickoff Weekend",
-        text: "Three days in Berlin: intro talks, team building and the first partner sessions.",
-        partners: [
-          { name: "AMBOSS",
-            detail: "Madjid Salimi (Founder & CEO), Valentin von Seggern (Head of AI)",
-            logo: "/images/partners/amboss-icon.svg" },
-          { name: "Heidi Health",
-            detail: "Franz Lesche",
-            logo: "/images/partners/heidi-health-icon.svg" },
-          { name: "Charité",
-            detail: "Laura Velezmoro",
-            logo: "/images/partners/charite-icon.jpg" },
-          { name: "Heal Capital",
-            detail: "Dr. Lucas Mittelmeier",
-            logo: "/images/partners/heal-capital-icon.jpg" },
-          { name: "Elucid",
-            detail: "Julius Emmerich (Founder & CEO)",
-            logo: "/images/partners/elucid.svg" },
-        ] },
-      { date: "Week 1", dot: "filled", title: "Clinic: Visit",
-        text: "Pick one department: neurosurgery, heart surgery, medical laboratory or pathology.",
-        partners: [
-          { name: "LMU Klinikum",
-            logo: "/images/partners/lmu-klinikum-icon.png" },
-        ] },
-      { date: "Week 2", dot: "filled", title: "Clinic: Focus Session",
-        text: "Challenges of bringing technological innovation into everyday clinical practice.",
-        partners: [
-          { name: "LMU Klinikum",
-            detail: "Prof. Konstantinos Dimitriadis",
-            logo: "/images/partners/lmu-klinikum-icon.png" },
-        ] },
-      { date: "Week 3", dot: "filled", title: "Startup: Visit",
-        text: "Visit to Avelios Medical, the Munich hospital software startup.",
-        partners: [
-          { name: "Avelios Medical",
-            detail: "Dr. Sebastian Krammer (Co-Founder & CMO)",
-            logo: "/images/partners/avelios-icon.png" },
-        ] },
-      { date: "Week 4", dot: "filled", title: "Research: Focus Session",
-        text: "Visit to the CAMP chair (Computer Aided Medical Procedures) at TUM.",
-        partners: [
-          { name: "CAMP, TUM",
-            detail: "Prof. Nassir Navab",
-            logo: "/images/partners/tum.png" },
-        ] },
-      { date: "Week 5", dot: "filled", title: "Research: Visit",
-        text: "Tour of the Interfaculty Center for Endocrine and Cardiovascular Disease Network Modeling and Clinical Transfer at LMU Munich.",
-        partners: [
-          { name: "ICON, LMU Munich",
-            detail: "PD Dr. med. Sebastian Clauss (Managing Director & Scientific Coordinator)",
-            logo: "/images/partners/icon-lmu.jpg" },
-        ] },
-      { date: "Week 6", dot: "filled", title: "Corporate: Visit",
-        text: "Deep dive into cardiopulmonary technology: manufacturing and technology behind a heart-lung machine.",
-        partners: [
-          { name: "LivaNova",
-            detail: "Timón D. Riedel, Christian Hofstetter, Lena Kohnen",
-            logo: "/images/partners/livanova-icon.jpeg" },
-        ] },
-      { date: "Week 7", dot: "filled", title: "Startup: Focus Session",
-        text: "Digital twins of the lung: Founding journey, lab to finding investors, and how patient-specific lung models could improve ventilation and drug delivery.",
-        partners: [
-          { name: "Ebenbuild",
-            detail: "Dr. Kei Wieland Müller (CEO & Co-Founder), Dr. Maximilian Grill (CCO)",
-            logo: "/images/partners/ebenbuild-icon.png" },
-        ] },
-      { date: "Week 8", dot: "filled", title: "Corporate: Focus Session",
-        text: "Hands-on at Smith+Nephew: a hip replacement in virtual reality and robotic bone removal for a knee endoprosthesis.",
-        partners: [
-          { name: "Smith+Nephew",
-            detail: "Dr. Martin Alston Bauer, Clara Maier, Klaudja Ograja",
-            logo: "/images/partners/smith-nephew-icon.png" },
-        ] },
-      { date: "26–28 Jun", dot: "accent", title: "Makeathon",
-        text: "An intensive build weekend in partnership with Strategy&: teams turned their projects into prototypes.",
-        partners: [
-          { name: "Strategy&",
-            detail: "Makeathon partner",
-            logo: "/images/partners/strategyand.png",
-            wide: true },
-        ] },
-      { date: "30 Jun", dot: "accent", title: "Summit",
-        text: "The closing event: final pitches in front of partners and guests." },
-    ];
-
-// AIM Connect recap of the Aachen batch (also the example program for Frankfurt).
-const aachenConnectTimeline: TimelineRow[] = [
-      { date: "24–26 Apr", dot: "filled", title: "Kickoff Weekend",
-        text: "Getting to know the Berlin MedTech startup scene, from seed round to unicorn.",
-        partners: [
-          { name: "AMBOSS",
-            detail: "Madjid Salimi (Founder & CEO), Valentin von Seggern (Head of AI)",
-            logo: "/images/partners/amboss-icon.svg" },
-          { name: "SynagenAI",
-            detail: "Christiane Höper (CMO), Dyke Ferber (CTO)",
-            logo: "/images/partners/synagen-ai-icon.svg" },
-          { name: "Elucid",
-            detail: "Julius Emmerich (Founder & CEO)",
-            logo: "/images/partners/elucid.svg" },
-        ] },
-      { date: "Week 1", dot: "filled", title: "Expert Session: Artificial Heart Pumps",
-        text: "How mechanical pumps support failing hearts, straight from clinical practice.",
-        partners: [
-          { name: "Uniklinik RWTH Aachen",
-            detail: "PD Dr. Jörg Schröder",
-            logo: "/images/partners/uk-aachen.svg" },
-        ] },
-      { date: "Week 2", dot: "filled", title: "OR Visit: Artificial Heart Pumps",
-        text: "Inside the operating room: heart pump surgery up close.",
-        partners: [
-          { name: "Uniklinik RWTH Aachen",
-            logo: "/images/partners/uk-aachen.svg" },
-        ] },
-      { date: "Week 3", dot: "filled", title: "Expert Session: Medical Robotics",
-        text: "Guest lecture on the state of the art in medical robotics.",
-        partners: [
-          { name: "Imperial College London",
-            detail: "Prof. Ferdinando Rodriguez y Baena (Director, Hamlyn Centre for Medical Robotics)",
-            logo: "/images/partners/imperial-crest.png" },
-        ] },
-      { date: "Week 4", dot: "filled", title: "Expert Session: Big Data for Medicine",
-        text: "What large-scale health data can and cannot tell us about patients.",
-        partners: [
-          { name: "Uniklinik RWTH Aachen",
-            detail: "Prof. Caroline Schneider (Professor for Big Data in Medicine, Forbes 30 Under 30)",
-            logo: "/images/partners/uk-aachen.svg" },
-        ] },
-      { date: "Week 5", dot: "filled", title: "MRI & AI Visit",
-        text: "The development of AI in medical image analysis, plus a live MRI demonstration.",
-        partners: [
-          { name: "RWTH Aachen",
-            detail: "Prof. Daniel Truhn (Professor for AI in Medicine)",
-            logo: "/images/partners/rwth-aachen.svg" },
-        ] },
-      { date: "Week 6", dot: "filled", title: "Hands-on Workshop: Medical Robotics",
-        text: "Steering OR robots yourself at RWTH's Chair of Medical Engineering.",
-        partners: [
-          { name: "mediTEC",
-            detail: "Prof. Klaus Radermacher",
-            logo: "/images/partners/meditec-icon.png" },
-        ] },
-      { date: "Week 7–9", dot: "filled", title: "Project Preparation Sessions",
-        text: "Three sessions to get your team project ready for the Makeathon.",
-        partners: [
-          { name: "digitalHUB Aachen",
-            detail: "How to: User interview, with Malvine Klecha",
-            logo: "/images/partners/digitalhub-aachen-icon.svg" },
-          { name: "Alpamayo",
-            detail: "How to: Code with AI, with Christoph Netsch (Co-Founder)",
-            logo: "/images/partners/alpamayo-icon.svg" },
-          { name: "With Love and Data",
-            detail: "How to: Start-up pitch, with Alex Jacobi (Serial Founder)",
-            logo: "/images/partners/withloveanddata-icon.png" },
-        ] },
-      { date: "26–28 Jun", dot: "accent", title: "Makeathon",
-        text: "An intensive build weekend: 5 teams turned their projects into prototypes." },
-      { date: "30 Jun", dot: "accent", title: "OneAIM x CSI Summit",
-        text: "The closing event: final pitches in front of partners and guests.",
-        partners: [
-          { name: "CSI",
-            detail: "Host",
-            logo: "/images/partners/csi_logo.svg",
-            wide: true },
-        ] },
-    ];
-
 export const cityData: Record<CitySlug, CityData> = {
   munich: {
     slug:        "munich",
@@ -358,8 +170,6 @@ export const cityData: Record<CitySlug, CityData> = {
       "community that is now growing all across Germany.",
     connectImage:    "/images/cities/munich-connect.jpg",
     connectImageAlt: "AIM Connect Munich cohort at the Brandenburg Gate during the Berlin kickoff weekend",
-    connectPastTerm: "SS 26",
-    connectPastTimeline: munichConnectTimeline,
     // TODO: foundedYear, story, …
     instagram:     "@oneaim.munich",
     instagramHref: "https://www.instagram.com/oneaim.munich/",
@@ -408,8 +218,6 @@ export const cityData: Record<CitySlug, CityData> = {
       },
     ],
     connectShowFee: true,
-    connectPastTerm: "SS 26",
-    connectPastTimeline: aachenConnectTimeline,
     universities: "RWTH Aachen",
     foundedYear:  2025,
     story:
@@ -446,8 +254,7 @@ export const cityData: Record<CitySlug, CityData> = {
       "Frankfurt. By bringing medicine, technology and capital together, the " +
       "chapter builds the stack needed to turn MedTech ideas into solutions that " +
       "reach patients.",
-    connectPastToggleLabel: "Example program",
-    connectPastNote:
+    connectExampleNote:
       "This will be the first AIM Connect batch in Frankfurt, so there is no past " +
       "batch to look back on yet. The timeline below shows the program of other " +
       "cities as an example: it is representative of the general structure of " +
@@ -488,8 +295,7 @@ export const cityData: Record<CitySlug, CityData> = {
       "Institute for Medical AI (IMAI). Biotech startups grow right next door, and the " +
       "MedTech and diagnostics industry around Mannheim, with companies like Roche, " +
       "is only a short train ride away.",
-    connectPastToggleLabel: "Example program",
-    connectPastNote:
+    connectExampleNote:
       "This will be the first AIM Connect batch in Heidelberg, so there is no past " +
       "batch to look back on yet. The timeline below shows the program of other " +
       "cities as an example: it is representative of the general structure of " +

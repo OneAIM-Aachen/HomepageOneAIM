@@ -43,12 +43,31 @@ Decide between A and B. In both cases trigger a deploy on `oneaim-test` and `lam
 - [x] Authentication → Sign In / Providers → "Allow new users to sign up" **off**.
 - [ ] Backups: Organization → Billing → Pro plan, or a regular manual export.
 
+### 1.2b A clean database for the live website
+Today's Supabase project stays the **test database** (lambent and `oneaim-test`). The live website gets a **new project** without test data. Do this right before going live, so nothing entered in between is lost.
+1. Create the project in the OneAIM organization in Supabase, region Frankfurt, and note down its database password.
+2. Claude can do: run all migrations there (some contain the address of today's project for the email, mailbox, bank and check-in jobs; it must become the new one), deploy the edge functions, and copy the data listed below.
+3. Secrets in the new project (Brevo, mailbox, Cloudflare, Enable Banking, as in `supabase-setup.md`), and switch off “Allow new users to sign up”.
+4. Enter its address and public key on the four live Netlify projects (part 4).
+
+| Moves to the new database | Stays behind |
+|---|---|
+| Team members with positions, departments, profiles and their logins | Test applications, their applicants and feedback |
+| News, publications, partners, AIM Connect partners, real events | Test events, event sign-ups and contacts, “Tell me when it opens” |
+| AIM Connect rounds SS 26 and WS 26/27 (past and running batches), AIM Code Munich WS 26/27 | AIM Connect Aachen SS 27 (test) |
+| Blueprints, scorecards, lists (universities, study programs, companies) | Email log and mailbox copies, bug reports, test claims and bank data |
+| Email settings (with the real addresses) | |
+
+- [ ] Before copying: go through the CRM, network board and finance once. Is anything in there real and must move too?
+- [ ] Only one of the two databases may read the mailbox, otherwise replies show up in both: switch off the mailbox job in the test database. Also switch on test mode for emails there.
+- [ ] Separate Cloudflare buckets for test and live, or the same ones? (Recommended: new ones for live, so test uploads stay out.)
+
 ### 1.3 Privacy
 - [ ] Section 5 says OneAIM e.V. alone is responsible for applications and the chapters act on its behalf. Every chapter is its own e.V.: is that what was agreed? If not, change the text.
 - [ ] Decide whether network members may see each other's email address and phone number (they do now).
 - [ ] The board reads and approves `/datenschutz` and the consent text on the application form. Both are drafts.
 - [ ] Data processing agreements (AVV/DPA) exist with Netlify, Supabase, Cloudflare and Brevo. The policy says so.
-- [ ] New in section 5: event sign-up and “Tell me when it opens” (part of what the board reads).
+- [ ] New in section 5: event sign-up with “Keep me posted”, and “Tell me when it opens” (part of what the board reads).
 - [ ] People accepted before the new consent text: tell them their profile is visible to other members, or hide their contact details until they agree.
 
 ### 1.4 Sender address (later)
@@ -59,7 +78,7 @@ Until then the current sender and mailbox stay in use. Switching to `application
 - [ ] Team area → Settings → Emails: change the sender.
 
 ### 1.5 Content
-- [ ] AIM Connect Aachen SS 27 is only a test (deadline 23 Dec 2026): use it for the full test in part 2, then delete it with its test applications before the launch.
+- [ ] AIM Connect Aachen SS 27 is only a test (deadline 23 Dec 2026): use it for the full test in part 2. It stays in the test database and doesn't move to the live one (1.2b).
 - [ ] "Coming soon" texts on `/participants` and `/programs/aim-innovate`: keep or replace.
 
 ## 2. Full test (with your own addresses only)
@@ -75,9 +94,11 @@ Until then the current sender and mailbox stay in use. Switching to `application
 - [ ] Delete the test data.
 
 ## 3. Ready?
-- [ ] Parts 1 and 2 are done, and the board has approved.
+- [ ] Parts 1 and 2 are done, the clean database is ready (1.2b), and the board has approved.
 
 ## 4. Going live (in this order)
+(`PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY` are those of the **new** database from 1.2b.)
+
 1. Netlify: three new projects from `branchLucas`:
 
    | Domain | Base directory | Environment variables |
@@ -89,7 +110,7 @@ Until then the current sender and mailbox stay in use. Switching to `application
 3. Test the three addresses, including a CV upload.
 4. Existing project of `one-aim.org`: set `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`, `PUBLIC_APPLY_URL`, `PUBLIC_NETWORK_URL`, `PUBLIC_TEAM_URL` (`https://team.one-aim.org`). Not `PUBLIC_NOINDEX`.
 5. GitHub: pull request `branchLucas` → `main`, merge. This is the launch. Then set the three new projects to `main`.
-6. Supabase `email_settings`: `team_url`, `apply_url`, `network_url` = the real addresses. Check sender and test mode.
+6. New Supabase project, `email_settings`: `team_url`, `apply_url`, `network_url` = the real addresses. Check sender and test mode.
 7. Enable Banking: add the redirect `https://team.one-aim.org/bank-callback`, connect the accounts.
 
 Rollback of the website: Netlify → Deploys → previous deploy → Publish. Database changes stay.
@@ -98,4 +119,4 @@ Rollback of the website: Netlify → Deploys → previous deploy → Publish. Da
 - [ ] Google Search Console: submit `https://one-aim.org/sitemap.xml`.
 - [ ] Keep lambent online: emails sent earlier link to it.
 - [ ] Tell everyone who edits the website: rounds are created in the team area, not in `applications.ts`.
-- [ ] Tests after launch create real data (one shared database).
+- [ ] New database changes: try them in the test database first, then run them in the live one.

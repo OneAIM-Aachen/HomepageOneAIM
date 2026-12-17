@@ -20,9 +20,13 @@ export const getPartnersOnly = () => partners.filter(p => p.type === "partner");
 /** Logo band on the home page */
 export const getLandingPartners = () => partners.filter(p => p.onLanding);
 
-/** "Already on board for the upcoming batch" on a city page (team area: Website → AIM Connect partners) */
+/** Partner of an AIM Connect batch on a city page (team area: Website → AIM Connect partners) */
 export interface BatchPartner {
   city: string;
+  /** Semester of the batch: "ws26" */
+  term: string;
+  /** Title of the program date they belong to; empty: the partner visits */
+  date?: string;
   name: string;
   text: string;
   logo: string;

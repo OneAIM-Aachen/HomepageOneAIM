@@ -7,8 +7,10 @@
 // Structure:
 //   • Program pills (AIM Connect / AIM Code) switch panels
 //   • AIM Connect: intro + photo → "Three key components" (numbered bar)
-//     → semester timeline with toggle "Upcoming batch" / "How the last
-//     year went" → fee card → "Already on board" partner picker → Apply
+//     → semester timeline with toggle: "Upcoming batch" (fee card, "Already on
+//     board" partner picker, Apply), "Current batch" once the program has started
+//     (partners inside the timeline) and the library of past batches.
+//     All three come from the rounds and partners in the team area.
 //   • The partner picker shows LOGOS as buttons and automatically cycles
 //     through the partners (every 4 s). A click selects manually and stops
 //     the cycling; with prefers-reduced-motion it never starts at all.
@@ -21,29 +23,16 @@
 //
 // Interactivity is pure inline JS (hidden attributes) – no framework.
 
-import { getApplicationFor, getCurrentRoundFor, getDeadlineLabel, getStatus, getTermLabel, type Application, type ProgramDate } from "../../data/applications";
+import { getApplicationFor, getDeadlineLabel, getNextRoundFor, getRoundsInPhase, getStatus, getTermId, getTermLabel, type Application, type ProgramDate } from "../../data/applications";
 import { cityData, type CitySlug } from "../../data/cityData";
-import { batchPartners } from "../../data/partners";
-
-interface TimelineRow {
-  date: string;
-  title: string;
-  text: string;
-  /** "hollow" = application step, "filled" = date, "accent" = highlight */
-  dot?: "hollow" | "filled" | "accent";
-  /** Shows the "Fixed" chip behind the title */
-  /** Partner rows below the entry (name + optional person/role).
-      `wide` = rectangular tile for wordmarks instead of a square one. */
-  partners?: { name: string; detail?: string; logo?: string; wide?: boolean }[];
-}
+import { batchPartners, type BatchPartner } from "../../data/partners";
+import BatchRow, { type TimelineRow } from "../BatchRow.astro";
 
 interface Props {
   city?: string;
   citySlug?: CitySlug;
   contactHref?: string;
   applyHref?: string;
-  /** Recap timeline "How the last batch went" */
-  pastTimeline?: TimelineRow[];
   fee?: { amount: string; note: string; includes: string[] };
   codeRecap?: { term: string; text: string };
 }
@@ -55,29 +44,6 @@ const USUAL_DATES: ProgramDate[] = [
   { title: "Makeathon", text: "An intensive build weekend. Your team turns its project into a prototype." },
   { title: "Summit", text: "The closing event: final pitches in front of partners and guests." },
 ];
-
-const PAST_PLACEHOLDER: TimelineRow[] = [
-    { date: "[Date]", dot: "filled", title: "Kickoff Weekend", text: "[One line about the kickoff.]",
-      partners: [
-        { name: "[Partner 1]", detail: "[Name · Position]" },
-        { name: "[Partner 2]", detail: "[Name · Position]" },
-        { name: "[Partner 3]", detail: "[Name · Position]" },
-      ] },
-    { date: "Week 1", dot: "filled", title: "[Expert talk: topic]", text: "[One line about the talk.]",
-      partners: [{ name: "[Partner]", detail: "[Name · Position]" }] },
-    { date: "Week 2", dot: "filled", title: "[Lab visit: topic]", text: "[One line about the visit.]",
-      partners: [{ name: "[Partner]", detail: "[Name · Position]" }] },
-    { date: "Week 3", dot: "filled", title: "[Workshop: topic]", text: "[One line about the workshop.]",
-      partners: [{ name: "[Partner]", detail: "[Name · Position]" }] },
-    { date: "Week 4", dot: "filled", title: "[Clinic visit]", text: "[One line about the visit.]",
-      partners: [{ name: "[Partner]", detail: "[Name · Position]" }] },
-    { date: "Week 5", dot: "filled", title: "[Company visit: partner]", text: "[One line about the visit.]",
-      partners: [{ name: "[Partner]", detail: "[Name · Position]" }] },
-    { date: "Week 6", dot: "filled", title: "[Startup evening]", text: "[One line about the evening.]",
-      partners: [{ name: "[Partner]", detail: "[Name · Position]" }] },
-    { date: "[Date]", dot: "accent", title: "Makeathon & Summit", text: "48-hour hackathon, prototype teams, closing summit.",
-      partners: [{ name: "[Host & sponsor partners]" }] },
-  ];
 
 const {
   city        = "[City]",
@@ -100,19 +66,22 @@ const {
   codeRecap    = { term: "[Term]", text: "[What the last edition looked like: courses, workshops, outcomes]" },
 } = Astro.props as Props;
 
-// "Already on board" (team area: Website → AIM Connect partners); left out while empty
-const securedPartners = batchPartners.filter(p => p.city === citySlug);
+// Batches of this city. Upcoming: the next round whose program hasn't started;
+// after the deadline it stays, so the timeline keeps its dates.
+const round    = citySlug ? getNextRoundFor(citySlug, "aim-connect") : undefined;
+const running  = citySlug ? getRoundsInPhase(citySlug, "aim-connect", "current")[0] : undefined;
+const finished = citySlug ? getRoundsInPhase(citySlug, "aim-connect", "past").filter(r => r.schedule?.length) : [];
 
-// Recap timeline: explicit prop → location database → placeholder.
-const pastTimeline =
-  (Astro.props as Props).pastTimeline
-  ?? (citySlug ? cityData[citySlug]?.connectPastTimeline : undefined)
-  ?? PAST_PLACEHOLDER;
-
-// Application steps: dates come from the applications database as soon as
-// there is an Aim Connect round for this location there. After the deadline
-// the most recent round stays in place, so the timeline keeps its dates.
-const round = citySlug ? getCurrentRoundFor(citySlug, "aim-connect") : undefined;
+// Partners of a batch (team area: Website → AIM Connect partners)
+const partnersOf = (c: CitySlug, term: string) => batchPartners.filter(p => p.city === c && p.term === term);
+// "Already on board". Without a round yet: partners entered for a semester that hasn't started
+const startedTerms = [running, ...finished].filter((r): r is Application => !!r).map(getTermId);
+const nextTerm = round ? getTermId(round) : batchPartners.find(p => p.city === citySlug && !startedTerms.includes(p.term))?.term;
+const securedPartners: BatchPartner[] = citySlug && nextTerm ? partnersOf(citySlug, nextTerm) : [];
+// While a batch runs, "Upcoming batch" only shows when there is something to say about the next one
+const showNext = !running || !!round || securedPartners.length > 0;
+// Applications open: the upcoming batch first, otherwise the running one
+const currentFirst = !!running && !(round && getStatus(round) === "open");
 
 // Field term in the Connect texts: default "MedTech", Munich says "HealthTech".
 const fieldTerm = (citySlug ? cityData[citySlug]?.connectFieldTerm : undefined) ?? "MedTech";
@@ -145,12 +114,6 @@ const applicationSteps: TimelineRow[] = [
 ];
 
 const upcomingLabel = round ? `The upcoming batch (${getTermLabel(round)})` : citySlug ? "The upcoming batch" : "The upcoming batch ([Term])";
-// Recap: label of the toggle and optional note text
-// (cityData.ts → connectPastToggleLabel / connectPastNote). Frankfurt thereby
-// shows the Munich example program instead of a batch of its own.
-const pastToggleLabel = (citySlug ? cityData[citySlug]?.connectPastToggleLabel : undefined) ?? "How the last batch went";
-const pastNote        = citySlug ? cityData[citySlug]?.connectPastNote : undefined;
-
 // Show the AIM Innovate tab? (cityData.ts → showInnovate)
 const innovateRound = citySlug ? getApplicationFor(citySlug, "aim-innovate") : undefined;
 const showInnovate = citySlug ? Boolean(cityData[citySlug]?.showInnovate || innovateRound) : false;
@@ -199,44 +162,65 @@ const resolvedApplyHref = applyHref ?? round?.applyUrl ?? contactHref;
 // Only while applications are open – it is only relevant to applicants.
 const showFee = (citySlug ? Boolean(cityData[citySlug]?.connectShowFee) : true) && applicationsOpen;
 
-// Split the recap into two columns (as in the draft). With an odd
-// count the RIGHT column gets the extra row – the tall kickoff entry
-// is on the left, so the columns stay visually balanced.
+/** The program dates of a batch as timeline rows, with the partners of each date */
+function batchRows(r: Application): TimelineRow[] {
+  const dates = r.schedule ?? [];
+  const list = partnersOf(r.city, getTermId(r));
+  const rows = dates.map(p => ({ ...programRow(p), partners: list.filter(x => x.date === p.title).map(miniPartner) }));
+  // Partners without a date (or whose date was renamed): with the partner visits
+  const rest = list.filter(x => !dates.some(p => p.title === x.date)).map(miniPartner);
+  if (rest.length) {
+    const visits = rows.find(x => /visit|workshop/i.test(x.title));
+    if (visits) visits.partners.push(...rest);
+    else rows.splice(1, 0, { ...programRow(USUAL_DATES[1]), partners: rest });
+  }
+  return rows;
+}
+const miniPartner = (p: BatchPartner) => ({ name: p.name, detail: p.text, logo: p.logo, wide: p.wide });
+function programRow(p: ProgramDate): TimelineRow {
+  return {
+    date:  p.from ? dateOf(p) : p.when || "TBA",
+    title: p.title,
+    text:  [p.from && p.when && `${p.when}.`, p.text].filter(Boolean).join(" "),
+    dot:   /makeathon|summit|final/i.test(p.title) ? "accent" : "filled",
+  };
+}
+
+// Split a batch into two columns. With an odd count the RIGHT column gets the
+// extra row: the tall kickoff entry is on the left, so the columns stay balanced.
 const split = (rows: TimelineRow[]) => {
   const h = Math.floor(rows.length / 2);
   return [rows.slice(0, h), rows.slice(h)];
 };
-const pastCols = split(pastTimeline);
 
-// Example timelines of other cities (cityData.ts → connectExampleFrom):
-// Frankfurt thereby shows the programs from Munich and Aachen alternately.
-// Without connectExampleFrom there is exactly one view: the own recap.
-const exampleFrom = (citySlug ? cityData[citySlug]?.connectExampleFrom : undefined) ?? [];
-const pastTermOf = (slug: CitySlug) => cityData[slug]?.connectPastTerm;
-const pastViews = exampleFrom.length
-  ? exampleFrom.map(slug => ({
-      slug,
-      name: cityData[slug].displayName,
-      caption: `The ${cityData[slug].displayName} batch (${pastTermOf(slug) ?? "[Term]"})`,
-      cols: split(cityData[slug].connectPastTimeline ?? []),
-    }))
-  : [{
-      slug: "own",
-      name: "",
-      caption: `The last batch (${(citySlug ? pastTermOf(citySlug) : undefined) ?? "[Term]"})`,
-      cols: pastCols,
-    }];
+// Library of past batches, latest first. A city without one shows the fullest
+// batch of other cities as an example (cityData.ts → connectExampleFrom).
+const examples = finished.length ? [] : ((citySlug ? cityData[citySlug]?.connectExampleFrom : undefined) ?? [])
+  .flatMap(c => getRoundsInPhase(c, "aim-connect", "past").sort((a, b) => (b.schedule?.length ?? 0) - (a.schedule?.length ?? 0)).slice(0, 1))
+  .filter(r => r.schedule?.length);
+const pastViews = [...finished, ...examples].map(r => ({
+  key:     r.id,
+  name:    examples.length ? cityData[r.city].displayName : getTermLabel(r),
+  caption: `${examples.length ? `The ${cityData[r.city].displayName} batch` : "AIM Connect"} (${getTermLabel(r)})`,
+  cols:    split(batchRows(r)),
+}));
+const pastLabel = examples.length ? "Example program" : finished.length > 1 ? "How the last batches went" : "How the last batch went";
+const pastNote  = examples.length && citySlug ? cityData[citySlug]?.connectExampleNote : undefined;
+
+const currentView = running && { caption: `The current batch (${getTermLabel(running)})`, rows: batchRows(running) };
+const tabs = [
+  ...(showNext ? [{ key: "next", label: "Upcoming batch" }] : []),
+  ...(currentView ? [{ key: "current", label: "Current batch" }] : []),
+  ...(pastViews.length ? [{ key: "past", label: pastLabel }] : []),
+];
+if (currentFirst && showNext) tabs.unshift(...tabs.splice(1, 1));
+const firstTab = tabs[0]?.key;
 
 // Dates of the program, from the team area (application → Program dates)
 const programDates = round?.schedule?.length ? round.schedule : USUAL_DATES;
 const upcomingRows: TimelineRow[] = [
   ...applicationSteps,
-  ...programDates.map(p => ({
-    date:  p.from ? dateOf(p) : p.when || "TBA",
-    title: p.title,
-    text:  [p.from && p.when && `${p.when}.`, p.text].filter(Boolean).join(" "),
-    dot:   /makeathon|summit|final/i.test(p.title) ? "accent" as const : "filled" as const,
-  })),
+  ...programDates.map(programRow),
 ];
 ---
 
@@ -304,30 +288,22 @@ const upcomingRows: TimelineRow[] = [
 
     <div class="cpp__tl-head">
       <p class="cpp__label">Semester timeline</p>
-      <div class="cpp__toggle" role="group" aria-label="Timeline view">
-        <button type="button" class="cpp__toggle-btn is-active" data-tl="next" aria-pressed="true">Upcoming batch</button>
-        <button type="button" class="cpp__toggle-btn" data-tl="past" aria-pressed="false">{pastToggleLabel}</button>
-      </div>
+      {tabs.length > 1 && (
+        <div class="cpp__toggle" role="group" aria-label="Timeline view">
+          {tabs.map(t => (
+            <button type="button" class={`cpp__toggle-btn ${t.key === firstTab ? "is-active" : ""}`} data-tl={t.key} aria-pressed={String(t.key === firstTab)}>{t.label}</button>
+          ))}
+        </div>
+      )}
     </div>
 
-    <!-- Upcoming semester -->
-    <div data-tlview="next">
+    <!-- Upcoming batch -->
+    {showNext && (
+    <div data-tlview="next" hidden={firstTab !== "next"}>
       <p class="cpp__tl-caption">{upcomingLabel}</p>
       <div class="cpp__next">
         <div class="cpp__tl">
-          {upcomingRows.map(row => (
-            <div class="cpp__row">
-              <span class={`cpp__date ${row.dot === "accent" ? "cpp__date--accent" : ""}`}>{row.date}</span>
-              <span class="cpp__rail">
-                <span class={`cpp__dot cpp__dot--${row.dot ?? "filled"}`} aria-hidden="true"></span>
-                <span class="cpp__line" aria-hidden="true"></span>
-              </span>
-              <div class="cpp__row-body">
-                <h4>{row.title}</h4>
-                <p>{row.text}</p>
-              </div>
-            </div>
-          ))}
+          {upcomingRows.map(row => <BatchRow row={row} />)}
         </div>
         {showFee && (
           <aside class="cpp__fee">
@@ -385,56 +361,46 @@ const upcomingRows: TimelineRow[] = [
         <button type="button" class="cpp__apply" data-alert-city={citySlug} data-alert-program="aim-connect" data-title={`AIM Connect in ${city}`}>Tell me when applications open</button>
       )}
     </div>
+    )}
 
-    <!-- Recap -->
-    <div data-tlview="past" hidden>
+    <!-- Current batch: the partners are part of the timeline -->
+    {currentView && (
+    <div data-tlview="current" hidden={firstTab !== "current"}>
+      <p class="cpp__tl-caption">{currentView.caption}</p>
+      <div class="cpp__next">
+        <div class="cpp__tl">{currentView.rows.map(row => <BatchRow row={row} />)}</div>
+      </div>
+      {!showNext && (
+        <button type="button" class="cpp__apply" data-alert-city={citySlug} data-alert-program="aim-connect" data-title={`AIM Connect in ${city}`}>Tell me when applications open</button>
+      )}
+    </div>
+    )}
+
+    <!-- Library of past batches -->
+    {pastViews.length > 0 && (
+    <div data-tlview="past" hidden={firstTab !== "past"}>
       {pastNote && <p class="cpp__past-note">{pastNote}</p>}
       {pastViews.length > 1 && (
-        <div class="cpp__toggle cpp__toggle--excity" role="group" aria-label="Example city">
+        <div class="cpp__toggle cpp__toggle--excity" role="group" aria-label={examples.length ? "Example city" : "Semester"}>
           {pastViews.map((v, i) => (
-            <button type="button" class={`cpp__toggle-btn ${i === 0 ? "is-active" : ""}`} data-exbtn={v.slug} aria-pressed={i === 0 ? "true" : "false"}>{v.name}</button>
+            <button type="button" class={`cpp__toggle-btn ${i === 0 ? "is-active" : ""}`} data-exbtn={v.key} aria-pressed={i === 0 ? "true" : "false"}>{v.name}</button>
           ))}
         </div>
       )}
       {pastViews.map((v, i) => (
-      <div data-excity={v.slug} hidden={i !== 0}>
+      <div data-excity={v.key} hidden={i !== 0}>
         <p class="cpp__tl-caption">{v.caption}</p>
         <div class="cpp__past">
         {v.cols.map(col => (
           <div class="cpp__tl">
-            {col.map(row => (
-              <div class="cpp__row">
-                <span class={`cpp__date ${row.dot === "accent" ? "cpp__date--accent" : ""}`}>{row.date}</span>
-                <span class="cpp__rail">
-                  <span class={`cpp__dot cpp__dot--${row.dot ?? "filled"}`} aria-hidden="true"></span>
-                  <span class="cpp__line" aria-hidden="true"></span>
-                </span>
-                <div class="cpp__row-body">
-                  <h4>{row.title}</h4>
-                  <p>{row.text}</p>
-                  {row.partners && (
-                    <div class="cpp__mini-partners">
-                      {row.partners.map(pp => (
-                        <div class="cpp__mini">
-                          {/* Tile only with a logo or for placeholder entries ("[…]");
-                              real entries without a logo (e.g. individuals) come without a tile. */}
-                          {(pp.logo || pp.name.startsWith("[")) && (
-                            <span class={`cpp__mini-logo ${pp.wide ? "cpp__mini-logo--wide" : ""}`}>{pp.logo ? <img src={pp.logo} alt="" loading="lazy" decoding="async" /> : "LOGO"}</span>
-                          )}
-                          <span class="cpp__mini-text"><strong>{pp.name}</strong>{pp.detail && <><br/>{pp.detail}</>}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            ))}
+            {col.map(row => <BatchRow row={row} />)}
           </div>
         ))}
         </div>
       </div>
       ))}
     </div>
+    )}
   </div>
 
   <!-- ── AIM Code (only if showCode) ─────────────────────────── -->
@@ -843,68 +809,6 @@ const upcomingRows: TimelineRow[] = [
   /* ── Timeline ─────────────────────────────────────────────── */
   .cpp__tl { display: flex; flex-direction: column; }
 
-  .cpp__row {
-    display:               grid;
-    grid-template-columns: 90px 16px minmax(0, 1fr);
-    gap:                   0 16px;
-  }
-
-  .cpp__date {
-    text-align:  right;
-    font-size:   13px;
-    font-weight: 800;
-    color:       var(--color-brand-blue);
-    overflow-wrap: anywhere;
-    padding-top: 2px;
-  }
-
-  .cpp__date--accent { color: var(--color-accent-purple); }
-
-  .cpp__rail { display: flex; flex-direction: column; align-items: center; }
-
-  .cpp__dot { width: 12px; height: 12px; border-radius: 50%; margin-top: 3px; flex-shrink: 0; }
-  .cpp__dot--filled { background: var(--color-brand-blue); }
-  .cpp__dot--hollow { background: #fff; border: 3px solid var(--color-brand-blue); }
-  .cpp__dot--accent { background: linear-gradient(135deg, #8D2DF1, #D400FF); }
-
-  .cpp__line { width: 2px; flex: 1; background: var(--color-border-subtle); }
-  .cpp__row:last-child .cpp__line { display: none; }
-
-  .cpp__row-body { padding-bottom: 28px; }
-  .cpp__row:last-child .cpp__row-body { padding-bottom: 0; }
-
-  .cpp__row-body h4 { font-size: 15px; }
-  .cpp__row-body p  { font-size: 13px; line-height: 1.5; margin-top: 2px; }
-
-
-  /* Partner miniatures in the recap */
-  .cpp__mini-partners { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
-  .cpp__mini { display: flex; align-items: center; gap: 10px; }
-
-  .cpp__mini-logo {
-    width:           32px;
-    height:          32px;
-    border-radius:   8px;
-    background:      #fff;
-    border:          1px solid var(--color-border-subtle);
-    display:         flex;
-    align-items:     center;
-    justify-content: center;
-    overflow:        hidden;
-    flex-shrink:     0;
-    font-size:       10px;
-    font-weight:     800;
-    color:           #98A1B4;
-  }
-
-  .cpp__mini-logo img { max-width: 26px; max-height: 26px; object-fit: contain; }
-
-  /* Rectangular tile for wide wordmarks (e.g. CSI Aachen). */
-  .cpp__mini-logo--wide { width: 96px; padding: 0 6px; }
-  .cpp__mini-logo--wide img { max-width: 84px; }
-  .cpp__mini-text { font-size: 12px; line-height: 1.4; }
-  .cpp__mini-text strong { color: var(--color-text-heading); }
-
   /* ── Upcoming semester: timeline + fee card ───────────────── */
   .cpp__next { display: flex; gap: 40px; align-items: flex-start; }
   .cpp__next .cpp__tl { flex: 1; max-width: 760px; }
@@ -1251,8 +1155,8 @@ const upcomingRows: TimelineRow[] = [
     /* Stacked columns: the connector line must continue through the last
        row of the FIRST column, otherwise the thread visibly breaks
        between week 4 and week 5. */
-    .cpp__past .cpp__tl:first-child .cpp__row:last-child .cpp__line { display: block; }
-    .cpp__past .cpp__tl:first-child .cpp__row:last-child .cpp__row-body { padding-bottom: 28px; }
+    .cpp__past .cpp__tl:first-child :global(.cpp__row:last-child .cpp__line) { display: block; }
+    .cpp__past .cpp__tl:first-child :global(.cpp__row:last-child .cpp__row-body) { padding-bottom: 28px; }
     .cpp__steps { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
     .cpp__steps-line { display: none; }
     .cpp__step { padding-right: 0; }

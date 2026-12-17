@@ -67,13 +67,11 @@ is hidden.
 
   // AIM Connect panel
   connectImage: "...", connectImageAlt: "...",   // (optional) photo next to the Connect intro
-  // Dates of the next round: team area → application → Setup & dates → Program dates
-  connectPastTimeline:   [ /* TimelineRow[] */ ],// (optional) "How the last batch went"
-  connectPastTerm: "SS 26",                      // (optional) semester caption of the recap
-  connectPastToggleLabel: "Example program",     // (optional) recap toggle label override
-  connectPastNote: "Shown above the recap",      // (optional) note box
-  connectExampleFrom: ["munich", "aachen"],      // (optional) show other cities as example
-  // "Already on board": team area → Website → AIM Connect partners
+  // Upcoming / current / past batches come from the team area: the application's program dates
+  // (Setup & dates) and Website → AIM Connect partners. A batch is "current" from its first
+  // program date on and joins the past ones after its last.
+  connectExampleFrom: ["munich", "aachen"],      // (optional) until the city has a past batch: other cities as example
+  connectExampleNote: "Shown above the example", // (optional) note box
   connectShowFee: true,                          // (optional) show the participation-fee card
 
   // Program availability flags

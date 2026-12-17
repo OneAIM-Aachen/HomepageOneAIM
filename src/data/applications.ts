@@ -215,18 +215,42 @@ export function getApplicationFor(
 }
 
 /**
- * Like getApplicationFor, but falls back to the most recently closed round
- * once the application phase is over. Feeds the semester timeline on the
- * location pages, which should keep showing the current batch's dates.
+ * Like getApplicationFor, but falls back to a round that is already closed and
+ * whose program hasn't started yet. Feeds "Upcoming batch" on the city pages.
  */
-export function getCurrentRoundFor(
+export function getNextRoundFor(
   city: CitySlug, program: string, today?: Date,
 ): Application | undefined {
   return getApplicationFor(city, program, today)
       ?? applications
            .filter(matches(city, program))
-           .filter(a => getStatus(a, today) === "closed")
+           .filter(a => getStatus(a, today) === "closed" && getProgramPhase(a) === "upcoming")
            .sort((a, b) => day(b.opensAt) - day(a.opensAt))[0];
+}
+
+/** "ws26", "ss27": the semester's id in the database */
+export const getTermId = (a: Application): string => `${a.semester}${yy(a.year)}`.toLowerCase();
+
+/**
+ * Where the program of a round stands: "upcoming" until its first date,
+ * then "current", and "past" once the last date is over. If the last date isn't
+ * fixed to a day (e.g. "January"), it runs until the end of the semester.
+ */
+export function getProgramPhase(a: Application): "upcoming" | "current" | "past" {
+  const now = todayBerlin();
+  const last = a.schedule?.at(-1);
+  const semesterEnd = a.semester === "WS" ? `${a.year + 1}-03-31` : `${a.year}-09-30`;
+  const end = last?.to ?? last?.from ?? semesterEnd;
+  if (now > day(end)) return "past";
+  return a.startsAt && now >= day(a.startsAt) ? "current" : "upcoming";
+}
+
+/** All rounds of a program in a city whose program is in this phase, latest semester first */
+export function getRoundsInPhase(city: CitySlug, program: string, phase: ReturnType<typeof getProgramPhase>): Application[] {
+  return applications
+    .filter(matches(city, program))
+    .filter(a => getProgramPhase(a) === phase)
+    .sort((a, b) => day(b.startsAt ?? b.opensAt) - day(a.startsAt ?? a.opensAt));
 }
 
 /**
