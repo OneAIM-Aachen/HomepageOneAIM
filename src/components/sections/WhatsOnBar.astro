@@ -2,8 +2,8 @@
 // src/components/sections/WhatsOnBar.astro
 //
 // Slim bar at the very top of the homepage, filled by itself:
-//   • Apply  – AIM Connect rounds that are open or announced
-//   • Attend – the next upcoming event (team area: Website → Events)
+//   • Program (Apply)  – AIM Connect rounds that are open or announced
+//   • Event   (Attend) – the next upcoming event (team area: Website → Events)
 // With only one of them it takes the full width; with neither the bar is left out.
 
 import { cities, cityData } from "../../data/cityData";
@@ -37,14 +37,14 @@ const [event, ...more] = getUpcomingEvents();
 
 const items = [
   rounds.length > 0 && {
-    kind: "apply", label: "Apply", href: "/programs/aim-connect#apply",
-    title: "AIM Connect", text: applyText(),
+    kind: "program", label: "Program", action: open.length ? "Apply" : "Learn more", href: "/programs/aim-connect#apply",
+    title: "AIM Connect", text: applyText(), more: false,
   },
   event && {
-    kind: "attend", label: "Attend", href: "#events",
+    kind: "event", label: "Event", action: "Attend", href: "#events",
     title: event.title,
-    text: [getEventDateLabel(event), event.city && cityData[event.city]?.displayName, more.length > 0 && `+ ${more.length} more`]
-      .filter(Boolean).join(" · "),
+    text: [getEventDateLabel(event), event.city && cityData[event.city]?.displayName].filter(Boolean).join(" · "),
+    more: more.length > 0 && ` · + ${more.length} more`,
   },
 ].filter(x => !!x);
 ---
@@ -57,9 +57,9 @@ const items = [
           <span class:list={["whats-on__label", `whats-on__label--${i.kind}`]}>{i.label}</span>
           <span class="whats-on__body">
             <span class="whats-on__title">{i.title}</span>
-            <span class="whats-on__text">{i.text}</span>
+            <span class="whats-on__text">{i.text}{i.more && <span class="whats-on__more">{i.more}</span>}</span>
           </span>
-          <span class="whats-on__arrow" aria-hidden="true">→</span>
+          <span class="whats-on__action">{i.action} <span class="whats-on__arrow" aria-hidden="true">→</span></span>
         </a>
       ))}
     </div>
@@ -82,7 +82,7 @@ const items = [
   }
 
   .whats-on__item:hover { text-decoration: none; }
-  .whats-on__item:hover .whats-on__title { text-decoration: underline; text-underline-offset: 3px; }
+  .whats-on__item:hover .whats-on__action { text-decoration: underline; text-underline-offset: 3px; }
   .whats-on__item:hover .whats-on__arrow { transform: translateX(3px); }
 
   .whats-on__item:first-child:not(:last-child) { padding-right: var(--space-6); }
@@ -90,7 +90,7 @@ const items = [
 
   .whats-on__label {
     flex-shrink:    0;
-    min-width:      72px;
+    min-width:      82px;
     padding:        5px 12px;
     border-radius:  var(--radius-pill);
     background:     #fff;
@@ -100,8 +100,8 @@ const items = [
     text-align:     center;
   }
 
-  .whats-on__label--apply  { color: var(--color-brand-blue); }
-  .whats-on__label--attend { color: var(--color-accent-purple); }
+  .whats-on__label--program { color: var(--color-brand-blue); }
+  .whats-on__label--event   { color: var(--color-accent-purple); }
 
   .whats-on__body { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
 
@@ -117,11 +117,14 @@ const items = [
   }
 
   .whats-on__text  { font-size: 13px; line-height: 1.4; color: rgba(255, 255, 255, 0.92); }
-  .whats-on__arrow { font-size: 17px; font-weight: 800; color: #fff; transition: transform var(--transition-fast); }
+  .whats-on__action { flex-shrink: 0; font-size: 14px; font-weight: 800; color: #fff; white-space: nowrap; }
+  .whats-on__arrow  { display: inline-block; transition: transform var(--transition-fast); }
 
   @media (max-width: 760px) {
+    .whats-on__more { display: none; }
     .whats-on__row { grid-template-columns: minmax(0, 1fr); }
-    .whats-on__item { padding-block: 10px; }
+    .whats-on__item { padding-block: 10px; gap: 12px; }
+    .whats-on__label { min-width: 74px; padding-inline: 8px; }
     .whats-on__row--single .whats-on__item { flex: 1; }
     .whats-on__item:first-child:not(:last-child) { padding-right: 0; }
     .whats-on__item + .whats-on__item { padding-left: 0; border-left: none; border-top: 1px solid rgba(255, 255, 255, 0.3); }
