@@ -1077,3 +1077,11 @@ img.receipt { max-height: 340px; background: #fff; }
 .batch-grid__head { font-size: 13px; font-weight: 700; color: var(--color-text-heading); padding: 0 4px; }
 .batch-grid__city { font-weight: 700; color: var(--color-text-heading); align-self: center; }
 .batch-box--none { justify-content: center; align-items: center; cursor: default; border-style: dashed; background: transparent; }
+/* AIM Connect city programs: reorder partners */
+.web-drag { display: flex; align-items: center; gap: 8px; border-radius: 12px; }
+.web-drag > .web-row { flex: 1; min-width: 0; }
+.web-drag__handle { cursor: grab; color: var(--color-text-muted, #8a8fa3); letter-spacing: -3px; padding: 0 2px; user-select: none; }
+.web-drag.is-dragging { opacity: .45; }
+.web-drag.is-over { box-shadow: 0 -3px 0 var(--color-brand-blue); }
+.web-drag__arrows { display: flex; flex-direction: column; gap: 2px; }
+.web-drag__arrows .icon-btn { width: 28px; height: 22px; font-size: 13px; line-height: 1; }

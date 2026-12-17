@@ -103,7 +103,7 @@ function Website() {
           <h2 style="font-size:1.2rem">{batchLabel(batch)}</h2>
         </div>
       )}
-      {batch && <BatchView data={data} batch={batch} onAdd={category => { setBatch({ ...batch, category }); setEditing({ table }); }} onOpen={id => setEditing({ table, id })} />}
+      {batch && <BatchView data={data} batch={batch} onAdd={category => { setBatch({ ...batch, category }); setEditing({ table }); }} onOpen={id => setEditing({ table, id })} onMoved={reload} />}
       {!choosing && !batch && data[table].length > 8 && list.length > 8 && <input class="input" type="search" style="max-width:340px" placeholder="Search…" aria-label="Search" value={search} onInput={e => setSearch(e.currentTarget.value)} />}
 
       {!choosing && !batch && list.length === 0 && <div class="empty">{search ? "Nothing found." : batch ? "No partners yet. Add the first one with “Add partner”." : "Nothing here yet."}</div>}
@@ -540,9 +540,19 @@ export function BatchBoxes({ data, onOpen }: { data: WebsiteData; label?: (b: Ba
 }
 
 /** One application: its partners in the three parts of the semester */
-export function BatchView({ data, batch, onAdd, onOpen }: { data: WebsiteData; batch: Batch; onAdd: (c: PartnerCategory) => void; onOpen: (id: string) => void }) {
+export function BatchView({ data, batch, onAdd, onOpen, onMoved }: { data: WebsiteData; batch: Batch; onAdd: (c: PartnerCategory) => void; onOpen: (id: string) => void; onMoved?: () => Promise<void> }) {
   const partners = data.website_batch_partners.filter(x => x.city === batch.city && x.semester_id === batch.semester)
     .sort((a, b) => a.sort_order - b.sort_order);
+  // Order = order on the website: drag a partner onto another one (or use the arrows)
+  const [drag, setDrag] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const move = async (id: string, to: string) => {
+    if (id === to || busy) return;
+    setBusy(true);
+    await act(async () => { await movePartner(id, partners.findIndex(x => x.id === to) + 1, "batch"); await onMoved?.(); });
+    setBusy(false);
+  };
   return (
     <div class="stack">
       {PARTNER_CATEGORIES.map(k => {
@@ -555,17 +565,27 @@ export function BatchView({ data, batch, onAdd, onOpen }: { data: WebsiteData; b
             </div>
             {list.length ? (
               <ul class="web-list">
-                {list.map(x => (
-                  <li key={x.id}>
+                {list.map((x, i) => (
+                  <li key={x.id} class={`web-drag ${drag === x.id ? "is-dragging" : ""} ${over === x.id && drag && drag !== x.id ? "is-over" : ""}`}
+                    draggable={!busy} onDragStart={ev => { setDrag(x.id); ev.dataTransfer?.setData("text/plain", x.id); }}
+                    onDragEnd={() => { setDrag(null); setOver(null); }}
+                    onDragOver={ev => { if (drag && list.some(y => y.id === drag)) { ev.preventDefault(); setOver(x.id); } }}
+                    onDrop={ev => { ev.preventDefault(); const id = drag; setDrag(null); setOver(null); if (id) move(id, x.id); }}>
+                    <span class="web-drag__handle" aria-hidden="true" title="Drag to change the order">⋮⋮</span>
                     <button class="web-row" onClick={() => onOpen(x.id)}>
                       <span class="web-thumb web-thumb--logo">{x.logo_url && <img src={imageUrl(x.logo_url)} alt="" loading="lazy" />}</span>
                       <span class="web-row__text"><strong>{x.name}</strong><span class="muted small">{[x.program_date, x.text].filter(Boolean).join(" · ")}</span></span>
                       <span class={`chip chip--dot ${x.published ? "chip--green" : "chip--gray"}`}>{x.published ? "Published" : "Draft"}</span>
                     </button>
+                    <span class="web-drag__arrows">
+                      <button type="button" class="icon-btn" aria-label={`Move ${x.name} up`} disabled={busy || i === 0} onClick={() => move(x.id, list[i - 1]!.id)}>↑</button>
+                      <button type="button" class="icon-btn" aria-label={`Move ${x.name} down`} disabled={busy || i === list.length - 1} onClick={() => move(x.id, list[i + 1]!.id)}>↓</button>
+                    </span>
                   </li>
                 ))}
               </ul>
             ) : <span class="muted small">Nobody yet.</span>}
+            {list.length > 1 && <span class="muted small">Drag the partners (or use the arrows) to change the order on the website.</span>}
           </section>
         );
       })}
@@ -625,8 +645,6 @@ function BatchPartnerForm(p: FormProps<BatchPartnerRow> & { preset?: Batch | nul
     after: id => movePartner(id, position, "batch"),
   });
   const { d, set } = e;
-  const sameBatch = p.row?.city === d.city && p.row?.semester_id === d.semester_id;
-  const total = inBatch(d.city, d.semester_id).length + (sameBatch ? 0 : 1);
   const setBatch = (city: string, semester_id: string) => {
     set({ city, semester_id, program_date: null });
     setPosition(city === p.row?.city && semester_id === p.row?.semester_id ? now : inBatch(city, semester_id).length + 1);   // last in the new list
@@ -639,7 +657,7 @@ function BatchPartnerForm(p: FormProps<BatchPartnerRow> & { preset?: Batch | nul
   const current = `${d.city}|${d.semester_id}`;
   const noRound = !!d.city && !!d.semester_id && !rounds.some(b => `${b.location_id}|${b.semester_id}` === current);
   const missing = [(!d.city || !d.semester_id) && "application", !d.name.trim() && "name", !d.logo_url && !e.file && "logo",
-    d.city && d.semester_id && !(position >= 1 && position <= total) && "a valid position"].filter((x): x is string => !!x);
+  ].filter((x): x is string => !!x);
   // Logos that are already there (partners page, other batches)
   const known = [...p.data.website_partners, ...p.data.website_batch_partners].filter(x => x.logo_url).map(x => ({ name: x.name.trim(), url: x.logo_url! }));
   const [picking, setPicking] = useState(false);
@@ -660,7 +678,6 @@ function BatchPartnerForm(p: FormProps<BatchPartnerRow> & { preset?: Batch | nul
             </select>
           </Field>
           <Field label="Name" required><input class="input" maxLength={120} value={d.name} onInput={x => set({ name: x.currentTarget.value })} /></Field>
-          <Field label="Position in the list" help={d.city && d.semester_id ? `1 = first, ${total} = last` : undefined}><input class="input" type="number" min={1} max={total} disabled={!d.city || !d.semester_id} value={position || ""} onInput={x => setPosition(Number(x.currentTarget.value))} /></Field>
         </div>
         <Field label="Description" help="One or two sentences: what participants experience with them, or who hosts it."><textarea class="input" rows={3} maxLength={400} value={d.text} onInput={x => set({ text: x.currentTarget.value })} /></Field>
         <ImageField logo label="Logo *" help="SVG or PNG with a transparent or white background." url={d.logo_url} file={e.file} onFile={e.setFile} onRemove={() => set({ logo_url: null })} />
