@@ -488,7 +488,7 @@ export const cityData: Record<CitySlug, CityData> = {
       name: "Prof. Dr. med. Dipl.-Phys. Daniel Truhn, MSc",
       affiliations: [
         "Professor for AI in Medicine, University Hospital RWTH Aachen",
-        "From January 2027 also Director of the Centre for AI in Oncology, The Institute of Cancer Research, London",
+        "Director of the Centre for AI in Oncology, The Institute of Cancer Research, London",
       ],
       photo: "/images/advisors/daniel-truhn.jpg",
       linkedIn: "https://www.linkedin.com/in/daniel-truhn-03a315287/",
