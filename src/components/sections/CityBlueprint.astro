@@ -336,23 +336,15 @@ const resolvedNews = news ?? (cityNews.length
             <div class="bp__advisor-copy">
               <p class="bp__overline">Our academic advisor</p>
               <h3 id="bp-advisor" class="bp__advisor-name">{advisor.name}</h3>
-              <p class="bp__advisor-position">{advisor.position}</p>
-              {advisor.text && <p class="bp__advisor-text">{advisor.text}</p>}
-              <div class="bp__advisor-links">
-                {advisor.linkedIn && (
-                  <a class="bp__advisor-linkedin" href={advisor.linkedIn} target="_blank" rel="noopener noreferrer"
-                     aria-label={`${advisor.name} on LinkedIn (opens in a new tab)`}>
-                    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
-                      <path fill="currentColor" d="M20.45 20.45h-3.55v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.36V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.56V9h3.56v11.45z"/>
-                    </svg>
-                  </a>
-                )}
-                {advisor.href && (
-                  <a class="bp__more" href={advisor.href} target="_blank" rel="noopener noreferrer">
-                    {new URL(advisor.href).hostname.replace(/^www\./, "")} ↗
-                  </a>
-                )}
-              </div>
+              {advisor.affiliations.map(a => <p class="bp__advisor-affiliation">{a}</p>)}
+              {advisor.linkedIn && (
+                <a class="bp__advisor-linkedin" href={advisor.linkedIn} target="_blank" rel="noopener noreferrer"
+                   aria-label={`${advisor.name} on LinkedIn (opens in a new tab)`}>
+                  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+                    <path fill="currentColor" d="M20.45 20.45h-3.55v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.36V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.56V9h3.56v11.45z"/>
+                  </svg>
+                </a>
+              )}
             </div>
           </div>
         </section>
@@ -644,11 +636,10 @@ const resolvedNews = news ?? (cityNews.length
 
   .bp__advisor-copy     { display: flex; flex-direction: column; gap: var(--space-2); }
   .bp__advisor-name     { font-size: 22px; line-height: 1.25; }
-  .bp__advisor-position { font-size: 15px; font-weight: var(--fw-bold); line-height: 1.5; }
-  .bp__advisor-links    { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-top: 4px; }
+  .bp__advisor-affiliation { font-size: 15px; line-height: 1.5; }
 
   .bp__advisor-linkedin {
-    flex:            none;
+    margin-top:      4px;
     display:         inline-flex;
     align-items:     center;
     justify-content: center;
@@ -661,7 +652,6 @@ const resolvedNews = news ?? (cityNews.length
   }
 
   .bp__advisor-linkedin:hover { background: var(--color-brand-blue-dark); }
-  .bp__advisor-text     { font-size: 15px; line-height: 1.6; max-width: 75ch; }
 
   /* ── ③ Programs ───────────────────────────────────────────── */
   .bp__more { font-size: 14px; font-weight: var(--fw-bold); color: var(--color-brand-blue); }

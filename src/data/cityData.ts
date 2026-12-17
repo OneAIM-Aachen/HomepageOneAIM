@@ -166,13 +166,9 @@ export interface CityData {
   advisor?: {
     /** With titles, e.g. "Prof. Dr. Jane Doe" */
     name: string;
-    /** Position and institution */
-    position: string;
-    /** 1–2 sentences: what they work on, how they support the chapter */
-    text?: string;
+    /** One line each */
+    affiliations: string[];
     photo?: string;
-    /** Website of the person or institute */
-    href?: string;
     linkedIn?: string;
   };
 }
@@ -489,14 +485,12 @@ export const cityData: Record<CitySlug, CityData> = {
       "vibrant startup community and many more local and international " +
       "partners.",
     advisor: {
-      name:     "Prof. Dr. med. Dipl.-Phys. Daniel Truhn, MSc",
-      position: "Head of the Lab for Artificial Intelligence in Medicine, University Hospital RWTH Aachen",
-      text:
-        "Professor for AI in Medicine, physicist and radiologist. From January 2027 " +
-        "also inaugural Director of the Centre for AI in Oncology at The Institute of " +
-        "Cancer Research and The Royal Marsden in London.",
+      name: "Prof. Dr. med. Dipl.-Phys. Daniel Truhn, MSc",
+      affiliations: [
+        "Professor for AI in Medicine, University Hospital RWTH Aachen",
+        "From January 2027 also Director of the Centre for AI in Oncology, The Institute of Cancer Research, London",
+      ],
       linkedIn: "https://www.linkedin.com/in/daniel-truhn-03a315287/",
-      href: "https://aimedicine.rwth-aachen.de/",
     },
     instagram:     "@oneaimaachen",
     instagramHref: "https://www.instagram.com/oneaimaachen/",
@@ -613,14 +607,11 @@ export const cityData: Record<CitySlug, CityData> = {
       { src: "/images/universities/heidelberg-uni.svg", alt: "Heidelberg University", large: true },
     ],
     advisor: {
-      name:     "Prof. Jakob Nikolas Kather, MSc",
-      position: "Founding Director of the Institute for Medical AI (IMAI), Heidelberg University Hospital",
-      text:
-        "Hopp Foundation Professor of Artificial Intelligence in Medicine. The Kather " +
-        "Lab works on clinical AI, from computational pathology to language models " +
-        "and autonomous agents.",
+      name: "Prof. Jakob Nikolas Kather, MSc",
+      affiliations: [
+        "Director of the Institute for Medical AI (IMAI), Heidelberg University Hospital",
+      ],
       linkedIn: "https://www.linkedin.com/in/jnkath/",
-      href: "https://imai-heidelberg.de/",
     },
     instagram:     "@oneaim.heidelberg",
     instagramHref: "https://www.instagram.com/oneaim.heidelberg/",
