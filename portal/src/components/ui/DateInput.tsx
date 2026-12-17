@@ -1,22 +1,22 @@
 // The one field for dates and times, used in every form (team, applicants, network).
 // Type the digits one after the other: the cursor moves on by itself, as when
-// writing "14/01/2027" or "18:00". Empty parts stay empty, only "/" and ":" are shown.
+// writing "14/01/2027" or "18:00". Empty parts show dd/mm/yyyy or hh:mm in grey.
 //
 // A field is either complete or empty. Until then onChange gives "" and
 // `unfinished` (see useUnfinished) tells the form not to save.
 import { useEffect, useRef, useState } from "preact/hooks";
 
 type Kind = "date" | "time" | "datetime";
-interface Part { name: string; max: number; min: number; top: number; before: string }
+interface Part { name: string; max: number; min: number; top: number; before: string; hint: string }
 
 const DATE: Part[] = [
-  { name: "Day", max: 2, min: 1, top: 31, before: "" },
-  { name: "Month", max: 2, min: 1, top: 12, before: "/" },
-  { name: "Year", max: 4, min: 1900, top: 2100, before: "/" },
+  { name: "Day", max: 2, min: 1, top: 31, before: "", hint: "dd" },
+  { name: "Month", max: 2, min: 1, top: 12, before: "/", hint: "mm" },
+  { name: "Year", max: 4, min: 1900, top: 2100, before: "/", hint: "yyyy" },
 ];
 const TIME: Part[] = [
-  { name: "Hour", max: 2, min: 0, top: 23, before: "" },
-  { name: "Minute", max: 2, min: 0, top: 59, before: ":" },
+  { name: "Hour", max: 2, min: 0, top: 23, before: "", hint: "hh" },
+  { name: "Minute", max: 2, min: 0, top: 59, before: ":", hint: "mm" },
 ];
 const PARTS: Record<Kind, Part[]> = { date: DATE, time: TIME, datetime: [...DATE, { ...TIME[0]!, before: "," }, TIME[1]!] };
 
@@ -133,7 +133,7 @@ export function DateInput({ kind = "date", value, onChange, onUnfinished, invali
           <>
             {x.before && <span class="date-input__sep" aria-hidden="true">{x.before}</span>}
             <input ref={el => { inputs.current[i] = el; }} class={`date-input__part ${x.max === 4 ? "date-input__part--year" : ""}`}
-              type="text" inputMode="numeric" autoComplete="off" aria-label={x.name} disabled={disabled} value={p[i]}
+              type="text" inputMode="numeric" autoComplete="off" aria-label={x.name} placeholder={x.hint} disabled={disabled} value={p[i]}
               onFocus={e => e.currentTarget.select()} onClick={e => e.currentTarget.select()}
               onInput={e => type(i, e.currentTarget)} onKeyDown={e => key(i, e)}
               onBlur={() => { const v = now.current[i]!; if (v.length === 1 && x.max === 2 && x.name !== "Minute") put(i, `0${v}`); }}
