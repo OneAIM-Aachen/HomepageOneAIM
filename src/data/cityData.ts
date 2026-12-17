@@ -552,9 +552,9 @@ export const cityData: Record<CitySlug, CityData> = {
     foundedYear:  2026,
     universities: "Heidelberg University",
     introText:
-      "OneAIM Heidelberg was founded in 2026 by students from diverse backgrounds " +
-      "at Heidelberg University. We bring medicine, technology and entrepreneurship " +
-      "together to turn ideas into better healthcare.",
+      "OneAIM Heidelberg was founded in 2026 by students of medicine, natural " +
+      "sciences and business at Heidelberg University. We bring medicine, " +
+      "technology and entrepreneurship together to turn ideas into better healthcare.",
     connectPastToggleLabel: "Example program",
     connectPastNote:
       "This will be the first AIM Connect batch in Heidelberg, so there is no past " +
