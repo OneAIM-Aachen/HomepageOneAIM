@@ -35,7 +35,6 @@ Decide between A and B. In both cases trigger a deploy on `oneaim-test` and `lam
 
 ### 1.1c Heidelberg
 - [ ] Optional: ask the university whether its logo may be used.
-- [ ] Academic advisor (Prof. Kather): get their OK for the entry and a photo with permission to use it (`advisor.photo` in `cityData.ts`).
 - [ ] Complete the entry in `src/data/cityData.ts`: own photo (now one from Frankfurt), partners when there are some. Team members are added in the portal. The page is shown as soon as this version is online.
 - [ ] Before launch: postal address of the responsible person in the imprint section "Heidelberg" (the rest is there) and Heidelberg in section 5 of the privacy policy.
 - [ ] Once OneAIM Heidelberg e.V. is in the register: full name, board, register court and number in the imprint.
@@ -59,6 +58,7 @@ Until then the current sender and mailbox stay in use. Switching to `application
 - [ ] Team area → Settings → Emails: change the sender.
 
 ### 1.5 Content
+- [ ] Academic advisors (Heidelberg: Prof. Kather, Aachen: Prof. Truhn): get their OK for the entry and a photo each with permission to use it (`advisor.photo` in `cityData.ts`).
 - [ ] AIM Connect Aachen SS 27 is only a test (deadline 23 Dec 2026): use it for the full test in part 2, then delete it with its test applications before the launch.
 - [ ] "Coming soon" texts on `/participants` and `/programs/aim-innovate`: keep or replace.
 

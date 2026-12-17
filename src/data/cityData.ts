@@ -487,6 +487,15 @@ export const cityData: Record<CitySlug, CityData> = {
       "Abiomed (Johnson & Johnson MedTech), Uniklinik RWTH Aachen, a " +
       "vibrant startup community and many more local and international " +
       "partners.",
+    advisor: {
+      name:     "Prof. Dr. med. Dipl.-Phys. Daniel Truhn, MSc",
+      position: "Head of the Lab for Artificial Intelligence in Medicine, University Hospital RWTH Aachen",
+      text:
+        "Professor for AI in Medicine, physicist and radiologist. The lab works on " +
+        "machine learning for medical imaging and on bringing these methods into " +
+        "clinical practice.",
+      href: "https://aimedicine.rwth-aachen.de/",
+    },
     instagram:     "@oneaimaachen",
     instagramHref: "https://www.instagram.com/oneaimaachen/",
     contactEmail:  "aachen@one-aim.org",
