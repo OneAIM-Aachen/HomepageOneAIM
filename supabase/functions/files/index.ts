@@ -249,7 +249,8 @@ async function imagesElsewhere(db: SupabaseClient): Promise<ImageRow[]> {
   for (const r of await rows("website_partners", "id, slug, logo_url")) out.push({ table: "website_partners", column: "logo_url", id: r.id, url: r.logo_url, folder: "partners", name: r.slug });
   for (const r of await rows("website_batch_partners", "id, name, city, semester_id, logo_url")) out.push({ table: "website_batch_partners", column: "logo_url", id: r.id, url: r.logo_url, folder: `partners/aim-connect/${r.semester_id}/${r.city}`, name: r.name });
   for (const r of await rows("team_members", "id, name, location_id, photo_url")) out.push({ table: "team_members", column: "photo_url", id: r.id, url: r.photo_url, folder: `team/${r.location_id}`, name: r.name });
-  for (const r of await rows("applications", "id, slug, image_path")) out.push({ table: "applications", column: "image_path", id: r.id, url: r.image_path, folder: "applications", name: r.slug });
+  // "/images/…" of an application is one of the portal's built-in header images: it stays there
+  for (const r of await rows("applications", "id, slug, image_path")) if (!r.image_path?.startsWith("/images/")) out.push({ table: "applications", column: "image_path", id: r.id, url: r.image_path, folder: "applications", name: r.slug });
   return out.filter(r => here(r.url));
 }
 
