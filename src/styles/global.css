@@ -15,12 +15,12 @@
   box-sizing: border-box;
 }
 
-html {
-  scroll-behavior: smooth;
-}
+/* Only once the page is open (BaseLayout), so links like /munich#aim-connect-timeline
+   land directly on their target */
+html.smooth-scroll { scroll-behavior: smooth; }
 
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
+  html.smooth-scroll { scroll-behavior: auto; }
   *, *::before, *::after {
     animation-duration:      0.001ms !important;
     animation-iteration-count: 1     !important;

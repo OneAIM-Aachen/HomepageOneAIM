@@ -68,5 +68,10 @@ const hidden = noindex || import.meta.env.PUBLIC_NOINDEX === "true";
 
     <Footer />
     <SignupDialog />
+
+    <script>
+      // Gliding within the page; links from elsewhere jump straight to their target
+      window.addEventListener("load", () => setTimeout(() => document.documentElement.classList.add("smooth-scroll"), 800));
+    </script>
   </body>
 </html>
