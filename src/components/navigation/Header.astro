@@ -688,6 +688,28 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
       if (bannerShown) setPanel(false, true);
       joinButton();
     }, { rootMargin: "-88px 0px 0px" }).observe(banner);
+
+    // Scrolled past it: it stays closed, so it isn't there again when scrolling back up. "Apply" opens it.
+    // The page moves up by the same height, so nothing jumps.
+    const putAway = () => {
+      if (folded || banner.hidden || phone.matches || banner.getAnimations().length || banner.getBoundingClientRect().bottom > 0) return;
+      const root = document.documentElement, height = banner.offsetHeight, y = window.scrollY;
+      root.style.overflowAnchor = "none";   // otherwise some browsers correct the position a second time
+      folded = true;
+      bannerShown = false;
+      banner.hidden = true;
+      window.scrollTo({ top: y - height, behavior: "instant" });
+      lastY = window.scrollY;
+      joinButton();
+      requestAnimationFrame(() => requestAnimationFrame(() => { root.style.overflowAnchor = ""; }));
+    };
+    let lastY = window.scrollY, rest = 0;
+    window.addEventListener("scroll", () => {
+      const up = window.scrollY < lastY;
+      lastY = window.scrollY;
+      clearTimeout(rest);
+      if (up) putAway(); else rest = window.setTimeout(putAway, 150);
+    }, { passive: true });
   }
 
   // ── Burger toggle ──────────────────────────────────────────
