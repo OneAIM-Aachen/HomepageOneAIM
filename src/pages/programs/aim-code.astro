@@ -9,39 +9,16 @@
 //   ① Hero            – light blue band, photo on the right, CTAs
 //   ② Why AIM Code    – heading + 94% statistic + four benefit cards
 //   ③ Our courses     – AIM DataLab (Beginner) / AIM CodeLab (Advanced)
-//   ④ Registrations   – ONE card per location, automatically from
-//                       applications.ts (program "aim-code")
 //
-// Registration cards like on the Connect page: create a new round with
-// program: "aim-code" in applications.ts → it appears here
-// automatically (open / opens on … / in planning).
+// Registering: the button in the hero (ProgramApply) and "Apply" in the menu bar.
 
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import { getCityName, getOpenApplications } from "../../data/applications";
-import ApplicationCard from "../../components/ApplicationCard.astro";
-import { cities } from "../../data/cityData";
-import {
-  getApplicationFor,
-  getStatus,
-  getTermLabel,
-} from "../../data/applications";
+import ProgramApply from "../../components/ProgramApply.astro";
 import { liveContent } from "../../data/liveContent";
 
 // Created when opened, with the rounds published in the team area
 export const prerender = false;
 await liveContent(Astro);
-
-// Exactly one open round: the first button opens its form, otherwise it jumps to the cities
-const openRounds = getOpenApplications(undefined, "aim-code");
-const single = openRounds.length === 1 ? openRounds[0] : undefined;
-
-const dateFmt = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric", month: "long", year: "numeric",
-});
-const shortFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long" });
-
-type CardState = "open" | "upcoming" | "planned";
-
 ---
 
 <BaseLayout
@@ -64,7 +41,7 @@ type CardState = "open" | "upcoming" | "planned";
               your city's chapter.
             </p>
             <div class="acd__hero-actions">
-              <a class="acd__btn" href={single?.applyUrl ?? "#register"}>{single ? `Register in ${getCityName(single.city)}` : "Join the next course"}</a>
+              <ProgramApply program="aim-code" verb="Register" class="acd__btn" />
               <a class="acd__btn acd__btn--ghost" href="#courses">Our courses ↓</a>
             </div>
           </div>
@@ -148,23 +125,6 @@ type CardState = "open" | "upcoming" | "planned";
                 <span>Predictive models</span>
               </div>
             </div>
-          </div>
-        </section>
-
-        <!-- ④ Registrations – automatically from applications.ts -->
-        <section class="acd__register" id="register" aria-labelledby="acd-register">
-          <div class="acd__register-head">
-            <p class="acd__overline">Open registrations</p>
-            <h2 id="acd-register" class="acd__h2 acd__h2--blue">Join a course in your city</h2>
-            <p class="acd__register-sub">
-              AIM Code runs locally: each chapter organizes its own courses and
-              registration.
-            </p>
-          </div>
-          <div class="acd__register-grid">
-            {cities.map(city => (
-              <ApplicationCard city={city.slug} cityName={city.displayName} program="aim-code" ctaVerb="Register" />
-            ))}
           </div>
         </section>
 
@@ -406,74 +366,12 @@ type CardState = "open" | "upcoming" | "planned";
     white-space:   nowrap;
   }
 
-  /* ── ④ Registrations ──────────────────────────────────────── */
-  .acd__register {
-    background:        #EDF2FF;
-    padding:           clamp(var(--space-10, 40px), 5vw, 72px) clamp(var(--space-6), 5vw, 72px);
-    display:           flex;
-    flex-direction:    column;
-    gap:               var(--space-8);
-    scroll-margin-top: calc(var(--header-height) + var(--space-4));
-  }
-
-  .acd__register-head { display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
-
-  .acd__register-sub { font-size: 15px; line-height: 1.6; color: #232ACF; }
-
-  .acd__register-grid {
-    display:               grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap:                   20px;
-  }
-
-  .acd__city {
-    background:     var(--color-bg-surface);
-    border-radius:  20px;
-    padding:        32px 28px;
-    display:        flex;
-    flex-direction: column;
-    gap:            14px;
-  }
-
-  .acd__city--planned {
-    background: transparent;
-    border:     2px dashed #C4CBD9;
-  }
-
-  .acd__city-top {
-    display:         flex;
-    justify-content: space-between;
-    align-items:     center;
-    gap:             8px;
-    flex-wrap:       wrap;
-  }
-
-  .acd__city-name { font-size: 21px; font-weight: 800; color: var(--color-brand-blue); }
-
-  .acd__city--planned .acd__city-name { color: #98A1B4; }
-
-  .acd__city-badge {
-    font-size:     12px;
-    font-weight:   800;
-    padding:       4px 12px;
-    border-radius: var(--radius-pill);
-    white-space:   nowrap;
-  }
-
-  .acd__city-badge--open     { background: #EDF2FF; color: var(--color-brand-blue); }
-  .acd__city-badge--upcoming { background: #fff; color: var(--color-accent-purple); border: 1px solid #E0CCF9; }
-  .acd__city-badge--planned  { background: #EEF1F7; color: #98A1B4; }
-
-  .acd__city-line { font-size: 14px; line-height: 1.6; color: var(--color-text-body); }
-
-  .acd__city--planned .acd__city-line { color: #98A1B4; }
-
   /* ── Responsive ───────────────────────────────────────────── */
   @media (max-width: 960px) {
     .acd__hero { grid-template-columns: minmax(0, 1fr); }
     .acd__hero-img { height: 260px; }
     .acd__why-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .acd__course-grid, .acd__register-grid { grid-template-columns: minmax(0, 1fr); }
+    .acd__course-grid { grid-template-columns: minmax(0, 1fr); }
   }
 
   @media (max-width: 560px) {

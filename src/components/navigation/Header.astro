@@ -524,6 +524,12 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
   // Closes on a click beside it, and after choosing a line (form or pop-up)
   document.addEventListener("click", event => {
     const target = event.target as Element;
+    // Other "Apply" buttons (ProgramApply) drop it down as well
+    if (applyPanel && target.closest("[data-open-banner]")) {
+      event.preventDefault();
+      setPanel(true);
+      return;
+    }
     if (!applyToggle?.contains(target) && (!applyPanel?.contains(target) || target.closest("a"))) setPanel(false);
   });
 

@@ -12,34 +12,18 @@
 //                       below; changes only on click (no auto-rotation)
 //                       The AIMcubate box (pillar 01) also holds the batch
 //                       roadmap: phases with milestones (`roadmap`)
-//   ④ Applications    – ONE card per location from applications.ts
-//                       (taken over from the old AIM Innovate page)
-//   ⑤ FAQ             – AIMcubate questions, accordion in the style of the
+//   ④ FAQ             – AIMcubate questions, accordion in the style of the
 //                       AIM Connect page (aim-connect.astro, "acp__faq")
-//   ⑥ News            – latest posts with programs: ["aim-innovate"]
+//   ⑤ News            – latest posts with programs: ["aim-innovate"]
 
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import { getOpenApplications } from "../../data/applications";
-import ApplicationCard from "../../components/ApplicationCard.astro";
-import { cities } from "../../data/cityData";
+import ProgramApply from "../../components/ProgramApply.astro";
 import { getNewsByProgram } from "../../data/newsData";
-import {
-  getApplicationFor,
-  getStatus,
-  getTermLabel,
-} from "../../data/applications";
 import { liveContent } from "../../data/liveContent";
 
 // Created when opened, with the rounds published in the team area
 export const prerender = false;
 await liveContent(Astro);
-
-const openRounds = getOpenApplications(undefined, "aim-innovate");
-
-const dateFmt = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric", month: "long", year: "numeric",
-});
-const shortFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long" });
 
 // ── Capability Building: the skills (photos = weekly photos of the old program) ──
 const skills = [
@@ -150,8 +134,7 @@ const faqs: { q: string; a: string }[] = [
               startup. The extension of two successful AIM Innovate batches.
             </p>
             <div class="acv__hero-actions">
-              <!-- One open round: its form; otherwise the cards below -->
-              <a class="acv__btn" href={openRounds.length === 1 ? openRounds[0].applyUrl : "#apply"}>Apply now!</a>
+              <ProgramApply program="aim-innovate" class="acv__btn" />
               <!-- Opens the "Start-up Incubation" pillar (AIMcubate, "From idea
                    to venture") and scrolls to it, see the script below. -->
               <a class="acv__btn acv__btn--secondary" href="#incubation" data-open-pillar="0">How it works</a>
@@ -391,24 +374,7 @@ const faqs: { q: string; a: string }[] = [
           </div>
         </section>
 
-        <!-- ④ Applications – taken over from the old AIM Innovate page -->
-        <section class="acv__apply" id="apply" aria-labelledby="acv-apply">
-          <div class="acv__apply-head">
-            <p class="acv__overline">Open applications</p>
-            <h2 id="acv-apply" class="acv__h2 acv__h2--blue">Apply in your city</h2>
-            <p class="acv__apply-sub">
-              The AIM Innovate Impact Hub currently runs in Munich, organized by
-              the Munich chapter.
-            </p>
-          </div>
-          <div class="acv__apply-grid">
-            {cities.filter(c => c.showInnovate).map(city => (
-              <ApplicationCard city={city.slug} cityName={city.displayName} program="aim-innovate" directApply />
-            ))}
-          </div>
-        </section>
-
-        <!-- ⑤ FAQ – same accordion as on the AIM Connect page -->
+        <!-- ④ FAQ – same accordion as on the AIM Connect page -->
         <section class="acv__faq" aria-labelledby="acv-faq">
           <div class="acv__faq-head">
             <p class="acv__overline">FAQ</p>
@@ -427,7 +393,7 @@ const faqs: { q: string; a: string }[] = [
           </div>
         </section>
 
-        <!-- ⑥ News – automatically from newsData.ts (programs: ["aim-innovate"]) -->
+        <!-- ⑤ News – automatically from newsData.ts (programs: ["aim-innovate"]) -->
         <section class="acv__news" aria-labelledby="acv-news">
           <div class="acv__news-head">
             <div>
@@ -1008,49 +974,7 @@ const faqs: { q: string; a: string }[] = [
 
   .acv__phase-pill--winner { background: #232ACF; color: #fff; padding: 5px 16px; }
 
-  /* ── ④ Applications ───────────────────────────────────────── */
-  .acv__apply {
-    background:        #EDF2FF;
-    padding:           clamp(var(--space-10, 40px), 5vw, 72px) clamp(var(--space-6), 5vw, 72px);
-    display:           flex;
-    flex-direction:    column;
-    gap:               var(--space-8);
-    scroll-margin-top: calc(var(--header-height) + var(--space-4));
-  }
-
-  .acv__apply-head { display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
-  .acv__apply-sub  { font-size: 15px; line-height: 1.6; color: #232ACF; }
-
-  .acv__apply-grid {
-    display:               grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap:                   20px;
-  }
-
-  .acv__city {
-    background:     var(--color-bg-surface);
-    border-radius:  20px;
-    padding:        32px 28px;
-    display:        flex;
-    flex-direction: column;
-    gap:            14px;
-  }
-
-  .acv__city--planned { background: transparent; border: 2px dashed #C4CBD9; }
-
-  .acv__city-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .acv__city-name { font-size: 21px; font-weight: 800; color: var(--color-brand-blue); }
-  .acv__city--planned .acv__city-name { color: #98A1B4; }
-
-  .acv__city-badge { font-size: 12px; font-weight: 800; padding: 4px 12px; border-radius: var(--radius-pill); white-space: nowrap; }
-  .acv__city-badge--open     { background: #EDF2FF; color: var(--color-brand-blue); }
-  .acv__city-badge--upcoming { background: #fff; color: var(--color-accent-purple); border: 1px solid #E0CCF9; }
-  .acv__city-badge--planned  { background: #EEF1F7; color: #98A1B4; }
-
-  .acv__city-line { font-size: 14px; line-height: 1.6; color: var(--color-text-body); }
-  .acv__city--planned .acv__city-line { color: #98A1B4; }
-
-  /* ── ⑤ FAQ (styles as on the AIM Connect page) ────────────── */
+  /* ── ④ FAQ (styles as on the AIM Connect page) ────────────── */
   .acv__faq {
     padding:        clamp(var(--space-10, 40px), 5vw, 72px) clamp(var(--space-6), 5vw, 72px);
     display:        flex;
@@ -1119,7 +1043,7 @@ const faqs: { q: string; a: string }[] = [
     padding:     0 4px 20px;
   }
 
-  /* ── ⑥ News ───────────────────────────────────────────────── */
+  /* ── ⑤ News ───────────────────────────────────────────────── */
   .acv__news {
     padding:        clamp(var(--space-10, 40px), 5vw, 72px) clamp(var(--space-6), 5vw, 72px);
     display:        flex;
@@ -1180,7 +1104,6 @@ const faqs: { q: string; a: string }[] = [
     .acv__pillar,
     .acv__detail { grid-column: auto; grid-row: auto; }
     .acv__skill-detail { grid-template-columns: minmax(0, 1fr); }
-    .acv__apply-grid { grid-template-columns: minmax(0, 1fr); }
     .acv__phases { grid-template-columns: minmax(0, 1fr); gap: var(--space-10, 40px); }
     .acv__phase--col-1, .acv__phase--col-2, .acv__phase--col-3,
     .acv__phase-detail { grid-column: auto; grid-row: auto; }

@@ -4,7 +4,8 @@
 // Banner with everything that is on: at the very top of the homepage, and on every page
 // behind the "Apply" button in the menu bar (Header). Filled by itself. One line each, city first:
 //   • Programs – all open rounds (nearest deadline first; the line opens the form),
-//                then the announced ones ("Tell me": reminder by email)
+//                then the announced ones ("Tell me": reminder by email);
+//                "Info" next to the name leads to the program page
 //   • Events   – the upcoming events (the line opens the sign-up)
 // Up to MAX lines per side, the rest behind "+ 2 more". With only one side it takes
 // the full width; with neither the bar is left out.
@@ -22,11 +23,11 @@ const short = (iso: string) => fmt.format(new Date(iso)).replace("Sept", "Sep");
 const programs = [
   ...getOpenApplications().map(r => ({
     city: getCityName(r.city), title: getProgramName(r), date: r.deadline ? `until ${short(r.deadline)}` : "open now",
-    action: "Apply", attrs: { href: r.applyUrl },
+    info: `/programs/${r.program}`, action: "Apply", attrs: { href: r.applyUrl },
   })),
   ...getUpcomingApplications().map(r => ({
     city: getCityName(r.city), title: getProgramName(r), date: `opens ${short(r.opensAt)}`,
-    action: "Tell me", attrs: {
+    info: `/programs/${r.program}`, action: "Tell me", attrs: {
       href: `/${r.city}`, "data-alert-city": r.city, "data-alert-program": r.program,
       "data-title": `${getProgramName(r)} in ${getCityName(r.city)}`,
     },
@@ -34,7 +35,7 @@ const programs = [
 ];
 
 const events = getUpcomingEvents().map(e => ({
-  city: getEventCity(e), title: e.title,
+  city: getEventCity(e), title: e.title, info: undefined,
   date: e.dateLabel ?? (e.endDate && e.endDate !== e.date ? getEventDateLabel(e).replace(/ \d{4}/g, "") : short(e.date)),
   action: e.signup || e.registerUrl ? "Sign up" : "Details",
   attrs: e.signup ? { href: `/events#signup-${e.id}`, ...signupAttributes(e) }
@@ -56,13 +57,14 @@ const groups = [
           <span class:list={["whats-on__label", `whats-on__label--${g.kind}`]}>{g.rows.length > 1 ? g.many : g.one}</span>
           <ul class="whats-on__list">
             {g.rows.slice(0, MAX).map(r => (
-              <li>
-                <a class="whats-on__item" {...r.attrs}>
-                  <strong class="whats-on__city">{r.city}</strong>
-                  <span class="whats-on__title">{r.title}</span>
-                  <span class="whats-on__date">{r.date}</span>
-                  <span class="whats-on__action">{r.action} <span class="whats-on__arrow" aria-hidden="true">→</span></span>
-                </a>
+              <li class="whats-on__item">
+                <strong class="whats-on__city">{r.city}</strong>
+                <span class="whats-on__title">
+                  <span class="whats-on__name">{r.title}</span>
+                  {r.info && <a class="whats-on__info" href={r.info} aria-label={`About ${r.title}`}>Info</a>}
+                </span>
+                <span class="whats-on__date">{r.date}</span>
+                <a class="whats-on__action" {...r.attrs} aria-label={`${r.action}: ${r.title}, ${r.city}`}>{r.action} <span class="whats-on__arrow" aria-hidden="true">→</span></a>
               </li>
             ))}
             {g.rows.length > MAX && <li><a class="whats-on__more" href={g.all}>+ {g.rows.length - MAX} more</a></li>}
@@ -98,6 +100,7 @@ const groups = [
   .whats-on__list { flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; }
 
   .whats-on__item {
+    position:              relative;
     display:               grid;
     grid-template-columns: 86px minmax(0, 1fr) auto 78px;
     align-items:           baseline;
@@ -106,20 +109,23 @@ const groups = [
     color:                 #fff;
     font-size:             14px;
     line-height:           20px;
-    text-decoration:       none;
   }
-  li + li .whats-on__item { border-top: 1px solid rgba(255, 255, 255, 0.16); }
+  .whats-on__item + .whats-on__item { border-top: 1px solid rgba(255, 255, 255, 0.16); }
 
   .whats-on__city   { font-weight: 800; }
-  .whats-on__title  { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .whats-on__title  { display: flex; align-items: baseline; gap: 10px; min-width: 0; font-weight: 600; }
+  .whats-on__name   { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Above the action link, which covers the whole line */
+  .whats-on__info   { position: relative; z-index: 1; color: #fff; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+  .whats-on__info::after { content: ""; position: absolute; inset: -8px -10px; }
   .whats-on__date   { font-size: 13px; white-space: nowrap; opacity: 0.9; }
-  .whats-on__action { font-size: 13px; font-weight: 800; white-space: nowrap; text-align: right; }
+  .whats-on__action { color: #fff; font-size: 13px; font-weight: 800; white-space: nowrap; text-align: right; text-decoration: none; }
+  .whats-on__action::after { content: ""; position: absolute; inset: 0; }
   .whats-on__arrow  { display: inline-block; transition: transform var(--transition-fast); }
 
-  .whats-on__item:hover { text-decoration: none; }
   .whats-on__item:hover .whats-on__action { text-decoration: underline; text-underline-offset: 3px; }
   .whats-on__item:hover .whats-on__arrow { transform: translateX(3px); }
-  .whats-on__item:focus-visible, .whats-on__more:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .whats-on a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
   .whats-on__more { display: inline-block; padding-block: 4px; color: #fff; font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 

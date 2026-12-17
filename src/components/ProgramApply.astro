@@ -1,0 +1,44 @@
+---
+// src/components/ProgramApply.astro
+// Main button of a program page, by what is open for this program:
+//   one city      → "Apply in Aachen", opens the form
+//   several       → "Apply now", drops the banner down from the menu bar
+//   nothing       → "Tell me when it opens", with a choice of city
+// Below it, while some cities are open: the reminder for the other ones.
+// `class` is the page's button style.
+
+import { cities } from "../data/cityData";
+import { getApplyLink, getCityName, getOpenApplications } from "../data/applications";
+import { getProgram } from "../data/programs";
+
+interface Props { program: string; verb?: string; class?: string }
+const { program, verb = "Apply", class: className, ...rest } = Astro.props;
+
+const open = getOpenApplications(undefined, program);
+// Cities that run the program and have nothing open
+const closed = cities.filter(c =>
+  !open.some(a => a.city === c.slug)
+  && (program !== "aim-innovate" || c.showInnovate)
+  && (program !== "aim-code" || c.showCode !== false));
+const alert = {
+  "data-alert-cities": closed.map(c => c.slug).join(" "),
+  "data-alert-program": program,
+  "data-title": getProgram(program)?.name,
+};
+---
+
+{open.length === 1 && <a class={className} {...rest} href={open[0].applyUrl}>{verb} in {getCityName(open[0].city)}</a>}
+{open.length > 1 && <a class={className} {...rest} href={getApplyLink(program)} data-open-banner>{verb} now</a>}
+{open.length === 0 && <button type="button" class={className} {...rest} {...alert}>Tell me when it opens</button>}
+{open.length > 0 && closed.length > 0 && (
+  <p class="program-apply__other">Other city? <button type="button" {...alert}>Tell me when it opens</button></p>
+)}
+
+<style>
+  button { border: 0; cursor: pointer; font-family: inherit; }
+  .program-apply__other { order: 1; flex-basis: 100%; font-size: 14px; color: #232ACF; }
+  .program-apply__other button {
+    padding: 4px 0; background: none; color: inherit; font-size: inherit; font-weight: 700;
+    text-decoration: underline; text-underline-offset: 3px;
+  }
+</style>

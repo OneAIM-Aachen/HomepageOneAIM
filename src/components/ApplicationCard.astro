@@ -1,16 +1,13 @@
 ---
 // src/components/ApplicationCard.astro
 //
-// THE standard application card – same design as the card in the top-right
-// corner of the city-page heroes (CityBlueprint): status dot, title,
-// data rows, button. Open round: the button opens the form. Announced or none:
-// "Tell me when it opens" (SignupDialog). Used in the "Apply in your city" grids of the
-// program pages; the data comes from applications.ts.
+// Card at the top right of the city pages (CityBlueprint): the city's open round with
+// its dates, or a list while several are open; the button opens the form. Announced
+// or none: "Tell me when it opens" (SignupDialog). Data: applications.ts.
 
 import type { CitySlug } from "../data/cityData";
 import type { Application } from "../data/applications";
 import {
-  getApplicationFor,
   getDeadlineLabel,
   getFeaturedApplication,
   getOpenApplications,
@@ -18,64 +15,31 @@ import {
   getStatus,
   getTermLabel,
 } from "../data/applications";
-import { getProgram } from "../data/programs";
 
 interface Props {
   city: CitySlug;
-  /** Display name, e.g. "Munich" – used for the button text */
+  /** Display name, e.g. "Munich" */
   cityName: string;
-  /**
-   * Program slug from programs.ts, e.g. "aim-connect".
-   * Omit it to use the city's featured round (city-page hero).
-   */
-  program?: string;
-  /** Button verb while a round is open (default: "Apply" → "Apply now") */
-  ctaVerb?: string;
-  /** "hero" = strong shadow for the card sitting on the hero photo */
-  variant?: "hero";
-  /**
-   * true = while the round is open, the card shows
-   * "Application open until <date>" above it instead of the date rows.
-   * Used on the AIM Innovate page.
-   */
-  directApply?: boolean;
 }
 
-const { city, cityName, program, ctaVerb = "Apply", variant, directApply = false } = Astro.props as Props;
-
-// Long date with ordinal, e.g. "1st November 2026" (for directApply)
-const ordinal = (n: number) =>
-  n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th");
-const longDate = (iso: string) => {
-  const d = new Date(`${iso}T00:00:00`);
-  return `${ordinal(d.getDate())} ${new Intl.DateTimeFormat("en-GB", { month: "long" }).format(d)} ${d.getFullYear()}`;
-};
+const { city, cityName } = Astro.props;
 
 // Short form without the year ("1 Sep") – the semester is in the card
 // title; en-GB abbreviates September as "Sept", so normalize to 3 letters.
 const shortDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 const dateFmt = { format: (x: Date) => shortDate.format(x).replace("Sept", "Sep") };
 
-const app    = program ? getApplicationFor(city, program) : getFeaturedApplication(city);
+const app    = getFeaturedApplication(city);
 const status = app ? getStatus(app) : undefined;
-// Open round: the button opens the form. Announced round: "More info" jumps to the
-// semester timeline on the city page. When the card is already on that page (hero),
-// use only the hash – otherwise the path change (/munich vs. /munich/) forces a reload.
-const prog = program ?? app?.program;
-const onOwnPage = Astro.url.pathname.replace(/\/$/, "") === `/${city}`;
-const infoAnchor = prog ? `${onOwnPage ? "" : `/${city}`}#${prog}-timeline` : "/contact";
-
-// Compact version with just the deadline line
-const direct = Boolean(directApply && status === "open");
 
 // Open round with a deadline time ("12:00"): instead of the
 // "Application deadline" row the card says "Application open until 6 November 12:00".
 const untilLine = Boolean(app && status === "open" && app.deadline && app.deadlineTime);
 
-// City-page hero with SEVERAL open rounds: instead of the single card a compact
+// SEVERAL open rounds: instead of the single card a compact
 // list, one line per round with its own button (at most 3, the rest in the
 // program panel below). With one open round the card stays as it is.
-const openRounds = variant === "hero" && !program ? getOpenApplications(city) : [];
+const openRounds = getOpenApplications(city);
 const multi = openRounds.length > 1;
 const MAX_ROWS = 3;
 const sameTerm = openRounds.every(a => getTermLabel(a) === getTermLabel(openRounds[0]!));
@@ -88,13 +52,9 @@ const card = app
   ? {
       status,
       statusLabel: status === "open" ? "Applications open" : "Applications not yet open",
-      // On the city page (hero) the city is redundant as the headline:
-      // there the program is large and the city sits in the subline.
-      title:       variant === "hero" ? getProgramName(app) : cityName,
-      subtitle:    variant === "hero"
-        ? `${cityName} · ${getTermLabel(app)}`
-        : `${getProgramName(app)} · ${getTermLabel(app)}`,
-      rows: direct ? [] : [
+      title:    getProgramName(app),
+      subtitle: `${cityName} · ${getTermLabel(app)}`,
+      rows: [
         ...(status !== "open"
           ? [{ label: "Applications open", value: dateFmt.format(new Date(app.opensAt)) }]
           : []),
@@ -103,9 +63,7 @@ const card = app
         ...(app.spots    ? [{ label: "Spots", value: String(app.spots) }] : []),
       ],
       note:     undefined,
-      deadlineLine: direct && app.deadline
-        ? `Application open until ${longDate(app.deadline)}${app.deadlineTime ? `, ${app.deadlineTime}` : ""}`
-        : untilLine
+      deadlineLine: untilLine
           // non-breaking spaces: "6 November 12:00" never splits across lines
           ? `Application open until ${getDeadlineLabel(app).replace(/ /g, "\u00A0")}`
           : undefined,
@@ -114,8 +72,8 @@ const card = app
   : {
       status: "upcoming" as const,
       statusLabel: "No open applications",
-      title: variant === "hero" ? "New applications opening soon" : cityName,
-      subtitle: variant === "hero" ? cityName : "New applications opening soon",
+      title: "New applications opening soon",
+      subtitle: cityName,
       rows: [],
       note: "The dates of the next round are not set yet.",
       deadlineLine: undefined,
@@ -124,7 +82,7 @@ const card = app
 ---
 
 {multi ? (
-<div class="appc appc--hero">
+<div class="appc">
   <div class="appc__status appc__status--open">
     <span class="appc__dot" aria-hidden="true"></span>
     <span>{openRounds.length} applications open</span>
@@ -134,7 +92,7 @@ const card = app
     {openRounds.slice(0, MAX_ROWS).map(a => (
       <li class="appc__item">
         <div class="appc__item-text">
-          <strong>{getProgramName(a)}</strong>
+          <a class="appc__name" href={`/programs/${a.program}`}>{getProgramName(a)}</a>
           <span>{roundLine(a)}</span>
         </div>
         <a class="appc__btn appc__btn--sm" href={a.applyUrl} aria-label={`Apply for ${getProgramName(a)}`}>Apply</a>
@@ -147,7 +105,7 @@ const card = app
   <slot />
 </div>
 ) : (
-<div class={`appc ${variant === "hero" ? "appc--hero" : ""}`}>
+<div class="appc">
   <div class={`appc__status appc__status--${card.status}`}>
     <span class="appc__dot" aria-hidden="true"></span>
     <span>{card.statusLabel}</span>
@@ -167,24 +125,22 @@ const card = app
   {card.note && <p class="appc__note">{card.note}</p>}
   {card.deadlineLine && <p class="appc__deadline">{card.deadlineLine}</p>}
   {card.ctaHref
-    ? <a class="appc__btn" href={card.ctaHref}>{ctaVerb} now</a>
-    : <button type="button" class="appc__btn appc__btn--alert" data-alert-city={city} data-alert-program={prog}
-              data-title={`${prog ? getProgram(prog)?.name : "OneAIM programs"} in ${cityName}`}>Tell me when it opens</button>}
-  {app && status !== "open" && <a class="appc__more" href={infoAnchor}>More info</a>}
+    ? <a class="appc__btn" href={card.ctaHref}>Apply now</a>
+    : <button type="button" class="appc__btn appc__btn--alert" data-alert-city={city} data-alert-program={app?.program}
+              data-title={`${app ? getProgramName(app) : "OneAIM programs"} in ${cityName}`}>Tell me when it opens</button>}
+  {app && <a class="appc__more" href={`/programs/${app.program}`}>About {getProgramName(app)}</a>}
   <slot />
 </div>
 )}
 
 <style>
-  /* Mirror of the hero card (CityBlueprint .bp__app), just with a softer
-     shadow – on light surfaces the hero shadow feels too heavy. */
   .appc {
     display:        flex;
     flex-direction: column;
     gap:            14px;
     background:     var(--color-bg-surface);
     border-radius:  var(--radius-lg);
-    box-shadow:     0 8px 24px rgba(35, 42, 207, 0.10);
+    box-shadow:     0 20px 48px rgba(6, 10, 30, 0.35);
     padding:        clamp(var(--space-6), 2.5vw, 36px);
   }
 
@@ -267,11 +223,8 @@ const card = app
   }
   .appc__item:last-child { padding-bottom: 0; }
   .appc__item-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-  .appc__item-text strong { font-size: 17px; color: var(--color-brand-blue); }
+  .appc__name { font-size: 17px; font-weight: 700; color: var(--color-brand-blue); }
   .appc__item-text span { font-size: 13px; color: var(--color-text-muted); }
   .appc__btn--sm { margin-top: 0; flex-shrink: 0; font-size: 14px; padding: 8px 18px; }
   .appc__more { font-size: 13px; font-weight: 700; color: var(--color-brand-blue); }
-
-  /* On the city-page hero photo: same shadow as before */
-  .appc--hero { box-shadow: 0 20px 48px rgba(6, 10, 30, 0.35); }
 </style>

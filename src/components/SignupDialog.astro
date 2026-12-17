@@ -4,10 +4,13 @@
 //   • Event sign-up (name, email):      any button with data-signup-event="<slug>"
 //     (EventCard). The address …#signup-<slug> opens it directly, e.g. for Instagram.
 //   • "Tell me when it opens" (email):  any button with data-alert-city="aachen",
-//     optional data-alert-program="aim-code"
+//     optional data-alert-program="aim-code". With data-alert-cities="aachen munich"
+//     instead, people choose the city in the pop-up.
 // data-title / data-meta / data-text on the button fill the pop-up.
 // Saved by the database functions sign_up_for_event() and request_round_alert(),
 // which also send the confirmation email.
+
+import { cities } from "../data/cityData";
 ---
 
 <dialog class="sud" aria-labelledby="sud-title">
@@ -16,6 +19,13 @@
     <p class="sud__overline" data-overline></p>
     <h2 id="sud-title" class="sud__title" data-title></h2>
     <p class="sud__text" data-text></p>
+    <label class="sud__field" data-city-field>
+      <span>City</span>
+      <select name="city" required>
+        <option value="">Please choose</option>
+        {cities.map(c => <option value={c.slug}>{c.displayName}</option>)}
+      </select>
+    </label>
     <label class="sud__field" data-name-field>
       <span>Name</span>
       <input name="name" type="text" autocomplete="name" minlength="2" maxlength="80" required />
@@ -53,6 +63,7 @@
     const form = $<HTMLFormElement>("form");
     const submit = $<HTMLButtonElement>("[data-submit]");
     const nameInput = form.elements.namedItem("name") as HTMLInputElement;
+    const citySelect = form.elements.namedItem("city") as HTMLSelectElement;
     const emailInput = form.elements.namedItem("email") as HTMLInputElement;
     const error = $("[data-error]");
     const done = $("[data-done]");
@@ -66,6 +77,10 @@
       $("[data-text]").textContent = event
         ? el.dataset.text ?? ""
         : "Leave your email and we'll write to you as soon as applications open.";
+      const choice = event || el.dataset.alertCity ? [] : (el.dataset.alertCities ?? "").split(" ");
+      for (const o of citySelect.options) o.hidden = o.disabled = !!o.value && !choice.includes(o.value);
+      citySelect.value = choice.length === 1 ? choice[0] : "";
+      $("[data-city-field]").hidden = citySelect.disabled = choice.length < 2;
       $("[data-name-field]").hidden = !event;
       nameInput.disabled = !event;
       submit.textContent = event ? "Sign me up" : "Tell me";
@@ -75,11 +90,11 @@
       error.hidden = done.hidden = true;
       form.hidden = false;
       if (!dialog.open) dialog.showModal();
-      (event ? nameInput : emailInput).focus();
+      (event ? nameInput : choice.length > 1 ? citySelect : emailInput).focus();
     };
 
     document.addEventListener("click", e => {
-      const el = (e.target as Element).closest<HTMLElement>("[data-signup-event], [data-alert-city]");
+      const el = (e.target as Element).closest<HTMLElement>("[data-signup-event], [data-alert-city], [data-alert-cities]");
       if (el) { e.preventDefault(); open(el); }
     });
     // Close: ×, Done, or a click beside the pop-up
@@ -105,7 +120,7 @@
       const email = emailInput.value.trim();
       const [fn, body] = signupEvent
         ? ["sign_up_for_event", { p_event: signupEvent, p_name: nameInput.value, p_email: email }]
-        : ["request_round_alert", { p_location: alertCity, p_program: alertProgram || null, p_email: email }];
+        : ["request_round_alert", { p_location: alertCity ?? citySelect.value, p_program: alertProgram || null, p_email: email }];
       submit.disabled = true;
       error.hidden = true;
       try {
@@ -181,7 +196,9 @@
   .sud__text:empty { display: none; }
 
   .sud__field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 700; color: var(--color-text-heading); }
-  .sud__field input {
+  .sud__field input, .sud__field select {
+    background:    #fff;
+    color:         inherit;
     padding:       12px 14px;
     border:        1px solid #C9D3EA;
     border-radius: 12px;
@@ -189,7 +206,7 @@
     font-size:     16px;   /* below 16px iPhones zoom in */
     font-weight:   500;
   }
-  .sud__field input:focus-visible { outline: 2px solid var(--color-brand-blue); outline-offset: 1px; }
+  .sud__field input:focus-visible, .sud__field select:focus-visible { outline: 2px solid var(--color-brand-blue); outline-offset: 1px; }
 
   .sud__error { font-size: 14px; font-weight: 700; color: #C4162A; }
 
