@@ -767,7 +767,7 @@ ol.history { list-style: none; padding: 0; margin: 0; }
 .members__brand img { height: 28px; }
 .members__brand span { font-size: 12px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--color-accent-purple); }
 .members__nav { display: flex; gap: 4px; }
-.members__nav a { padding: 7px 12px; border-radius: var(--radius-pill); font-weight: 700; font-size: 14px; color: var(--color-text-body); text-decoration: none; }
+.members__nav a { white-space: nowrap; padding: 7px 12px; border-radius: var(--radius-pill); font-weight: 700; font-size: 14px; color: var(--color-text-body); text-decoration: none; }
 .members__nav a:hover { background: var(--p-blue-tint); }
 .members__nav a.is-active { background: var(--p-blue-tint); color: var(--color-brand-blue); }
 .members__me { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--color-text-heading); text-decoration: none; }
@@ -782,10 +782,12 @@ ol.history { list-style: none; padding: 0; margin: 0; }
 .member-card .avatar--lg { width: 72px; height: 72px; font-size: 22px; margin-bottom: 4px; }
 .member-card strong { color: var(--color-text-heading); }
 .member-card__study { color: var(--color-text-body); }
-@media (max-width: 640px) {
+@media (max-width: 860px) {
   .members__bar { flex-wrap: wrap; gap: 8px 12px; }
   .members__nav { order: 3; width: 100%; overflow-x: auto; }
   .members__me span:not(.avatar) { display: none; }
+}
+@media (max-width: 640px) {
   .member-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 }
 
@@ -798,7 +800,7 @@ ol.history { list-style: none; padding: 0; margin: 0; }
 .board { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; align-items: start; }
 @media (max-width: 640px) { .board { grid-template-columns: 1fr; } }
 .members__demo { margin-top: 0; padding: 6px 10px; font-size: 13px; }
-@media (max-width: 640px) { .members__demo span:last-child { display: none; } }
+@media (max-width: 860px) { .members__demo span:last-child { display: none; } }
 .members__me.is-active span:not(.avatar) { color: var(--color-brand-blue); }
 .chip-btn__count { margin-left: 4px; opacity: .65; font-weight: 700; }
 .chip-btn.is-active .chip-btn__count { opacity: .85; }
