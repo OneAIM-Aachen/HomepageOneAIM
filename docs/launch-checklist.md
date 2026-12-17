@@ -1,34 +1,51 @@
 # Launch checklist
 
+**Where we are (17 Dec 2026)**
+- The newest version is only committed locally on `branchLucas`, not pushed: Heidelberg, Events page, news/publications/partners from the team area, the bar at the top, Cloudflare images. `one-aim.org` still shows the old website.
+- **Before the next push: do 1.1.** The settings of both test sites already contain addresses that don't exist yet, so "Apply" and "Members network" links would break.
+- After the push: **Move images** (1.1b), then the full test (2).
+
 First make the test sites complete (parts 1–3), then switch to the real addresses
 (part 4). Details: `deployment.md`, `supabase-setup.md`.
 
 ## 1. Set up and decide
 
-### 1.1 Apply and network test sites (Netlify)
+### 1.1 Apply and network addresses of the test sites
+Decide between A and B. In both cases trigger a deploy on `oneaim-test` and `lambent-rolypoly-19b487` afterwards.
+
+**A. Without extra projects (recommended until the launch)**
+- [ ] `oneaim-test`: `PUBLIC_APPLY_URL` = `https://lambent-rolypoly-19b487.netlify.app/apply`, `PUBLIC_NETWORK_URL` = `https://lambent-rolypoly-19b487.netlify.app/network`.
+- [ ] `lambent-rolypoly-19b487`: **delete** `PUBLIC_APPLY_URL` and `PUBLIC_NETWORK_URL` (with them, links inside the portal would lose `/apply` and `/network`).
+- [ ] Supabase → `email_settings`: `apply_url` and `network_url` = the two addresses from the first step.
+
+**B. With two extra Netlify projects** (tests the separate addresses before the launch)
 1. Netlify → Add new project → Import from GitHub → `OneAIM-Aachen/HomepageOneAIM`.
 2. Branch `branchLucas`, base directory `deploy/apply`. Leave build command and publish directory as suggested (they come from `netlify.toml`).
 3. Environment variable `PORTAL_URL` = `https://lambent-rolypoly-19b487.netlify.app`. Deploy.
 4. Project name `oneaim-test-apply`.
 5. Repeat with base directory `deploy/network`, name `oneaim-test-network`.
 6. Cloudflare → R2 → bucket `oneaim-files` → Settings → CORS policy: add `https://oneaim-test-apply.netlify.app` to `AllowedOrigins` (otherwise CV uploads fail there).
-7. On the project `oneaim-test`: set `PUBLIC_TEAM_URL` = `https://lambent-rolypoly-19b487.netlify.app` (“Team portal” link in the footer). On the projects `lambent-rolypoly-19b487` and `oneaim-test`: set `PUBLIC_APPLY_URL` = `https://oneaim-test-apply.netlify.app` and `PUBLIC_NETWORK_URL` = `https://oneaim-test-network.netlify.app`. On lambent also check `PUBLIC_SITE_URL` = `https://oneaim-test.netlify.app` and `PUBLIC_TEAM_URL` = `https://lambent-rolypoly-19b487.netlify.app`. Then Deploys → Trigger deploy on both.
+7. (Already set on 17 Dec, only the deploys are missing.) On the project `oneaim-test`: set `PUBLIC_TEAM_URL` = `https://lambent-rolypoly-19b487.netlify.app` (“Team portal” link in the footer). On the projects `lambent-rolypoly-19b487` and `oneaim-test`: set `PUBLIC_APPLY_URL` = `https://oneaim-test-apply.netlify.app` and `PUBLIC_NETWORK_URL` = `https://oneaim-test-network.netlify.app`. On lambent also check `PUBLIC_SITE_URL` = `https://oneaim-test.netlify.app` and `PUBLIC_TEAM_URL` = `https://lambent-rolypoly-19b487.netlify.app`. Then Deploys → Trigger deploy on both.
 8. Supabase → Table Editor → `email_settings`: `apply_url` and `network_url` = the same two addresses.
 
 ### 1.1b Website images on Cloudflare
-- [ ] Public bucket `oneaim-public`: steps in `supabase-setup.md`, section “Cloudflare R2: public bucket for website images”.
-- [ ] Team area → Website → **Move images**. Afterwards the files in `public/images/team`, `news`, `events`, `publications` and the partner logos that `cityData.ts` doesn't use can be deleted from the repository (only once the **live** site runs the new version: it still uses them).
+- [x] Public bucket exists, its address and the Supabase secrets are set.
+- [ ] Check: the API token also covers `oneaim-public` (Object Read & Write), and the bucket has the same CORS policy as `oneaim-files`. Steps in `supabase-setup.md`, section “Cloudflare R2: public bucket for website images”.
+- [ ] After the push: team area → Website → **Move images** (145 images). Afterwards the files in `public/images/team`, `news`, `events`, `publications` and the partner logos that `cityData.ts` doesn't use can be deleted from the repository (only once the **live** site runs the new version: it still uses them).
 
 ### 1.1c Heidelberg
-- [ ] Complete the entry in `src/data/cityData.ts`: own photo, partners when there are some. Team members are added in the portal. The page is shown as soon as this version is online.
+- [ ] Optional: ask the university whether its logo may be used.
+- [ ] Complete the entry in `src/data/cityData.ts`: own photo (now one from Frankfurt), partners when there are some. Team members are added in the portal. The page is shown as soon as this version is online.
 - [ ] Before launch: postal address of the responsible person in the imprint section "Heidelberg" (the rest is there) and Heidelberg in section 5 of the privacy policy.
 - [ ] Once OneAIM Heidelberg e.V. is in the register: full name, board, register court and number in the imprint.
 
 ### 1.2 Supabase
-- [ ] Authentication → Sign In / Providers → "Allow new users to sign up" **off**.
+- [x] Authentication → Sign In / Providers → "Allow new users to sign up" **off**.
 - [ ] Backups: Organization → Billing → Pro plan, or a regular manual export.
 
 ### 1.3 Privacy
+- [ ] Section 5 says OneAIM e.V. alone is responsible for applications and the chapters act on its behalf. Every chapter is its own e.V.: is that what was agreed? If not, change the text.
+- [ ] Decide whether network members may see each other's email address and phone number (they do now).
 - [ ] The board reads and approves `/datenschutz` and the consent text on the application form. Both are drafts.
 - [ ] Data processing agreements (AVV/DPA) exist with Netlify, Supabase, Cloudflare and Brevo. The policy says so.
 - [ ] People accepted before the new consent text: tell them their profile is visible to other members, or hide their contact details until they agree.
