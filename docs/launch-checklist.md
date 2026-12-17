@@ -20,7 +20,7 @@ First make the test sites complete (parts 1–3), then switch to the real addres
 - [ ] Team area → Website → **Move images**. Afterwards the files in `public/images/team`, `news`, `events`, `publications` and the partner logos that `cityData.ts` doesn't use can be deleted from the repository (only once the **live** site runs the new version: it still uses them).
 
 ### 1.1c Heidelberg
-- [ ] Complete the draft in `src/data/cityData.ts` (texts, universities, Instagram, email), add it to the privacy policy and imprint, then switch it on: team area → Settings → Locations. Until then it is hidden.
+- [ ] Complete the draft in `src/data/cityData.ts` (texts, universities, Instagram, email), add it to the privacy policy and imprint. It is switched on (team area → Settings → Locations); if the details are still missing at launch, switch it off until they are there.
 
 ### 1.2 Supabase
 - [ ] Authentication → Sign In / Providers → "Allow new users to sign up" **off**.
@@ -38,7 +38,7 @@ First make the test sites complete (parts 1–3), then switch to the real addres
 - [ ] Team area → Settings → Emails: change the sender.
 
 ### 1.5 Content
-- [ ] AIM Connect Aachen SS 27: real or a test? Close or delete it if it's a test.
+- [ ] AIM Connect Aachen SS 27 is only a test (deadline 23 Dec 2026): use it for the full test in part 2, then delete it with its test applications before the launch.
 - [ ] "Coming soon" texts on `/participants` and `/programs/aim-innovate`: keep or replace.
 
 ## 2. Full test (with your own addresses only)

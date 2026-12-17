@@ -542,7 +542,7 @@ export const cityData: Record<CitySlug, CityData> = {
     instagramHref: "https://www.instagram.com/oneaim.frankfurt/",
     contactEmail:  "frankfurt@one-aim.org",
   },
-  // DRAFT, hidden on the website until switched on in the team area (Settings → Locations).
+  // DRAFT. Shown or hidden in the team area (Settings → Locations).
   // Still needed: founding story, universities with
   // logos, Instagram, email address, own photo for AIM Connect, first partners.
   heidelberg: {
