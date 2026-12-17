@@ -8,14 +8,19 @@
 // Bands:
 //   ① Hero            – light blue band, photo on the right, CTAs
 //   ② What it is
-//   ③ Upcoming events – automatically from eventsData.ts (date ≥ today),
+//   ③ Upcoming events – automatically from the team area (Website → Events) (date ≥ today),
 //                       otherwise empty state
-//   ④ Past events     – horizontally scrollable cards from eventsData.ts
+//   ④ Past events     – horizontally scrollable cards from the team area (Website → Events)
 //   ⑤ Never miss      – Instagram per location (cityData.ts) + LinkedIn
 
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { cities, cityData } from "../../data/cityData";
 import { getUpcomingEvents, getPastEvents, getEventDateLabel } from "../../data/eventsData";
+import { liveContent } from "../../data/liveContent";
+
+// Created when opened, with the content from the team area (see data/liveContent.ts)
+export const prerender = false;
+await liveContent(Astro);
 
 const upcoming = getUpcomingEvents();
 const past     = getPastEvents();
@@ -75,7 +80,7 @@ const linkedInHref = "https://www.linkedin.com/company/oneaimmunich";
           </p>
         </section>
 
-        <!-- ③ Upcoming events – automatically from eventsData.ts -->
+        <!-- ③ Upcoming events – automatically from the team area (Website → Events) -->
         <section class="ace__upcoming" id="upcoming" aria-labelledby="ace-upcoming">
           <div class="ace__section-head">
             <p class="ace__overline">Coming up</p>

@@ -1,0 +1,424 @@
+// Team portal: content of the main website. Write and edit news, publications,
+// events and partners; published entries show on one-aim.org by themselves.
+import { useEffect, useRef, useState } from "preact/hooks";
+import type { ComponentChildren } from "preact";
+import { TeamShell, PageHead } from "./TeamShell";
+import { TextEditor } from "./TextEditor";
+import { act, confirmDialog, Field, toast } from "../ui/Ui";
+import { IconExternal, IconPlus } from "../ui/Icons";
+import { areaHref } from "../../lib/areas";
+import { fmtDate } from "../../lib/fields";
+import { IMAGE_ACCEPT, imageStatus, imageUrl, moveImages, removeOldImage, uploadImage } from "../../lib/images";
+import {
+  deleteEntry, loadWebsite, movePartner, saveEntry, setPublished,
+  type Draft, type EventRow, type NewsRow, type PartnerRow, type PublicationRow, type Table, type WebsiteData,
+} from "../../lib/website";
+
+export default function WebsitePage() {
+  return <TeamShell active="website">{() => <Website />}</TeamShell>;
+}
+
+const TABS: { table: Table; label: string; one: string; note: string; page: (slug: string) => string }[] = [
+  { table: "website_news", label: "News", one: "news post", page: s => `/news/${s}`,
+    note: "The newest post is the big story on the news page. Posts also appear on the home page, and on the pages of the cities and programs you choose." },
+  { table: "website_publications", label: "Publications", one: "publication", page: s => `/publications/${s}`,
+    note: "Books, papers and course material. The newest one is highlighted at the top of the publications page." },
+  { table: "website_events", label: "Events", one: "event", page: () => "/programs/aim-educate",
+    note: "Open events on the AIM Educate page. Upcoming ones also appear on the city pages. After their date they move to “Past events” by themselves." },
+  { table: "website_partners", label: "Partners", one: "partner", page: () => "/partners",
+    note: "Partners and sponsors, in the order shown on the website." },
+];
+
+type Editing = { table: Table; id?: string };
+
+function Website() {
+  const [data, setData] = useState<WebsiteData | null>(null);
+  const [error, setError] = useState("");
+  const [table, setTable] = useState<Table>(() => {
+    const t = `website_${new URLSearchParams(location.search).get("tab")}`;
+    return TABS.some(x => x.table === t) ? t as Table : "website_news";
+  });
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [search, setSearch] = useState("");
+  const reload = async () => setData(await loadWebsite());
+  useEffect(() => { reload().catch(e => setError(e instanceof Error ? e.message : String(e))); }, []);
+
+  const tab = TABS.find(t => t.table === table)!;
+  const open = (t: Table) => {
+    setTable(t); setSearch("");
+    history.replaceState(null, "", `?tab=${t.replace("website_", "")}`);
+  };
+
+  if (error) return <div class="empty"><strong>Could not load the website content.</strong><br />{error}</div>;
+  if (!data) return <div class="loading" role="status" aria-label="Loading"><span /></div>;
+
+  if (editing) {
+    const close = () => { setEditing(null); window.scrollTo(0, 0); };
+    const props = { data, reload, close };
+    const find = <T extends { id: string }>(rows: T[]) => rows.find(r => r.id === editing.id);
+    return editing.table === "website_news" ? <NewsForm {...props} row={find(data.website_news)} />
+      : editing.table === "website_publications" ? <PublicationForm {...props} row={find(data.website_publications)} />
+      : editing.table === "website_events" ? <EventForm {...props} row={find(data.website_events)} />
+      : <PartnerForm {...props} row={find(data.website_partners)} />;
+  }
+
+  const cityName = (id: string) => data.locations.find(l => l.id === id)?.name ?? id;
+  const programName = (id: string) => data.programs.find(p => p.id === id)?.name ?? id;
+  const list = rowsFor(data, table, cityName, programName)
+    .filter(r => `${r.title} ${r.meta.join(" ")}`.toLowerCase().includes(search.trim().toLowerCase()));
+
+  return (
+    <div class="stack">
+      <PageHead overline="Website" title="Write and edit the website"
+        sub="News, publications, events and partners on one-aim.org. Changes show on the website within about 5 minutes."
+        actions={<>
+          <a class="btn btn--secondary" href={areaHref("site", tab.page("").replace(/\/$/, ""))} target="_blank" rel="noopener">View on website</a>
+          <button class="btn btn--primary" onClick={() => setEditing({ table })}><IconPlus width={18} />{tab.table === "website_news" ? "Write news" : `New ${tab.one}`}</button>
+        </>} />
+      <MoveImages onMoved={reload} />
+
+      <div class="tabs" role="tablist" style="margin-bottom:0">
+        {TABS.map(t => (
+          <button role="tab" aria-selected={t.table === table} class={`tab ${t.table === table ? "is-active" : ""}`} onClick={() => open(t.table)}>
+            {t.label}<span class="count">{data[t.table].length}</span>
+          </button>
+        ))}
+      </div>
+      <p class="muted small">{tab.note} The team list is edited in the <a href="/team">team overview</a>.</p>
+      {data[table].length > 8 && <input class="input" type="search" style="max-width:340px" placeholder="Search…" aria-label="Search" value={search} onInput={e => setSearch(e.currentTarget.value)} />}
+
+      {list.length === 0 && <div class="empty">{search ? "Nothing found." : "Nothing here yet."}</div>}
+      <ul class="web-list">
+        {list.map(r => (
+          <li key={r.id}>
+            <button class="web-row" onClick={() => setEditing({ table, id: r.id })}>
+              <span class={`web-thumb ${table === "website_partners" ? "web-thumb--logo" : ""}`}>{r.image && <img src={imageUrl(r.image)} alt="" loading="lazy" />}</span>
+              <span class="web-row__text"><strong>{r.title}</strong><span class="muted small">{r.meta.filter(Boolean).join(" · ")}</span></span>
+              <span class={`chip chip--dot ${r.published ? "chip--green" : "chip--gray"}`}>{r.published ? "Published" : "Draft"}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function rowsFor(data: WebsiteData, table: Table, city: (id: string) => string, program: (id: string) => string) {
+  switch (table) {
+    case "website_news": return data.website_news.map(n => ({ id: n.id, title: n.title, image: n.image_url, published: n.published, meta: [fmtDate(n.date), ...n.cities.map(city), ...n.programs.map(program)] }));
+    case "website_publications": return data.website_publications.map(p => ({ id: p.id, title: p.title, image: p.image_url, published: p.published, meta: [String(p.year), p.kind ?? "", p.authors.join(", ")] }));
+    case "website_events": return data.website_events.map(e => ({ id: e.id, title: e.title, image: e.image_url, published: e.published, meta: [e.date_label ?? fmtDate(e.date), e.city ? city(e.city) : "All cities"] }));
+    case "website_partners": return data.website_partners.map((p, i) => ({ id: p.id, title: p.name, image: p.logo_url, published: p.published, meta: [`${i + 1}.`, p.type === "sponsor" ? "Sponsor" : "Partner", p.on_landing ? "On the home page" : ""] }));
+  }
+}
+
+/** One-time step after the Cloudflare image storage is set up; disappears when everything is moved */
+function MoveImages({ onMoved }: { onMoved: () => Promise<void> }) {
+  const [left, setLeft] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string[]>([]);
+  useEffect(() => { imageStatus().then(s => setLeft(s.configured ? s.elsewhere : 0)).catch(() => undefined); }, []);
+  if (!left) return null;
+  const run = () => act(async () => {
+    setBusy(true);
+    try {
+      for (let rest = left; rest > 0;) {
+        const r = await moveImages();
+        setLeft(r.remaining); setFailed(r.failed); rest = r.remaining;
+        if (!r.moved) break;
+      }
+      await onMoved();
+    } finally { setBusy(false); }
+  });
+  return (
+    <div class="card card--tint stack-s">
+      <div class="row">
+        <div style="flex:1;min-width:220px"><strong>{left} images are not on Cloudflare yet.</strong><br /><span class="small">Move them once; the website keeps showing them the whole time.</span></div>
+        <button class="btn btn--primary btn--sm" disabled={busy} onClick={run}>{busy ? `Moving… ${left} left` : "Move images"}</button>
+      </div>
+      {failed.map(f => <span class="small" style="color:var(--p-red)">{f}</span>)}
+    </div>
+  );
+}
+
+// ── Editors ──────────────────────────────────────────────────────────────
+
+interface FormProps<R> { data: WebsiteData; row?: R; reload: () => Promise<void>; close: () => void }
+
+const linkProblem = (v: string | null) => (v?.trim() && !/^https?:\/\/[^\s]+\.[^\s]+$/.test(v.trim()) ? "Please enter a full link (https://…)." : undefined);
+
+/** Everything the four forms share: image upload on saving, publish / save / delete, leaving with unsaved changes */
+function useEntry<T extends Table>(table: T, p: FormProps<{ id: string; slug: string; published: boolean }>, empty: Draft<T>, opts: {
+  image: "image_url" | "logo_url"; folder: (d: Draft<T>) => string; name: (d: Draft<T>) => string; after?: (id: string) => Promise<void>; changed?: boolean;
+}) {
+  const [initial] = useState<Draft<T>>(() => (p.row ? { ...p.row } as unknown as Draft<T> : empty));
+  const [d, setD] = useState<Draft<T>>(initial);
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const dirty = !!file || !!opts.changed || JSON.stringify(d) !== JSON.stringify(initial);
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => { if (dirtyRef.current) e.preventDefault(); };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, []);
+  const img = (x: Draft<T>) => (x as Record<string, unknown>)[opts.image] as string | null;
+
+  const save = async (published: boolean) => {
+    setBusy(true);
+    const done = await act(async () => {
+      const next = { ...d, published };
+      if (file) (next as Record<string, unknown>)[opts.image] = await uploadImage(file, opts.folder(d), opts.name(d));
+      const id = await saveEntry(table, next, p.data[table].map(r => r.slug));
+      if (img(initial) && img(initial) !== img(next)) removeOldImage(img(initial));
+      await opts.after?.(id);
+      await p.reload();
+      return true;
+    }, !published ? (p.row?.published ? "Taken off the website" : "Draft saved") : p.row?.published ? "Saved: the website updates within about 5 minutes" : "Published: on the website within about 5 minutes");
+    setBusy(false);
+    if (done) p.close();
+  };
+  const leave = async () => {
+    if (!dirty || await confirmDialog({ title: "Leave without saving?", message: "Your changes will be lost.", confirmLabel: "Leave", danger: true })) p.close();
+  };
+  const remove = async () => {
+    if (!p.row || !(await confirmDialog({ title: "Delete this entry?", message: "It disappears from the website and can't be restored. To hide it for now, use “Take off the website”.", confirmLabel: "Delete", danger: true }))) return;
+    if (await act(async () => {
+      await deleteEntry(table, p.row!.id);
+      removeOldImage(img(initial));
+      await p.reload();
+      return true;
+    }, "Deleted")) p.close();
+  };
+  return { d, set: (x: Partial<Draft<T>>) => setD(cur => ({ ...cur, ...x })), file, setFile, busy, dirty, save, leave, remove, image: img(d) };
+}
+type Entry = Pick<ReturnType<typeof useEntry>, "busy" | "dirty" | "save" | "leave" | "remove">;
+
+function Frame({ e, row, tab, missing, children }: {
+  e: Entry; row?: { slug: string; published: boolean }; tab: Table; missing: string[]; children: ComponentChildren;
+}) {
+  const t = TABS.find(x => x.table === tab)!;
+  const off = e.busy || missing.length > 0;
+  return (
+    <form class="stack" onSubmit={ev => { ev.preventDefault(); if (!off) e.save(row?.published ?? false); }}>
+      <div class="row">
+        <button type="button" class="btn btn--ghost btn--sm" onClick={e.leave}>← {t.label}</button>
+        <span class="spacer" />
+        {row && <span class={`chip chip--dot ${row.published ? "chip--green" : "chip--gray"}`}>{row.published ? "Published" : "Draft"}</span>}
+        {row?.published && <a class="btn btn--ghost btn--sm" href={areaHref("site", t.page(row.slug))} target="_blank" rel="noopener"><IconExternal width={16} />View</a>}
+      </div>
+      <h1 style="font-size:1.6rem">{row ? `Edit ${t.one}` : tab === "website_news" ? "Write news" : `New ${t.one}`}</h1>
+      {children}
+      <div class="web-actions">
+        {row && <button type="button" class="btn btn--ghost btn--sm" style="color:var(--p-red)" disabled={e.busy} onClick={e.remove}>Delete</button>}
+        <span class="spacer" />
+        {missing.length > 0 && <span class="muted small">Still needed: {missing.join(", ")}</span>}
+        {row?.published
+          ? <button type="button" class="btn btn--secondary" disabled={off} onClick={() => e.save(false)}>Take off the website</button>
+          : <button type="button" class="btn btn--secondary" disabled={off} onClick={() => e.save(false)}>Save draft</button>}
+        <button type="button" class="btn btn--primary" disabled={off || (row?.published && !e.dirty)} onClick={() => e.save(true)}>
+          {e.busy ? "Saving…" : row?.published ? "Save changes" : "Publish"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function ImageField({ label, help, url, file, onFile, onRemove, logo }: {
+  label: string; help?: string; url: string | null; file: File | null; onFile: (f: File | null) => void; onRemove: () => void; logo?: boolean;
+}) {
+  const [preview, setPreview] = useState<string>();
+  useEffect(() => {
+    if (!file) { setPreview(undefined); return; }
+    const u = URL.createObjectURL(file);
+    setPreview(u);
+    return () => URL.revokeObjectURL(u);
+  }, [file]);
+  const shown = preview ?? imageUrl(url);
+  return (
+    <div class="field">
+      <span class="field__label">{label}</span>
+      {help && <span class="field__help">{help}</span>}
+      <div class="row">
+        {shown && <img class={`web-image ${logo ? "web-image--logo" : ""}`} src={shown} alt="" />}
+        <label class="btn btn--secondary btn--sm" style="cursor:pointer">
+          {shown ? "Change image" : "Choose image"}
+          <input type="file" accept={IMAGE_ACCEPT} style="display:none" onChange={e => {
+            const f = e.currentTarget.files?.[0];
+            e.currentTarget.value = "";
+            if (!f) return;
+            if (!IMAGE_ACCEPT.split(",").includes(f.type)) { toast("Please use a JPG, PNG, WebP or SVG image."); return; }
+            onFile(f);
+          }} />
+        </label>
+        {shown && <button type="button" class="btn btn--ghost btn--sm" onClick={() => { onFile(null); onRemove(); }}>Remove</button>}
+      </div>
+    </div>
+  );
+}
+
+/** Choose any number of cities / programs */
+function Choices({ label, help, options, value, onChange }: {
+  label: string; help?: string; options: { id: string; name: string }[]; value: string[]; onChange: (v: string[]) => void;
+}) {
+  return (
+    <div class="field">
+      <span class="field__label">{label}</span>
+      {help && <span class="field__help">{help}</span>}
+      <div class="row" style="gap:6px" role="group" aria-label={label}>
+        {options.map(o => (
+          <button type="button" aria-pressed={value.includes(o.id)} class={`chip-btn ${value.includes(o.id) ? "is-active" : ""}`}
+            onClick={() => onChange(value.includes(o.id) ? value.filter(x => x !== o.id) : [...value, o.id])}>{o.name}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Comma-separated list that can be typed freely */
+function ListInput({ value, onChange, placeholder }: { value: string[]; onChange: (v: string[]) => void; placeholder: string }) {
+  const [text, setText] = useState(value.join(", "));
+  return <input class="input" value={text} placeholder={placeholder} onInput={e => {
+    setText(e.currentTarget.value);
+    onChange(e.currentTarget.value.split(",").map(x => x.trim()).filter(Boolean));
+  }} />;
+}
+
+const today = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date());
+
+function NewsForm(p: FormProps<NewsRow>) {
+  const e = useEntry("website_news", p, {
+    title: "", date: today(), excerpt: "", body: "", image_url: null, image_alt: null, cities: [], programs: [], tags: [],
+  }, { image: "image_url", folder: d => `news/${d.date.slice(0, 4)}`, name: d => d.title });
+  const { d, set } = e;
+  const missing = [d.title.trim().length < 3 && "title", !d.date && "date", !d.excerpt.trim() && "short summary"].filter((x): x is string => !!x);
+  return (
+    <Frame e={e} row={p.row} tab="website_news" missing={missing}>
+      <section class="card stack">
+        <Field label="Title" required><input class="input" maxLength={160} value={d.title} onInput={x => set({ title: x.currentTarget.value })} /></Field>
+        <Field label="Short summary" required help="One or two sentences, shown on the cards and above the text."><textarea class="input" rows={2} style="min-height:70px" maxLength={400} value={d.excerpt} onInput={x => set({ excerpt: x.currentTarget.value })} /></Field>
+        <TextEditor label="Text" value={d.body} onChange={body => set({ body })} />
+      </section>
+      <section class="card stack">
+        <ImageField label="Photo" help="Landscape format works best." url={d.image_url} file={e.file} onFile={e.setFile} onRemove={() => set({ image_url: null })} />
+        <Field label="What is on the photo?" help="Read aloud to people who can't see it."><input class="input" maxLength={300} value={d.image_alt ?? ""} placeholder="e.g. The Aachen batch at the summit" onInput={x => set({ image_alt: x.currentTarget.value })} /></Field>
+      </section>
+      <section class="card stack">
+        <div class="grid-2">
+          <Field label="Date" required><input class="input" type="date" value={d.date} onInput={x => set({ date: x.currentTarget.value })} /></Field>
+          <Field label="Extra labels" help="Optional, separated by commas"><ListInput value={d.tags} onChange={tags => set({ tags })} placeholder="e.g. Makeathon, Partnership" /></Field>
+        </div>
+        <Choices label="Cities" help="The post also appears on these city pages." options={p.data.locations} value={d.cities} onChange={cities => set({ cities })} />
+        <Choices label="Programs" options={p.data.programs} value={d.programs} onChange={programs => set({ programs })} />
+      </section>
+    </Frame>
+  );
+}
+
+function PublicationForm(p: FormProps<PublicationRow>) {
+  const e = useEntry("website_publications", p, {
+    title: "", authors: [], year: Number(today().slice(0, 4)), kind: null, badge: null, description: "", body: "",
+    image_url: null, image_alt: null, link_label: null, link_url: null,
+  }, { image: "image_url", folder: () => "publications", name: d => d.title });
+  const { d, set } = e;
+  const link = linkProblem(d.link_url);
+  const missing = [d.title.trim().length < 3 && "title", !d.authors.length && "authors", !(d.year >= 1990 && d.year <= 2100) && "year", !d.description.trim() && "short description", link && "a valid link"].filter((x): x is string => !!x);
+  return (
+    <Frame e={e} row={p.row} tab="website_publications" missing={missing}>
+      <section class="card stack">
+        <Field label="Title" required><input class="input" maxLength={200} value={d.title} onInput={x => set({ title: x.currentTarget.value })} /></Field>
+        <Field label="Authors" required help="Separated by commas, e.g. T. Wiegand, L. Velezmoro"><ListInput value={d.authors} onChange={authors => set({ authors })} placeholder="F. Lastname, F. Lastname" /></Field>
+        <div class="grid-3">
+          <Field label="Year" required><input class="input" type="number" min={1990} max={2100} value={d.year || ""} onInput={x => set({ year: Number(x.currentTarget.value) })} /></Field>
+          <Field label="Kind"><input class="input" maxLength={60} placeholder="Book, Paper…" value={d.kind ?? ""} onInput={x => set({ kind: x.currentTarget.value })} /></Field>
+          <Field label="Badge"><input class="input" maxLength={40} placeholder="e.g. New release" value={d.badge ?? ""} onInput={x => set({ badge: x.currentTarget.value })} /></Field>
+        </div>
+        <Field label="Short description" required help="One or two sentences, shown in the overview and at the top of the page."><textarea class="input" rows={2} style="min-height:70px" maxLength={600} value={d.description} onInput={x => set({ description: x.currentTarget.value })} /></Field>
+        <TextEditor label="Text" value={d.body} onChange={body => set({ body })} />
+      </section>
+      <section class="card stack">
+        <ImageField label="Cover or photo" url={d.image_url} file={e.file} onFile={e.setFile} onRemove={() => set({ image_url: null })} />
+        <Field label="What is on the image?" help="Read aloud to people who can't see it."><input class="input" maxLength={300} value={d.image_alt ?? ""} onInput={x => set({ image_alt: x.currentTarget.value })} /></Field>
+        <div class="grid-2">
+          <Field label="Link" error={link}><input class="input" type="url" placeholder="https://… (publisher, DOI, download)" value={d.link_url ?? ""} onInput={x => set({ link_url: x.currentTarget.value })} /></Field>
+          <Field label="Text on the link button"><input class="input" maxLength={60} placeholder="e.g. Buy the book" value={d.link_label ?? ""} onInput={x => set({ link_label: x.currentTarget.value })} /></Field>
+        </div>
+      </section>
+    </Frame>
+  );
+}
+
+function EventForm(p: FormProps<EventRow>) {
+  const e = useEntry("website_events", p, {
+    title: "", date: "", end_date: null, date_label: null, city: null, venue: null, text: null,
+    image_url: null, image_alt: null, register_url: null, recap_url: null,
+  }, { image: "image_url", folder: d => `events/${d.date.slice(0, 4)}`, name: d => d.title });
+  const { d, set } = e;
+  const register = linkProblem(d.register_url), recap = d.recap_url?.trim().startsWith("/") ? undefined : linkProblem(d.recap_url);
+  const endBad = !!d.end_date && d.end_date < d.date;
+  const missing = [d.title.trim().length < 3 && "title", !d.date && "date", endBad && "a valid end date", (register || recap) && "valid links"].filter((x): x is string => !!x);
+  return (
+    <Frame e={e} row={p.row} tab="website_events" missing={missing}>
+      <section class="card stack">
+        <Field label="Title" required><input class="input" maxLength={160} value={d.title} onInput={x => set({ title: x.currentTarget.value })} /></Field>
+        <div class="grid-3">
+          <Field label="Date" required><input class="input" type="date" value={d.date} onInput={x => set({ date: x.currentTarget.value })} /></Field>
+          <Field label="Last day" error={endBad ? "Before the first day" : undefined}><input class="input" type="date" value={d.end_date ?? ""} min={d.date} onInput={x => set({ end_date: x.currentTarget.value || null })} /></Field>
+          <Field label="City">
+            <select class="input" value={d.city ?? ""} onChange={x => set({ city: x.currentTarget.value || null })}>
+              <option value="">All cities / online</option>
+              {p.data.locations.map(l => <option value={l.id}>{l.name}</option>)}
+            </select>
+          </Field>
+        </div>
+        <div class="grid-2">
+          <Field label="Place"><input class="input" maxLength={160} placeholder="e.g. LMU Klinikum, Großhadern" value={d.venue ?? ""} onInput={x => set({ venue: x.currentTarget.value })} /></Field>
+          <Field label="Date as text"><input class="input" maxLength={60} placeholder="Optional, e.g. Oct 2026 to Feb 2027" value={d.date_label ?? ""} onInput={x => set({ date_label: x.currentTarget.value })} /></Field>
+        </div>
+        <Field label="Description" help="One or two sentences: what it is about, who speaks."><textarea class="input" rows={3} maxLength={600} value={d.text ?? ""} onInput={x => set({ text: x.currentTarget.value })} /></Field>
+      </section>
+      <section class="card stack">
+        <div class="grid-2">
+          <Field label="Registration link" help="“Register” button until the event is over" error={register}><input class="input" type="url" placeholder="https://…" value={d.register_url ?? ""} onInput={x => set({ register_url: x.currentTarget.value })} /></Field>
+          <Field label="Recap link" help="Shown afterwards, e.g. a news post" error={recap}><input class="input" placeholder="https://… or /news/…" value={d.recap_url ?? ""} onInput={x => set({ recap_url: x.currentTarget.value })} /></Field>
+        </div>
+        <ImageField label="Photo" help="Shown once the event is over." url={d.image_url} file={e.file} onFile={e.setFile} onRemove={() => set({ image_url: null })} />
+        <Field label="What is on the photo?" help="Read aloud to people who can't see it."><input class="input" maxLength={300} value={d.image_alt ?? ""} onInput={x => set({ image_alt: x.currentTarget.value })} /></Field>
+      </section>
+    </Frame>
+  );
+}
+
+function PartnerForm(p: FormProps<PartnerRow>) {
+  const total = p.data.website_partners.length + (p.row ? 0 : 1);
+  const now = p.row ? p.data.website_partners.findIndex(x => x.id === p.row!.id) + 1 : total;
+  const [position, setPosition] = useState(now);
+  const e = useEntry("website_partners", p, {
+    name: "", type: "partner", on_landing: false, logo_url: null, website: null, sort_order: total,
+  }, {
+    image: "logo_url", folder: () => "partners", name: d => d.name, changed: position !== now,
+    after: async id => { if (position !== now || !p.row) await movePartner(id, position); },
+  });
+  const { d, set } = e;
+  const site = linkProblem(d.website);
+  const missing = [!d.name.trim() && "name", !d.logo_url && !e.file && "logo", site && "a valid website", !(position >= 1 && position <= total) && "a valid position"].filter((x): x is string => !!x);
+  return (
+    <Frame e={e} row={p.row} tab="website_partners" missing={missing}>
+      <section class="card stack">
+        <div class="grid-2">
+          <Field label="Name" required><input class="input" maxLength={120} value={d.name} onInput={x => set({ name: x.currentTarget.value })} /></Field>
+          <Field label="Website" error={site}><input class="input" type="url" placeholder="https://…" value={d.website ?? ""} onInput={x => set({ website: x.currentTarget.value })} /></Field>
+          <Field label="Type" help="Sponsors support OneAIM financially.">
+            <select class="input" value={d.type} onChange={x => set({ type: x.currentTarget.value as PartnerRow["type"] })}>
+              <option value="partner">Partner</option><option value="sponsor">Sponsor</option>
+            </select>
+          </Field>
+          <Field label="Position in the list" help={`1 = first, ${total} = last`}><input class="input" type="number" min={1} max={total} value={position || ""} onInput={x => setPosition(Number(x.currentTarget.value))} /></Field>
+        </div>
+        <ImageField logo label="Logo *" help="SVG or PNG with a transparent or white background." url={d.logo_url} file={e.file} onFile={e.setFile} onRemove={() => set({ logo_url: null })} />
+        <label class="check"><input type="checkbox" checked={d.on_landing} onChange={x => set({ on_landing: x.currentTarget.checked })} /><span>Show the logo on the home page</span></label>
+      </section>
+    </Frame>
+  );
+}

@@ -26,12 +26,12 @@ import {
   getApplicationFor,
   getStatus,
   getTermLabel,
-  liveRounds,
 } from "../../data/applications";
+import { liveContent } from "../../data/liveContent";
 
 // Created when opened, with the rounds published in the team area
 export const prerender = false;
-await liveRounds(Astro);
+await liveContent(Astro);
 
 const dateFmt = new Intl.DateTimeFormat("en-GB", {
   day: "numeric", month: "long", year: "numeric",

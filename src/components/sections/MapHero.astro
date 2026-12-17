@@ -19,7 +19,7 @@ const mapCities = cities.map(city => ({
   lat:  city.coords.lat,
 }));
 
-// Derive the partner count from partners.ts, rounded down to full tens:
+// The number of partners, rounded down to full tens:
 // 29 entries → "20+", from the 30th entry automatically "30+".
 // Partners AND sponsors are counted, i.e. the whole list.
 // Below 10 entries "0+" would be nonsense – then show the exact number.

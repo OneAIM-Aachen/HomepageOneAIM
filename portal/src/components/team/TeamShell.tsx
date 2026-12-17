@@ -10,11 +10,11 @@ import { Avatar, ConfirmHost, Modal, Toaster, toast } from "../ui/Ui";
 import { MemberDrawer } from "./MemberDrawer";
 import { BugReport } from "./BugReport";
 import {
-  IconApps, IconBlueprint, IconChart, IconEuro, IconExternal, IconHome, IconLogout, IconMail, IconMenu, IconBoard, IconCrm, IconSettings, IconTeam,
+  IconApps, IconBlueprint, IconChart, IconEuro, IconExternal, IconHome, IconLogout, IconMail, IconMenu, IconGlobe, IconBoard, IconCrm, IconSettings, IconTeam,
 } from "../ui/Icons";
 import { areaHref } from "../../lib/areas";
 
-export type NavKey = "overview" | "applications" | "blueprints" | "crm" | "board" | "insights" | "outbox" | "finance" | "team" | "settings";
+export type NavKey = "overview" | "applications" | "blueprints" | "crm" | "board" | "website" | "insights" | "outbox" | "finance" | "team" | "settings";
 
 const NAV: { key: NavKey; label: string; href: string; Icon: typeof IconHome }[] = [
   { key: "overview", label: "Overview", href: "/", Icon: IconHome },
@@ -22,6 +22,7 @@ const NAV: { key: NavKey; label: string; href: string; Icon: typeof IconHome }[]
   { key: "blueprints", label: "Blueprints", href: "/blueprints", Icon: IconBlueprint },
   { key: "crm", label: "CRM", href: "/crm", Icon: IconCrm },
   { key: "board", label: "Board", href: "/board", Icon: IconBoard },
+  { key: "website", label: "Website", href: "/website", Icon: IconGlobe },
   { key: "insights", label: "Insights", href: "/insights", Icon: IconChart },
   { key: "outbox", label: "Emails", href: "/outbox", Icon: IconMail },
   { key: "finance", label: "Finance", href: "/finance", Icon: IconEuro },

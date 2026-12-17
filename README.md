@@ -38,7 +38,7 @@ Test and production use the **same Supabase project**: data entered on a test si
 |---|---|
 | Netlify | app.netlify.com (projects above) |
 | Supabase | supabase.com/dashboard/project/wenkvkkfmclhycyxnxxu |
-| Cloudflare R2 | dash.cloudflare.com → R2 → bucket `oneaim-files` |
+| Cloudflare R2 | dash.cloudflare.com → R2 → buckets `oneaim-files` (private: CVs, receipts) and `oneaim-public` (website images) |
 | Brevo | app.brevo.com |
 | Enable Banking | enablebanking.com → control panel |
 | Strato | strato.de → domain one-aim.org (DNS, mailbox) |
@@ -61,7 +61,7 @@ docs/                Deployment, Supabase setup, launch checklist, portal spec
 |---|---|---|
 | **Netlify** | Hosting and builds of all sites | Environment variables per site, see `docs/deployment.md` |
 | **Supabase** (EU, Ireland) | Database, logins, access rules, scheduled jobs, edge functions | Project `wenkvkkfmclhycyxnxxu`; keys as Edge Function secrets |
-| **Cloudflare R2** (EU) | Files: CVs, receipts, photos | Secrets `R2_*` |
+| **Cloudflare R2** (EU) | Files: CVs, receipts, website images | Secrets `R2_*` |
 | **Brevo** | Sending emails | Secret `BREVO_API_KEY`; sender and test mode in team area → Settings → Emails |
 | **Strato** | Domain/DNS, mailbox (incoming emails via IMAP) | Secrets `IMAP_USER`, `IMAP_PASSWORD` |
 | **Enable Banking** | Read-only bank access for Finance | Secrets `ENABLE_BANKING_*` |
@@ -104,8 +104,8 @@ Both need a `.env` with `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY`
   They go live immediately for all sites, test and live.
 - Edge functions: `supabase functions deploy <name> --use-api`.
 
-A GitHub Action (`.github/workflows/nightly-build.yml`) rebuilds the main website at
-midnight on days when an event in `src/data/eventsData.ts` moves to "past".
+News, publications, events, partners, the team list and application rounds are read
+live from the database; no rebuild is needed when they change (see `CONTENT-GUIDE.md`).
 
 ## Docs
 

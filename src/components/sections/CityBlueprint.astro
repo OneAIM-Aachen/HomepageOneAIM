@@ -28,6 +28,7 @@
 import CityProgramsPanel from "./CityProgramsPanel.astro";
 import CityTeamCarousel from "./CityTeamCarousel.astro";
 import { getNewsByCity } from "../../data/newsData";
+import { getVisibleMembersByCity } from "../../data/teamData";
 import { cityData, type CitySlug } from "../../data/cityData";
 import {
   getFeaturedApplication,
@@ -199,6 +200,10 @@ const resolvedUpcoming = upcoming ?? (nextUp && nextUp.id !== featured?.id
 // → placeholders (as long as there is nothing for this location yet).
 const cityNews = citySlug ? getNewsByCity(citySlug, 2) : [];
 
+// A city without team or news yet: leave the section out
+const hasTeam = !citySlug || getVisibleMembersByCity(citySlug).length > 0;
+const hasNews = !citySlug || cityNews.length > 0;
+
 const newsDateFmt = new Intl.DateTimeFormat("en-GB", {
   day: "numeric", month: "long", year: "numeric",
 });
@@ -239,11 +244,11 @@ const resolvedNews = news ?? (cityNews.length
                       <img src={logo.src} alt={logo.alt} loading="lazy" decoding="async" />
                     </span>
                   ))
-                : <span class="bp__chip bp__chip--logo">
+                : !citySlug && <span class="bp__chip bp__chip--logo">
                     <span class="bp__slot bp__slot--logo">University logo</span>
                   </span>}
 
-              <a class="bp__chip bp__chip--ig" href={instagramHref ?? "#"}>
+              {(instagramHref || !citySlug) && <a class="bp__chip bp__chip--ig" href={instagramHref ?? "#"}>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
@@ -251,7 +256,7 @@ const resolvedNews = news ?? (cityNews.length
                   <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
                 </svg>
                 {instagram}
-              </a>
+              </a>}
             </div>
           </div>
 
@@ -322,10 +327,10 @@ const resolvedNews = news ?? (cityNews.length
       <CityProgramsPanel city={city} citySlug={citySlug} contactHref={contactHref} />
 
       <!-- ④ Team (draft 3a, City Team Options: two scroll rows) -->
-      <CityTeamCarousel city={city} citySlug={citySlug} teamHref={teamHref ?? (citySlug ? `/team?city=${citySlug}` : undefined)} />
+      {hasTeam && <CityTeamCarousel city={city} citySlug={citySlug} teamHref={teamHref ?? (citySlug ? `/team?city=${citySlug}` : undefined)} />}
 
       <!-- ⑤ News -->
-      <section class="bp__news" aria-labelledby="bp-news">
+      {hasNews && <section class="bp__news" aria-labelledby="bp-news">
         <div class="bp__news-head">
           <h2 id="bp-news">News from {city}</h2>
           <a class="bp__more" href={newsHref}>All news →</a>
@@ -345,7 +350,7 @@ const resolvedNews = news ?? (cityNews.length
             </a>
           ))}
         </div>
-      </section>
+      </section>}
 
     </div>
   </div>

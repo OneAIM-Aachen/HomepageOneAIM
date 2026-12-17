@@ -28,6 +28,7 @@ The database lives in `supabase/migrations/`:
 | `20261114170000_r2_files.sql` | Files on Cloudflare R2: keys as Supabase secrets (see “Secrets” below), `can_read_file` / `can_delete_file`; stored locations `r2:uploads/<application>/…` and `r2:receipts/<city>/<file name>` (uploader in `file_uploads`, `-2`, `-3` … when a name exists; `20261115100000_simple_receipt_paths.sql`); edge function `files` signs upload/download links and moves existing files from Supabase Storage |
 | `20261115110000_remove_profile_value.sql` | “Deny” for values entered via “Other” (Settings → lists): removes the value from all profiles |
 | `20261115120000_research_groups_papers.sql` (+ `…130000` rename to publications) | Research groups (managed list like companies: name, institution, aliases; `people.research_groups` = [{group, role, from, to}]) and `people.publications` = [{title, year, url}]: optional form fields, saved to the profile, shown and editable on the network site |
+| `20261217120000_website_content.sql`, `…121000_…import.sql`, `…122000_…departments…sql` | Main website content: tables `website_news`, `website_publications`, `website_events`, `website_partners`, `team_members.on_website`, public read function `website_content()`; one-time import from the former files |
 
 ## Who can do what
 
@@ -147,6 +148,8 @@ these secrets (`20261114180000_keys_as_secrets.sql`).
 | `R2_SECRET_ACCESS_KEY` | `files` | Secret Access Key of that token |
 | `R2_BUCKET` | `files` | Bucket name, e.g. `oneaim-files` |
 | `R2_JURISDICTION` | `files` | `eu` (bucket created with jurisdiction European Union) or `default` |
+| `R2_PUBLIC_BUCKET` | `files` | Public bucket with the website's images, e.g. `oneaim-public` |
+| `R2_PUBLIC_URL` | `files` | Its public address, `https://pub-….r2.dev`. The same address goes into `MEDIA_ORIGIN` in `src/data/media.ts` |
 | `ENABLE_BANKING_APP_ID` | `bank` | Application ID from the Enable Banking control panel |
 | `ENABLE_BANKING_PRIVATE_KEY` | `bank` | Content of the application's private key `.pem` (line breaks may be written as `\n`) |
 
@@ -184,3 +187,18 @@ Application in the **production** environment, redirect URLs
 `https://lambent-rolypoly-19b487.netlify.app/bank-callback` (later the real
 domain), “Activate by linking accounts” (restricted mode: only the linked
 OneAIM accounts can be read). Then set the two `ENABLE_BANKING_…` secrets.
+
+### Cloudflare R2: public bucket for website images
+
+Everything in this bucket can be seen by anyone who has the address. CVs and receipts
+never go here.
+
+1. R2 → **Create bucket**: name `oneaim-public`, **Jurisdiction: European Union (EU)**.
+2. Bucket → Settings → **Public Development URL** → Enable. Copy the address (`https://pub-….r2.dev`).
+3. Bucket → Settings → **CORS policy**: the same text as for `oneaim-files`.
+4. R2 → Manage API tokens → edit the existing token: add the bucket `oneaim-public` (Object Read & Write).
+5. Supabase → Edge Functions → Secrets: `R2_PUBLIC_BUCKET` = `oneaim-public`, `R2_PUBLIC_URL` = the address.
+6. Put the address into `MEDIA_ORIGIN` in `src/data/media.ts` and deploy the main website.
+7. Team area → Website → **Move images** (copies all existing images once and sorts them into folders).
+
+Visitors load the images from the website itself (`/media/…`), which keeps copies of them.

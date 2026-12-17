@@ -10,13 +10,17 @@
 //   3. Grid: the next three posts
 //   4. "Older news": all remaining posts as a compact row list
 //
-// New posts are maintained exclusively in src/data/newsData.ts –
-// this file does not need to be touched for that.
+// Posts are written in the team area (Website → News).
 
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { getSortedNews, getNewsYears } from "../../data/newsData";
+import { liveContent } from "../../data/liveContent";
 import { locationItems } from "../../components/navigation/navData";
 import { programs } from "../../data/programs";
+
+// Created when opened, with the content from the team area (see data/liveContent.ts)
+export const prerender = false;
+await liveContent(Astro);
 
 const news = getSortedNews();
 const [featured, ...rest] = news;

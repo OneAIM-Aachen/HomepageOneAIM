@@ -258,6 +258,8 @@ export interface TeamMember {
   /** Alumni have left the team: not in the organigram, no portal access */
   status: "active" | "alumni";
   alumniSince?: string;
+  /** Shown on one-aim.org (team page and city page) */
+  onWebsite: boolean;
   /** Yearly "still active?" check */
   nextCheckAt?: string;
   checkSentAt?: string;

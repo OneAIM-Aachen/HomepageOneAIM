@@ -15,6 +15,13 @@ First make the test sites complete (parts 1–3), then switch to the real addres
 7. On the projects `lambent-rolypoly-19b487` and `oneaim-test`: set `PUBLIC_APPLY_URL` = `https://oneaim-test-apply.netlify.app` and `PUBLIC_NETWORK_URL` = `https://oneaim-test-network.netlify.app`. On lambent also check `PUBLIC_SITE_URL` = `https://oneaim-test.netlify.app` and `PUBLIC_TEAM_URL` = `https://lambent-rolypoly-19b487.netlify.app`. Then Deploys → Trigger deploy on both.
 8. Supabase → Table Editor → `email_settings`: `apply_url` and `network_url` = the same two addresses.
 
+### 1.1b Website images on Cloudflare
+- [ ] Public bucket `oneaim-public`: steps in `supabase-setup.md`, section “Cloudflare R2: public bucket for website images”.
+- [ ] Team area → Website → **Move images**. Afterwards the files in `public/images/team`, `news`, `events`, `publications` and the partner logos that `cityData.ts` doesn't use can be deleted from the repository (only once the **live** site runs the new version: it still uses them).
+
+### 1.1c Heidelberg
+- [ ] Complete the draft in `src/data/cityData.ts` (texts, universities, Instagram, email), add Heidelberg in team area → Settings → Locations, and to the privacy policy and imprint.
+
 ### 1.2 Supabase
 - [ ] Authentication → Sign In / Providers → "Allow new users to sign up" **off**.
 - [ ] Backups: Organization → Billing → Pro plan, or a regular manual export.

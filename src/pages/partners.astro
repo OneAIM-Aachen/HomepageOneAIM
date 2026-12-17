@@ -2,12 +2,15 @@
 // src/pages/partners.astro
 // Complete overview of all partners and sponsors.
 //
-// The page is generated entirely from src/data/partners.ts – whoever adds an
-// entry there automatically appears here AND in the marquee on the home
-// page (PartnersSection.astro). Nothing needs to be adjusted here.
+// The partners are maintained in the team area (Website → Partners).
 
 import BaseLayout from "../layouts/BaseLayout.astro";
-import { sponsors, partnersOnly } from "../data/partners";
+import { getSponsors, getPartnersOnly } from "../data/partners";
+import { liveContent } from "../data/liveContent";
+
+// Created when opened, with the content from the team area (see data/liveContent.ts)
+export const prerender = false;
+await liveContent(Astro);
 
 // Sponsors first, then the partners. Empty groups are skipped so the
 // page also works when a category is (still) empty.
@@ -17,7 +20,7 @@ const groups = [
     description:
       "Sponsors support OneAIM financially. Their funding is what makes our " +
       "programs and events possible.",
-    items: sponsors,
+    items: getSponsors(),
   },
   {
     heading: "Partners",
@@ -25,7 +28,7 @@ const groups = [
       "Partners are the startups, companies, research groups, clinics and other " +
       "institutions we run our programs with. In cooperation with them we host " +
       "our visits and workshops.",
-    items: partnersOnly,
+    items: getPartnersOnly(),
   },
 ].filter(g => g.items.length > 0);
 ---
@@ -89,7 +92,7 @@ const groups = [
                   <span class="partners-page__logo">
                     <img
                       src={p.logo}
-                      alt={p.logoAlt ?? `${p.name} Logo`}
+                      alt={`${p.name} Logo`}
                       loading="lazy"
                       decoding="async"
                     />
@@ -101,7 +104,7 @@ const groups = [
                   <span class="partners-page__logo">
                     <img
                       src={p.logo}
-                      alt={p.logoAlt ?? `${p.name} Logo`}
+                      alt={`${p.name} Logo`}
                       loading="lazy"
                       decoding="async"
                     />

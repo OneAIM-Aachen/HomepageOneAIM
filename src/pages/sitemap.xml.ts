@@ -4,11 +4,15 @@ import type { APIRoute } from "astro";
 import { cities } from "../data/cityData";
 import { getSortedNews } from "../data/newsData";
 import { getSortedPublications } from "../data/publicationsData";
+import { liveContent } from "../data/liveContent";
+
+export const prerender = false;
 
 /** Pages that shouldn't be listed */
 const HIDDEN = ["/404", "/participants"];
 
-export const GET: APIRoute = ({ site }) => {
+export const GET: APIRoute = async ({ site }) => {
+  if (!(await liveContent())) return new Response("Please try again in a moment.", { status: 503 });
   const pages = Object.keys(import.meta.glob("./**/*.astro"))
     .map(f => f.replace(/^\.|\.astro$/g, "").replace(/\/index$/, "") || "/")
     .filter(p => !p.includes("[") && !HIDDEN.includes(p));
@@ -21,6 +25,6 @@ export const GET: APIRoute = ({ site }) => {
   const urls = [...new Set(all)].sort().map(p => `  <url><loc>${new URL(p, site)}</loc></url>`);
   return new Response(
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`,
-    { headers: { "Content-Type": "application/xml; charset=utf-8" } },
+    { headers: { "Content-Type": "application/xml; charset=utf-8", "Netlify-CDN-Cache-Control": "public, durable, s-maxage=3600, stale-while-revalidate=86400" } },
   );
 };

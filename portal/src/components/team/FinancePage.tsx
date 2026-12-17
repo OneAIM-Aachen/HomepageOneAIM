@@ -75,7 +75,6 @@ const CLAIM_LABEL: Record<ClaimStatus, [string, string]> = {
   paid: ["Paid", "chip--green"], rejected: ["Rejected", "chip--red"],
 };
 const KIND_LABEL: Record<TxKind, string> = { card: "Card payment", transfer: "Transfer", debit: "Direct debit", income: "Incoming", booking: "Booking" };
-const CITIES = ["Aachen", "Munich", "Frankfurt"];
 /** City name → location id in the database */
 const cityId = (city: string) => city.toLowerCase();
 
@@ -139,7 +138,8 @@ function Finance({ acc }: { acc: Account }) {
   const [data, setData] = useState(() => initialData(me));
   const tabParam = useParam("tab") as Tab | null, cityParam = useParam("city");
   const [tab, setTab] = useState<Tab>(tabParam ?? "mine");
-  const [city, setCity] = useState(CITIES.find(c => cityId(c) === cityParam) ?? (CITIES.includes(acc.city) ? acc.city : "Aachen"));
+  const CITIES = useStore(x => x.tagLists.locations);
+  const [city, setCity] = useState(CITIES.find(c => cityId(c) === cityParam) ?? (CITIES.includes(acc.city) ? acc.city : CITIES[0] ?? ""));
   const [bank, setBank] = useState<Omit<BankView, "reload">>({ status: null, connections: [], finance: {} });
   const loadBank = () => {
     if (isDemo()) return;

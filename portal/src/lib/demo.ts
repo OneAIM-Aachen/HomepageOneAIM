@@ -272,7 +272,7 @@ export function withDemo(s: State): State {
       const id = `demo-m${team.length}`;
       team.push({
         id, personId: person.id, email: person.email, name: person.name, firstName: person.firstName, lastName: person.lastName, city, role, departmentId, position, memberSince,
-        active: r() > 0.1, status: "active",
+        active: r() > 0.1, status: "active", onWebsite: false,
         history: [{ id: `${id}-h`, city, role, departmentId, department: useDepts.find(d => d.id === departmentId)?.name, position, from }],
       });
       n++;

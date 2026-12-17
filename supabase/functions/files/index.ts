@@ -21,6 +21,16 @@
 //   receipts/<city>/<member>/<random>/<file> to receipts/<city>/<file>
 // • migrate {limit?}                                    (finance) copies files from Supabase Storage
 //   to R2, updates their locations, removes the originals; call again until remaining = 0
+//
+// Images of the main website are in a second, PUBLIC bucket (secrets
+// R2_PUBLIC_BUCKET and R2_PUBLIC_URL, its public address), sorted for people:
+//   team/<city>/<name>.jpg      news/<year>/<article>.jpg     events/<year>/<event>.jpg
+//   partners/<name>.svg         publications/<title>.jpg      applications/<application>.jpg
+// • image_upload {folder, name, content_type, size}    (team) → {url, put}: PUT the file to put, then save url
+// • image_delete {url}                                 (team) removes an image nothing uses anymore
+// • image_status                                       (team) configured? images still elsewhere?
+// • image_move {limit?}                                (team) copies images from the website's own files
+//   and Supabase Storage to the public bucket and updates their addresses; call again until remaining = 0
 
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
 import { AwsClient } from "npm:aws4fetch@1.0.20";
@@ -55,12 +65,13 @@ class R2 {
     this.aws = new AwsClient({ accessKeyId: c.access_key_id, secretAccessKey: c.secret_access_key, service: "s3", region: "auto" });
     this.base = `https://${c.account_id}${c.jurisdiction === "eu" ? ".eu" : ""}.r2.cloudflarestorage.com/${c.bucket}`;
   }
+  /** The private bucket, or the public one with the website's images */
   // deno-lint-ignore no-unused-vars
-  static async from(_db?: SupabaseClient): Promise<R2 | null> {
+  static async from(_db?: SupabaseClient, bucket = "R2_BUCKET"): Promise<R2 | null> {
     const env = (k: string) => (Deno.env.get(k) ?? "").trim();
     const c: R2Config = {
       account_id: env("R2_ACCOUNT_ID").toLowerCase(), access_key_id: env("R2_ACCESS_KEY_ID"), secret_access_key: env("R2_SECRET_ACCESS_KEY"),
-      bucket: env("R2_BUCKET"), jurisdiction: env("R2_JURISDICTION") === "default" ? "default" : "eu",
+      bucket: env(bucket), jurisdiction: env("R2_JURISDICTION") === "default" ? "default" : "eu",
     };
     return c.account_id && c.access_key_id && c.secret_access_key && c.bucket ? new R2(c) : null;
   }
@@ -185,6 +196,103 @@ async function migrate(db: SupabaseClient, r2: R2, limit: number) {
   return { moved: moved.size, failed, remaining: rest.files.length };
 }
 
+// ── Images of the main website (public bucket) ───────────────────────────
+
+const IMAGE_EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/svg+xml": "svg", "image/gif": "gif" };
+const IMAGE_FOLDER = /^(team\/[a-z0-9-]+|news\/\d{4}|events\/\d{4}|publications|partners|applications)$/;
+/** Where image addresses are saved */
+const IMAGE_COLUMNS = [
+  ["website_news", "image_url"], ["website_events", "image_url"], ["website_publications", "image_url"],
+  ["website_partners", "logo_url"], ["team_members", "photo_url"], ["applications", "image_path"],
+] as const;
+/** The images that came with the website's code; the first address that has the file is used */
+const WEBSITE_ORIGINS = ["https://oneaim-test.netlify.app", "https://one-aim.org"];
+
+const publicUrl = () => (Deno.env.get("R2_PUBLIC_URL") ?? "").trim().replace(/\/+$/, "");
+async function publicStore(): Promise<R2 | null> {
+  return /^https:\/\//.test(publicUrl()) ? await R2.from(undefined, "R2_PUBLIC_BUCKET") : null;
+}
+
+/** "Jürgen Groß" → "juergen-gross" */
+const readable = (s: string) => s.toLowerCase()
+  .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
+  .normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80).replace(/-+$/, "") || "image";
+
+/** <folder>/<name>.<ext>; -2, -3, … while the name is taken (a new image never replaces an old one in place) */
+async function freeImageKey(r2: R2, folder: string, name: string, type: string): Promise<string> {
+  for (let i = 1; i < 200; i++) {
+    const key = `${folder}/${readable(name)}${i === 1 ? "" : `-${i}`}.${IMAGE_EXT[type]}`;
+    if ((await r2.size(key)) === null) return key;
+  }
+  throw new Error("no free file name");
+}
+
+interface ImageRow { table: string; column: string; id: string; url: string; folder: string; name: string }
+
+/** Saved images that are not in the public bucket yet (other websites' images are left alone) */
+async function imagesElsewhere(db: SupabaseClient): Promise<ImageRow[]> {
+  const storage = `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/`;
+  const here = (u: unknown): u is string =>
+    typeof u === "string" && (u.startsWith("/images/") || u.startsWith("https://one-aim.org/images/") || u.startsWith(storage));
+  const rows = async (table: string, columns: string) => {
+    const { data, error } = await db.from(table).select(columns);
+    if (error) throw new Error(error.message);
+    // deno-lint-ignore no-explicit-any
+    return data as any[];
+  };
+  const out: ImageRow[] = [];
+  for (const r of await rows("website_news", "id, slug, date, image_url")) out.push({ table: "website_news", column: "image_url", id: r.id, url: r.image_url, folder: `news/${r.date.slice(0, 4)}`, name: r.slug });
+  for (const r of await rows("website_events", "id, slug, date, image_url")) out.push({ table: "website_events", column: "image_url", id: r.id, url: r.image_url, folder: `events/${r.date.slice(0, 4)}`, name: r.slug });
+  for (const r of await rows("website_publications", "id, slug, image_url")) out.push({ table: "website_publications", column: "image_url", id: r.id, url: r.image_url, folder: "publications", name: r.slug });
+  for (const r of await rows("website_partners", "id, slug, logo_url")) out.push({ table: "website_partners", column: "logo_url", id: r.id, url: r.logo_url, folder: "partners", name: r.slug });
+  for (const r of await rows("team_members", "id, name, location_id, photo_url")) out.push({ table: "team_members", column: "photo_url", id: r.id, url: r.photo_url, folder: `team/${r.location_id}`, name: r.name });
+  for (const r of await rows("applications", "id, slug, image_path")) out.push({ table: "applications", column: "image_path", id: r.id, url: r.image_path, folder: "applications", name: r.slug });
+  return out.filter(r => here(r.url));
+}
+
+async function imageUsed(db: SupabaseClient, url: string): Promise<boolean> {
+  for (const [table, column] of IMAGE_COLUMNS) {
+    const { count, error } = await db.from(table).select("id", { count: "exact", head: true }).eq(column, url);
+    if (error) throw new Error(error.message);
+    if (count) return true;
+  }
+  return false;
+}
+
+async function moveImages(db: SupabaseClient, r2: R2, limit: number) {
+  const todo = await imagesElsewhere(db);
+  const failed: string[] = [];
+  const bucketUrl = `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/public-images/`;
+  let moved = 0;
+  for (const row of todo.slice(0, limit)) {
+    try {
+      const path = row.url.replace("https://one-aim.org", "");
+      const from = path.startsWith("/") ? WEBSITE_ORIGINS.map(o => o + path) : [path];
+      let blob: Blob | null = null;
+      for (const u of from) {
+        const res = await fetch(u);
+        const type = (res.headers.get("content-type") ?? "").split(";")[0];
+        if (res.ok && IMAGE_EXT[type]) { blob = new Blob([await res.arrayBuffer()], { type }); break; }
+        await res.body?.cancel();
+      }
+      if (!blob) throw new Error("image not found");
+      const key = await freeImageKey(r2, row.folder, row.name, blob.type);
+      await r2.put(key, blob, blob.type);
+      if ((await r2.size(key)) !== blob.size) throw new Error("size check failed");
+      // Only if nobody changed the image in the meantime
+      const { error } = await db.from(row.table).update({ [row.column]: `${publicUrl()}/${key}` }).eq("id", row.id).eq(row.column, row.url);
+      if (error) throw new Error(error.message);
+      if (row.url.startsWith(bucketUrl) && !(await imageUsed(db, row.url))) {
+        await db.storage.from("public-images").remove([decodeURIComponent(row.url.slice(bucketUrl.length))]);
+      }
+      moved++;
+    } catch (e) {
+      failed.push(`${row.folder}/${row.name}: ${errText(e)}`);
+    }
+  }
+  return { moved, failed, remaining: (await imagesElsewhere(db)).length };
+}
+
 // ── Requests ─────────────────────────────────────────────────────────────
 
 Deno.serve(async req => {
@@ -248,6 +356,30 @@ Deno.serve(async req => {
 
     // ── Settings and moving files: finance people (presidents, Finance & Legal lead)
     const isTeam = (await rpc("is_team")) === true;
+    if (action.startsWith("image_")) {
+      if (!isTeam) return json({ error: "not_allowed" }, 403);
+      const store = await publicStore();
+      if (action === "image_status") return json({ configured: !!store, elsewhere: (await imagesElsewhere(db)).length });
+      if (action === "image_upload") {
+        const folder = String(input.folder ?? ""), type = String(input.content_type ?? "");
+        if (!IMAGE_FOLDER.test(folder)) return json({ error: "invalid_option" }, 400);
+        if (!IMAGE_EXT[type] || !(Number(input.size) > 0) || Number(input.size) > MAX_BYTES) return json({ error: "invalid_image" }, 400);
+        if (!store) return json({ provider: "supabase" });
+        const key = await freeImageKey(store, folder, String(input.name ?? ""), type);
+        return json({ url: `${publicUrl()}/${key}`, put: await store.signed("PUT", key, 600) });
+      }
+      if (!store) return json({ error: "images_not_configured" }, 409);
+      if (action === "image_delete") {
+        const url = String(input.url ?? ""), key = url.slice(publicUrl().length + 1);
+        if (!url.startsWith(`${publicUrl()}/`) || !IMAGE_FOLDER.test(key.split("/").slice(0, -1).join("/"))) return json({ error: "invalid_option" }, 400);
+        if (await imageUsed(db, url)) return json({ ok: false });
+        await store.remove(key);
+        return json({ ok: true });
+      }
+      if (action === "image_move") return json(await moveImages(db, store, Math.min(40, Math.max(1, Number(input.limit) || 15))));
+      return json({ error: "unknown_action" }, 400);
+    }
+
     if (action === "status") {
       if (!isTeam) return json({ error: "not_allowed" }, 403);
       const p = await pending(db);

@@ -269,6 +269,19 @@ function fromDatabase(r: any): Application | undefined {
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
+/** Calls one of the database's public read functions (Supabase) */
+export async function callDatabase<T>(name: string): Promise<T> {
+  if (!SUPABASE_URL || !SUPABASE_KEY) throw new Error("PUBLIC_SUPABASE_URL / PUBLIC_SUPABASE_ANON_KEY missing");
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
+    method: "POST",
+    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
+    body: "{}",
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!res.ok) throw new Error(`Supabase ${res.status}`);
+  return (await res.json()) as T;
+}
+
 let cache: { at: number; rounds: Application[] } | undefined;
 
 /**
@@ -291,14 +304,7 @@ export async function liveRounds(astro?: { response: { headers: Headers } }): Pr
   }
   if (!cache || Date.now() - cache.at > 60_000) {
     try {
-      const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/published_applications`, {
-        method: "POST",
-        headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
-        body: "{}",
-        signal: AbortSignal.timeout(5000),
-      });
-      if (!res.ok) throw new Error(`Supabase ${res.status}`);
-      const rows = (await res.json()) as unknown[];
+      const rows = await callDatabase<unknown[]>("published_applications");
       cache = { at: Date.now(), rounds: rows.map(fromDatabase).filter((a): a is Application => !!a) };
     } catch (e) {
       // Database not reachable: keep the last known rounds (or none)

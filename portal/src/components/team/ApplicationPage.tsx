@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Account, Application, PlannedDecision, ReviewStage, Scorecard, Slot, Submission, SubmissionStatus, TemplateKey } from "../../lib/types";
 import {
   addComment, addSlots, decide, deleteApplication, inviteBlocker, removeSlot, renderTemplate, saveApplication,
-  sendInterviewDetails, slotComplete, slotIsPast, slotTaken, updateSlot, uploadImage, useStore, type Decision,
+  sendInterviewDetails, slotComplete, slotIsPast, slotTaken, updateSlot, useStore, type Decision,
   formOptionsFromState, getState, applicantScore, planDecision, addInterviewerToSlots, clearInterviewers, removeSlots, assignReviewers, unassignReviewer, setInterviewers, saveScoreSheet,
   deleteScoreSheet, sheetScore,
 } from "../../lib/store";
@@ -18,6 +18,7 @@ import { FormBuilder } from "./FormBuilder";
 import { Answers } from "./Answers";
 import { act, Avatar, confirmDialog, Drawer, Field, Modal, PhaseChip, StatusChip, toast, useParam } from "../ui/Ui";
 import { FormRenderer } from "../apply/FormRenderer";
+import { uploadImage } from "../../lib/images";
 import { isDemoId } from "../../lib/demo";
 import { IconCalendar, IconExternal, IconPlus, IconSearch, IconTrash, IconX } from "../ui/Icons";
 import { areaHref, areaUrl } from "../../lib/areas";
@@ -545,7 +546,7 @@ function Setup({ app, hasSubs }: { app: Application; hasSubs: boolean }) {
   const save = async () => { setBusy(true); await act(() => saveApplication({ ...d, published: app.published }), "Application saved"); setBusy(false); };
   const upload = (e: Event) => {
     const file = (e.currentTarget as HTMLInputElement).files?.[0];
-    if (file) act(async () => setD({ ...d, image: await uploadImage(file) }), "Image uploaded: save to keep it");
+    if (file) act(async () => setD({ ...d, image: await uploadImage(file, "applications", app.slug) }), "Image uploaded: save to keep it");
   };
 
   return (

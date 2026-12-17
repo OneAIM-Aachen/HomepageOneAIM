@@ -16,7 +16,7 @@ import type {
   SubmissionStatus, Tags, TemplateKey, Pipeline, RoleEntry, TeamMember, ReviewStage, ScoreSheet, Scorecard, PlannedDecision,
 } from "./types";
 import { appTitle, baseFields, defaultTemplates, firstName, fmtDate, LOCKED_KINDS, nowLocal, today } from "./fields";
-import { FILES_BUCKET, IMAGES_BUCKET, friendlyError, supabase } from "./supabase";
+import { FILES_BUCKET, friendlyError, supabase } from "./supabase";
 import { isDemo, withDemo } from "./demo";
 import { fileUrl, uploadFile } from "./files";
 import { mapPost } from "./members";
@@ -251,7 +251,7 @@ export async function loadAll(): Promise<void> {
         role: m.role, departmentId: m.department_id ?? undefined, position: m.position ?? undefined, photo: m.photo_url ?? undefined,
         memberSince: m.member_since ?? undefined, about: m.about ?? undefined, invitedAt: m.invited_at ?? undefined,
         active: !!st.get(m.id)?.has_password, lastSignInAt: st.get(m.id)?.last_sign_in_at ?? undefined,
-        status: m.status, alumniSince: m.alumni_since ?? undefined, nextCheckAt: m.next_check_at ?? undefined,
+        onWebsite: m.on_website, status: m.status, alumniSince: m.alumni_since ?? undefined, nextCheckAt: m.next_check_at ?? undefined,
         checkSentAt: m.check_sent_at ?? undefined, checkRemindedAt: m.check_reminded_at ?? undefined,
         lastConfirmedAt: m.last_confirmed_at ?? undefined, history: hist.get(m.id) ?? [],
       }) as TeamMember);
@@ -521,12 +521,8 @@ export async function removeSlot(slotId: string) {
   await loadAll();
 }
 
-/** Header image for the public form → public bucket, returns its URL. */
-export async function uploadImage(file: File, folder = "headers"): Promise<string> {
-  const path = `${folder}/${newId()}-${slugify(file.name.replace(/\.[^.]+$/, ""))}.${file.name.split(".").pop()}`;
-  check(await supabase.storage.from(IMAGES_BUCKET).upload(path, file, { contentType: file.type }));
-  return supabase.storage.from(IMAGES_BUCKET).getPublicUrl(path).data.publicUrl;
-}
+/** Key of a city ("Aachen" → "aachen"), e.g. for image folders */
+export const cityKey = (city: string) => idOf(maps.location, city);
 
 // ── Emails (preview only – sending happens in the database queue) ────────
 
@@ -998,7 +994,7 @@ export async function removeMember(memberId: string) {
   await loadAll();
 }
 
-export type MemberPatch = Partial<Pick<TeamMember, "firstName" | "lastName" | "city" | "role" | "departmentId" | "position" | "photo" | "memberSince" | "about" | "linkedin">>;
+export type MemberPatch = Partial<Pick<TeamMember, "firstName" | "lastName" | "city" | "role" | "departmentId" | "position" | "photo" | "memberSince" | "about" | "linkedin" | "onWebsite">>;
 
 export async function updateMember(id: string, p: MemberPatch) {
   const row: Record<string, unknown> = {};
@@ -1011,6 +1007,7 @@ export async function updateMember(id: string, p: MemberPatch) {
   if ("memberSince" in p) row.member_since = p.memberSince || null;
   if ("about" in p) row.about = p.about?.trim() || null;
   if ("linkedin" in p) row.linkedin = p.linkedin?.trim() || null;
+  if (p.onWebsite !== undefined) row.on_website = p.onWebsite;
   check(await supabase.from("team_members").update(row).eq("id", id));
   await loadAll();
 }

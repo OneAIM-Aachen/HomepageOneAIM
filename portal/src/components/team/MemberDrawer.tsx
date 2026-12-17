@@ -3,7 +3,8 @@
 // Opened from the Team overview and from "my profile" in the sidebar.
 import { useState } from "preact/hooks";
 import type { Account, Department, RoleEntry, TeamMember, TeamRole } from "../../lib/types";
-import { activateMember, changePersonEmail, checkinNow, formOptionsFromState, removeMember, removeRoleEntry, resendInvite, saveRoleEntry, setMemberStatus, ROLE_LABEL, updateMember, updatePersonDetails, uploadImage, useStore } from "../../lib/store";
+import { activateMember, changePersonEmail, checkinNow, formOptionsFromState, removeMember, cityKey, removeRoleEntry, resendInvite, saveRoleEntry, setMemberStatus, ROLE_LABEL, updateMember, updatePersonDetails, useStore } from "../../lib/store";
+import { IMAGE_ACCEPT, removeOldImage, uploadImage } from "../../lib/images";
 import { isDemoId } from "../../lib/demo";
 import { DEGREE_OPTIONS, fmtDate, SEMESTER_OPTIONS } from "../../lib/fields";
 import { act, Avatar, confirmDialog, Drawer, Field } from "../ui/Ui";
@@ -87,8 +88,10 @@ export function MemberDrawer({ member: m, acc, onClose }: { member: TeamMember; 
   const photo = (e: Event) => {
     const f = (e.currentTarget as HTMLInputElement).files?.[0];
     if (!f) return;
-    if (f.size > 3 * 1024 * 1024) { act(() => Promise.reject(new Error("Please use a photo under 3 MB."))); return; }
-    act(async () => updateMember(m.id, { photo: await uploadImage(f, "team") }), "Photo updated");
+    act(async () => {
+      await updateMember(m.id, { photo: await uploadImage(f, `team/${cityKey(m.city)}`, m.name) });
+      removeOldImage(m.photo);
+    }, "Photo updated");
   };
 
   const remove = async () => {
@@ -157,9 +160,9 @@ export function MemberDrawer({ member: m, acc, onClose }: { member: TeamMember; 
           <div class="row">
             <label class="btn btn--secondary btn--sm" style="cursor:pointer">
               {m.photo ? "Change photo" : "Upload photo"}
-              <input type="file" accept="image/png,image/jpeg,image/webp" style="display:none" onChange={photo} />
+              <input type="file" accept={IMAGE_ACCEPT} style="display:none" onChange={photo} />
             </label>
-            {m.photo && <button class="btn btn--ghost btn--sm" onClick={() => act(() => updateMember(m.id, { photo: undefined }), "Photo removed")}>Remove photo</button>}
+            {m.photo && <button class="btn btn--ghost btn--sm" onClick={() => act(async () => { await updateMember(m.id, { photo: undefined }); removeOldImage(m.photo); }, "Photo removed")}>Remove photo</button>}
           </div>
           <div class="grid-2">
             <Field label="First name(s)" required><input class="input" value={d.firstName} onInput={e => setD({ ...d, firstName: e.currentTarget.value })} /></Field>
@@ -187,6 +190,10 @@ export function MemberDrawer({ member: m, acc, onClose }: { member: TeamMember; 
               <input class="input" type="url" placeholder="https://linkedin.com/in/…" value={d.linkedin} onInput={e => setD({ ...d, linkedin: e.currentTarget.value })} />
             </Field>
           )}
+          <label class="check">
+            <input type="checkbox" checked={m.onWebsite} onChange={e => { const on = e.currentTarget.checked; act(() => updateMember(m.id, { onWebsite: on }), on ? "Shown on one-aim.org" : "No longer shown on one-aim.org"); }} />
+            <span>Show on one-aim.org<br /><span class="muted small">Name, photo, role and LinkedIn, on the team page and the city page.</span></span>
+          </label>
           <Field label="About" help="A few words for the team (max. 600 characters)">
             <textarea class="input" maxLength={600} value={d.about} onInput={e => setD({ ...d, about: e.currentTarget.value })} />
           </Field>

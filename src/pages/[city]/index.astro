@@ -17,13 +17,13 @@ import BaseLayout     from "../../layouts/BaseLayout.astro";
 import CityBlueprint  from "../../components/sections/CityBlueprint.astro";
 
 import { cities }     from "../../data/cityData";
-import { liveRounds } from "../../data/applications";
+import { liveContent } from "../../data/liveContent";
 
 // Created when opened, with the rounds published in the team area
 export const prerender = false;
 const city = cities.find(c => c.slug === Astro.params.city);
 if (!city) return new Response(null, { status: 404 });
-await liveRounds(Astro);
+await liveContent(Astro);
 ---
 
 <BaseLayout

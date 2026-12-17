@@ -1,0 +1,87 @@
+// Content of the main website (one-aim.org): news, publications, events and
+// partners. Loaded only on the Website page; the main website reads the same
+// tables through website_content().
+import { friendlyError, supabase } from "./supabase";
+
+interface Entry { id: string; slug: string; published: boolean }
+export interface NewsRow extends Entry {
+  title: string; date: string; excerpt: string; body: string; image_url: string | null; image_alt: string | null;
+  cities: string[]; programs: string[]; tags: string[];
+}
+export interface PublicationRow extends Entry {
+  title: string; authors: string[]; year: number; kind: string | null; badge: string | null; description: string; body: string;
+  image_url: string | null; image_alt: string | null; link_label: string | null; link_url: string | null;
+}
+export interface EventRow extends Entry {
+  title: string; date: string; end_date: string | null; date_label: string | null; city: string | null; venue: string | null;
+  text: string | null; image_url: string | null; image_alt: string | null; register_url: string | null; recap_url: string | null;
+}
+export interface PartnerRow extends Entry {
+  name: string; type: "partner" | "sponsor"; on_landing: boolean; logo_url: string | null; website: string | null; sort_order: number;
+}
+export interface Rows {
+  website_news: NewsRow; website_publications: PublicationRow; website_events: EventRow; website_partners: PartnerRow;
+}
+export type Table = keyof Rows;
+export type Draft<T extends Table> = Omit<Rows[T], "id" | "slug" | "published"> & Partial<Entry>;
+
+export interface WebsiteData {
+  website_news: NewsRow[]; website_publications: PublicationRow[]; website_events: EventRow[]; website_partners: PartnerRow[];
+  locations: { id: string; name: string }[];
+  programs: { id: string; name: string }[];
+}
+
+function check<T>(r: { data: T; error: unknown }): T {
+  if (r.error) throw new Error(friendlyError(r.error));
+  return r.data;
+}
+
+export async function loadWebsite(): Promise<WebsiteData> {
+  const [news, pubs, events, partners, locations, programs] = await Promise.all([
+    supabase.from("website_news").select("*").order("date", { ascending: false }).order("created_at", { ascending: false }),
+    supabase.from("website_publications").select("*").order("year", { ascending: false }).order("created_at", { ascending: false }),
+    supabase.from("website_events").select("*").order("date", { ascending: false }),
+    supabase.from("website_partners").select("*").order("sort_order").order("name"),
+    supabase.from("locations").select("id, name").order("sort_order"),
+    supabase.from("programs").select("id, name").order("sort_order"),
+  ]);
+  return {
+    website_news: check(news) ?? [], website_publications: check(pubs) ?? [], website_events: check(events) ?? [],
+    website_partners: check(partners) ?? [], locations: check(locations) ?? [], programs: check(programs) ?? [],
+  };
+}
+
+/** "Jürgen's Summit 2026" → "juergens-summit-2026" */
+export const slugOf = (s: string) => s.toLowerCase()
+  .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/['’]/g, "")
+  .normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70).replace(/-+$/, "") || "entry";
+
+/** Saves an entry; new ones get their address from the title. The address never changes afterwards, so links keep working. */
+export async function saveEntry<T extends Table>(table: T, draft: Draft<T>, taken: string[]): Promise<string> {
+  const { id, ...row } = draft as Record<string, unknown> & { id?: string };
+  for (const [k, v] of Object.entries(row)) {
+    if (typeof v === "string") row[k] = v.trim() || (["excerpt", "body", "description"].includes(k) ? "" : null);
+  }
+  if (id) {
+    delete row.sort_order;
+    check(await supabase.from(table).update(row).eq("id", id));
+    return id;
+  }
+  const base = slugOf(String(row.title ?? row.name ?? ""));
+  let slug = base;
+  for (let i = 2; taken.includes(slug); i++) slug = `${base}-${i}`;
+  return (check(await supabase.from(table).insert({ ...row, slug }).select("id").single()) as { id: string }).id;
+}
+
+export async function setPublished(table: Table, id: string, published: boolean) {
+  check(await supabase.from(table).update({ published }).eq("id", id));
+}
+
+export async function deleteEntry(table: Table, id: string) {
+  check(await supabase.from(table).delete().eq("id", id));
+}
+
+/** Place in the partner list, 1 = first */
+export async function movePartner(id: string, position: number) {
+  check(await supabase.rpc("move_website_partner", { p_id: id, p_position: position }));
+}
