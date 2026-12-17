@@ -237,20 +237,27 @@ export function FormRenderer({ fields, preview, onSubmit, submitLabel = "Submit 
   // Fieldsets (radio/checkbox groups) must not be wrapped in <label>.
   const grouped = (f: FieldT) => ["single", "multi", "yesno", "cv", "file", "university", "studyProgram", "researchGroup", "publications"].includes(f.kind);
 
+  const show = (f: FieldT) => (
+    grouped(f) ? (
+      <div class="field">
+        <span class="field__label">{f.label}{f.required && <span class="req">*</span>}</span>
+        {f.help && <span class="field__help">{f.help}</span>}
+        {input(f)}
+        {errors[f.id] && <span class="field__error">{errors[f.id]}</span>}
+      </div>
+    ) : (
+      <Field label={f.label} required={f.required} help={f.help} error={errors[f.id]}>{input(f)}</Field>
+    )
+  );
+
   return (
     <form ref={formRef} class="stack" style="gap:22px" onSubmit={submit} noValidate>
-      {fields.map(f =>
-        grouped(f) ? (
-          <div class="field">
-            <span class="field__label">{f.label}{f.required && <span class="req">*</span>}</span>
-            {f.help && <span class="field__help">{f.help}</span>}
-            {input(f)}
-            {errors[f.id] && <span class="field__error">{errors[f.id]}</span>}
-          </div>
-        ) : (
-          <Field label={f.label} required={f.required} help={f.help} error={errors[f.id]}>{input(f)}</Field>
-        ),
-      )}
+      {fields.map((f, i) => {
+        // First and last name next to each other
+        if (f.kind === "lastName" && fields[i - 1]?.kind === "firstName") return null;
+        const last = f.kind === "firstName" && fields[i + 1]?.kind === "lastName" ? fields[i + 1] : undefined;
+        return last ? <div class="grid-2 name-row">{show(f)}{show(last)}</div> : show(f);
+      })}
       {askConsent && <div class="consent">
         <label class="check">
           <input type="checkbox" checked={consent} onChange={e => { setConsent(e.currentTarget.checked); setErrors(x => { const n = { ...x }; delete n.__consent; return n; }); }} />
