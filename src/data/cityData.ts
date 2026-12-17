@@ -542,20 +542,22 @@ export const cityData: Record<CitySlug, CityData> = {
     instagramHref: "https://www.instagram.com/oneaim.frankfurt/",
     contactEmail:  "frankfurt@one-aim.org",
   },
-  // Still to come: founding story, universities with logos, own photo for
-  // AIM Connect, first partners.
+  // Still to come: university logo, own photo for AIM Connect, first partners.
   heidelberg: {
     slug:        "heidelberg",
     showCode:    false,
     // Photo of another chapter until Heidelberg has its own
     connectImage:    "/images/cities/frankfurt-connect.jpg",
     connectImageAlt: "The OneAIM cohort at the kickoff event",
-    introHeading: "OneAIM is coming to Heidelberg",
+    foundedYear:  2026,
+    universities: "Heidelberg University",
     introText:
-      "Heidelberg is our next chapter. We are bringing students of medicine, " +
-      "technology and business together here to shape the future of healthcare, " +
-      "as part of a network that spans several cities. The first programs are " +
-      "being planned.",
+      "OneAIM Heidelberg was founded in 2026 by a team of students from diverse " +
+      "backgrounds at Heidelberg University to bring together medicine, technology " +
+      "and entrepreneurship. As part of a network that spans several cities, the " +
+      "chapter wants to connect students with the people shaping healthcare, in " +
+      "hospitals, labs and startups, and help them turn ideas into projects of " +
+      "their own. The first programs are being planned.",
     connectPastToggleLabel: "Example program",
     connectPastNote:
       "This will be the first AIM Connect batch in Heidelberg, so there is no past " +

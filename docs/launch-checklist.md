@@ -20,9 +20,12 @@ First make the test sites complete (parts 1–3), then switch to the real addres
 - [ ] Team area → Website → **Move images**. Afterwards the files in `public/images/team`, `news`, `events`, `publications` and the partner logos that `cityData.ts` doesn't use can be deleted from the repository (only once the **live** site runs the new version: it still uses them).
 
 ### 1.1c Heidelberg
-- [ ] Complete the entry in `src/data/cityData.ts`: founding story, universities with logos, own photo, partners. The page is shown as soon as this version is online.
-- [ ] Before launch: imprint section for "OneAIM Heidelberg" (responsible person and address, like Frankfurt, without "e.V.") and Heidelberg in section 5 of the privacy policy.
-- [ ] Once OneAIM Heidelberg e.V. is founded and registered: full name, board, register court and number in the imprint.
+- [ ] Complete the entry in `src/data/cityData.ts`: university logo, own photo, partners when there are some. Team members are added in the portal. The page is shown as soon as this version is online.
+- [ ] Before launch: postal address of the responsible person in the imprint section "Heidelberg" (the rest is there) and Heidelberg in section 5 of the privacy policy.
+- [ ] Once OneAIM Heidelberg e.V. is in the register: full name, board, register court and number in the imprint.
+
+### 1.1d Imprint
+- [ ] Aachen's register number is still the placeholder "VR 00000".
 
 ### 1.2 Supabase
 - [ ] Authentication → Sign In / Providers → "Allow new users to sign up" **off**.

@@ -14,6 +14,7 @@ import LegalLayout from "../layouts/LegalLayout.astro";
     <button type="button" class="impressum-switch__btn is-active" data-city-btn="muenchen" aria-pressed="true">München</button>
     <button type="button" class="impressum-switch__btn" data-city-btn="aachen" aria-pressed="false">Aachen</button>
     <button type="button" class="impressum-switch__btn" data-city-btn="frankfurt" aria-pressed="false">Frankfurt</button>
+    <button type="button" class="impressum-switch__btn" data-city-btn="heidelberg" aria-pressed="false">Heidelberg</button>
   </div>
 
   <section data-city-section="muenchen">
@@ -97,6 +98,30 @@ import LegalLayout from "../layouts/LegalLayout.astro";
 
     <h3>Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV</h3>
     <p>Max Pfeiffer, Kronberger Straße 6, 60323 Frankfurt am Main</p>
+  </section>
+
+  {/* Before launch: add the postal address (here and under "Verantwortlich").
+      Once registered: "OneAIM Heidelberg e.V.", register court and number. */}
+  <section data-city-section="heidelberg">
+    <h2>Standort Heidelberg</h2>
+
+    <h3>Angaben gemäß § 5 DDG</h3>
+    <p>
+      OneAIM Heidelberg<br />
+      Heidelberg<br />
+      Deutschland
+    </p>
+
+    <h3>Vertretungsberechtigt</h3>
+    <p>Paul V. Op gen Oorth</p>
+
+    <h3>Kontakt</h3>
+    <p>
+      E-Mail: <a href="mailto:heidelberg@one-aim.org">heidelberg@one-aim.org</a>
+    </p>
+
+    <h3>Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV</h3>
+    <p>Paul V. Op gen Oorth</p>
   </section>
 
   <section>
