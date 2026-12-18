@@ -158,7 +158,7 @@ const showFee = (citySlug ? Boolean(cityData[citySlug]?.connectShowFee) : true) 
 /** Program dates as timeline rows with their partners: at their exact program date if they have one,
  *  otherwise by part of the semester (Kickoff, semester visits, Makeathon/Summit). Semester visits with
  *  a date/week ("Week 3") get their own entry per week, with all partners of that week together –
- *  except in the upcoming batch: there all partners already on board are listed under the partner visits. */
+ *  only in the recap; in the current batch all partners are listed together under the partner visits. */
 function withPartners(dates: ProgramDate[], list: BatchPartner[], byWeek = true): TimelineRow[] {
   const rows = dates.map(p => ({ ...programRow(p), partners: [] as NonNullable<TimelineRow["partners"]> }));
   const last = (re: RegExp) => rows.reduce((n, x, i) => (re.test(x.title) ? i : n), -1);
@@ -179,7 +179,7 @@ function withPartners(dates: ProgramDate[], list: BatchPartner[], byWeek = true)
         rows.splice(i, 0, { ...programRow(USUAL_DATES[1]), partners: [] });
       }
     }
-    if (rows[i]) rows[i]!.partners!.push(miniPartner(p, rows[i]!.title));
+    if (rows[i]) rows[i]!.partners!.push({ ...miniPartner(p, rows[i]!.title), ...(byWeek ? {} : { label: undefined }) });
   }
   if (weeks.size) {
     // One entry per week, in the order of the list, after the kickoff (or the general visits entry)
@@ -230,7 +230,8 @@ const pastViews = [...finished, ...examples].map(r => ({
 const pastLabel = examples.length ? "Example program" : finished.length > 1 ? "How the last batches went" : "How the last batch went";
 const pastNote  = examples.length && citySlug ? cityData[citySlug]?.connectExampleNote : undefined;
 
-const currentView = running && !showNext && { caption: `The current batch (${getTermLabel(running)})`, rows: batchRows(running) };
+// Current batch: all partners together under the partner visits, no separate weeks
+const currentView = running && !showNext && { caption: `The current batch (${getTermLabel(running)})`, rows: withPartners(running.schedule ?? [], partnersOf(running.city, getTermId(running)), false) };
 const tabs = [
   ...(showNext ? [{ key: "next", label: "Upcoming batch", short: "Upcoming" }] : []),
   ...(currentView ? [{ key: "current", label: "Current batch", short: "Current" }] : []),

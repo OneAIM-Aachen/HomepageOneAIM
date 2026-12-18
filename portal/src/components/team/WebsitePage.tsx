@@ -659,7 +659,7 @@ function previewRows(dates: ProgramDate[], list: LiveRow[], byWeek: boolean): Pr
       i = rows.findIndex(x => /visit|workshop|session/i.test(x.title));
       if (i < 0) { i = rows.length ? 1 : 0; rows.splice(i, 0, row(USUAL_DATES[1]!)); }
     }
-    rows[i]?.partners.push(mini(p, rows[i]!.title));
+    rows[i]?.partners.push({ ...mini(p, rows[i]!.title), ...(byWeek ? {} : { label: undefined }) });
   }
   if (weeks.size) {
     const week = [...weeks].map(([label, ps]): PreviewRow => {
@@ -674,7 +674,7 @@ function previewRows(dates: ProgramDate[], list: LiveRow[], byWeek: boolean): Pr
 export type Round = WebsiteData["batches"][number];
 const VIEWS = [
   { id: "next", label: "Upcoming", caption: "The upcoming batch", help: "From publishing until the kickoff: application steps and program dates, the partners already on board in a box below." },
-  { id: "current", label: "Current", caption: "The current batch", help: "From the kickoff until the last program date (only while no newer application is published)." },
+  { id: "current", label: "Current", caption: "The current batch", help: "From the kickoff until the last program date (only while no newer application is published). All partners together, without weeks." },
   { id: "past", label: "Recap", caption: "How the last batch went", help: "After the last program date: the batch in the library of past batches." },
 ] as const;
 function TimelinePreview({ round, term, rows }: { round?: Round; term: string; rows: LiveRow[] }) {
@@ -688,7 +688,7 @@ function TimelinePreview({ round, term, rows }: { round?: Round; term: string; r
     { date: d(round?.decision_by), title: "Final decision", text: "You hear back from us and the cohort is complete.", accent: false, hollow: true, partners: [] },
   ];
   // Upcoming: the timeline without partners, the partners on board in a box below it
-  const timeline = view === "next" ? [...steps, ...previewRows(schedule, [], false)] : previewRows(schedule, rows, true);
+  const timeline = view === "next" ? [...steps, ...previewRows(schedule, [], false)] : previewRows(schedule, rows, view === "past");
   const onBoard = rows.filter(x => x.name.trim());
   const v = VIEWS.find(x => x.id === view)!;
   return (
