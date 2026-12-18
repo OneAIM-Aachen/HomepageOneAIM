@@ -931,8 +931,9 @@ const upcomingRows: TimelineRow[] = [
     box-shadow:   inset 0 0 0 2px var(--color-brand-blue);
   }
 
+  /* Same tile size for every logo (square ones centered), so the names line up */
   .cpp__prow-logo {
-    width:           36px;
+    width:           84px;
     height:          36px;
     border-radius:   8px;
     background:      #EEF1F7;
@@ -948,8 +949,7 @@ const upcomingRows: TimelineRow[] = [
 
   .cpp__prow-logo img { max-width: 30px; max-height: 30px; object-fit: contain; }
 
-  /* Wide tile for wordmark logos (e.g. Cinven, Nordic Capital) */
-  .cpp__prow-logo--wide { width: 84px; }
+  /* Wordmark logos (e.g. Cinven, Nordic Capital) use the whole tile */
   .cpp__prow-logo--wide img { max-width: 76px; }
 
   /* Detail card on a light-blue surface */

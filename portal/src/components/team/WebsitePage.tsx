@@ -712,7 +712,7 @@ function TimelinePreview({ round, term, rows }: { round?: Round; term: string; r
               {r.intro && r.partners.length > 0 && <p class="muted small" style="font-style:italic">{r.intro}</p>}
               {r.partners.map(p => (
                 <div class="tl-mini">
-                  {p.logo && <span class={`tl-mini__logo ${p.wide ? "is-wide" : ""}`}><img src={imageUrl(p.logo)} alt="" /></span>}
+                  {r.partners.some(x => x.logo) && <span class={`tl-mini__logo ${p.wide ? "is-wide" : ""} ${p.logo ? "" : "is-empty"}`}>{p.logo && <img src={imageUrl(p.logo)} alt="" />}</span>}
                   <span class="tl-mini__text">
                     {p.label && <span class="tl-mini__label">{p.label}</span>}
                     <strong>{p.session ? (p.name ? `${p.session}: ${p.name}` : p.session) : p.name}</strong>
