@@ -367,7 +367,7 @@ const upcomingRows: TimelineRow[] = [
                   <img src={p.logo} alt="" loading="lazy" decoding="async" />
                 </span>
               )}
-              {(p.label || p.session) && <p class="cpp__pdetail-when">{[p.label, p.session].filter(Boolean).join(" · ")}</p>}
+              {p.session && <p class="cpp__pdetail-when">{p.session}</p>}
               <h4>{p.name}</h4>
               {p.subtitle && <p><strong>{p.subtitle}</strong></p>}
               {p.text && <p>{p.text}</p>}

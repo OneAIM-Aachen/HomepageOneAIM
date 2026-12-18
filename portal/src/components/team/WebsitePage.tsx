@@ -722,7 +722,7 @@ function TimelinePreview({ round, term, rows }: { round?: Round; term: string; r
           {onBoard.map(p => (
             <div class="tl-board__row">
               <span class={`tl-mini__logo ${p.wide ? "is-wide" : ""}`}>{p.logo_url && <img src={imageUrl(p.logo_url)} alt="" />}</span>
-              <span class="tl-mini__text"><strong>{p.name}</strong>{(p.label || p.session) && <><br />{[p.label, p.session].filter(Boolean).join(" · ")}</>}</span>
+              <span class="tl-mini__text"><strong>{p.name}</strong>{p.session && <><br />{p.session}</>}</span>
             </div>
           ))}
           <span class="muted small">On the website: click a partner to see its details (they also change by themselves every 4 seconds).</span>
