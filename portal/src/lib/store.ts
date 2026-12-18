@@ -88,6 +88,7 @@ function mapApplication(r: any, slots: Slot[]): Application {
     schedule: r.schedule ?? [],
     spots: r.spots ?? undefined,
     fee: r.fee ?? undefined,
+    feeIncludes: r.fee_includes ?? undefined,
     intro: r.intro ?? "",
     image: r.image_path ?? undefined,
     // Imported rounds have no templates yet → defaults
@@ -121,6 +122,7 @@ function applicationRow(a: Application) {
     schedule: a.schedule.map(d => ({ title: d.title.trim(), from: d.from || undefined, to: d.to || undefined, when: d.when?.trim() || undefined, text: d.text?.trim() || undefined })),
     spots: a.spots ?? null,
     fee: a.fee?.trim() || null,
+    fee_includes: a.feeIncludes?.trim() || null,
     intro: a.intro,
     image_path: a.image || null,
     templates: a.templates,

@@ -672,7 +672,7 @@ function previewRows(dates: ProgramDate[], list: LiveRow[]): PreviewRow[] {
   }
   return rows;
 }
-export type Round = WebsiteData["batches"][number] & { fee?: string | null };
+export type Round = WebsiteData["batches"][number] & { fee?: string | null; fee_includes?: string | null };
 const VIEWS = [
   { id: "next", label: "Upcoming", caption: "The upcoming batch", help: "From publishing until the kickoff: application steps and program dates, the partners already on board in a box below." },
   { id: "current", label: "Current", caption: "The current batch", help: "From the kickoff until the last program date (only while no newer application is published): program dates, the partners in a box below." },
@@ -696,6 +696,7 @@ function TimelinePreview({ round, term, rows }: { round?: Round; term: string; r
   const onBoard = rows.filter(x => x.name.trim());
   // Fee card: only if the application has a fee (0 = free: no card)
   const fee = Number(parseFee(round?.fee ?? undefined).amount) > 0 ? formatFee(round?.fee ?? undefined) : undefined;
+  const included = (round?.fee_includes ?? "").split("\n").map(x => x.trim()).filter(Boolean);
   const v = VIEWS.find(x => x.id === view)!;
   return (
     <aside class="tl-preview card">
@@ -732,7 +733,7 @@ function TimelinePreview({ round, term, rows }: { round?: Round; term: string; r
           <span class="overline">Fee card <em>(while applications are open)</em></span>
           <strong class="tl-fee__amount">{fee}</strong>
           <span class="small"><strong>Participation fee, due only after a positive interview and your invitation to the batch.</strong></span>
-          <span class="small">Included: accommodation for 2 nights in Berlin · all partner visits · all other material costs</span>
+          {included.length > 0 && <span class="small">Included: {included.join(" · ")}</span>}
         </div>
       )}
       {view !== "past" && onBoard.length > 0 && (

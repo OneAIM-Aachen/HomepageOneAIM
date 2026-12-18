@@ -599,6 +599,12 @@ function Setup({ app, hasSubs }: { app: Application; hasSubs: boolean }) {
             </select>
           </Field>
         </div>
+        {!!fee.amount && Number(fee.amount) > 0 && (
+          <Field label="What's included" help="One item per line, e.g. “Accommodation for 2 nights in Berlin”. Shown in the fee box on the city page while applications are open." helpBelow>
+            <textarea class="input" rows={4} placeholder={"Accommodation for 2 nights in Berlin\nAll partner visits\nAll other material costs"} value={d.feeIncludes ?? ""}
+              onInput={e => setD({ ...d, feeIncludes: e.currentTarget.value || undefined })} />
+          </Field>
+        )}
       </section>
 
       {d.tags.program === "AIM Connect" && (
@@ -609,7 +615,7 @@ function Setup({ app, hasSubs }: { app: Application; hasSubs: boolean }) {
           </div>
           <CityProgramPartners location={app.tags.location} semester={app.tags.semester} round={{
             schedule: d.schedule, opens_at: d.dates.opensAt || null, deadline: d.dates.deadline || null,
-            interviews_from: d.dates.interviewsFrom ?? null, interviews_to: d.dates.interviewsTo ?? null, decision_by: d.dates.decisionBy ?? null, fee: d.fee ?? null,
+            interviews_from: d.dates.interviewsFrom ?? null, interviews_to: d.dates.interviewsTo ?? null, decision_by: d.dates.decisionBy ?? null, fee: d.fee ?? null, fee_includes: d.feeIncludes ?? null,
           }} />
         </section>
       )}

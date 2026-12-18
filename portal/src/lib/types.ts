@@ -109,6 +109,8 @@ export interface Application {
   schedule: ProgramDate[];
   spots?: number;
   fee?: string;
+  /** What the fee includes, one item per line (fee card on the city page) */
+  feeIncludes?: string;
   intro: string;
   image?: string;
   templates: Record<TemplateKey, EmailTemplate>;

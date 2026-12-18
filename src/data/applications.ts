@@ -68,6 +68,8 @@ export interface Application {
   intro?: string;
   /** Participation fee as entered in the team area, e.g. "50 EUR" */
   fee?: string;
+  /** What the fee includes, one item per line */
+  feeIncludes?: string;
 
   /** Application link – required at the latest once the round is open */
   applyUrl?: string;
@@ -312,6 +314,7 @@ function fromDatabase(r: any): Application | undefined {
     spots: r.spots ?? undefined,
     intro: r.intro || undefined,
     fee: r.fee || undefined,
+    feeIncludes: r.fee_includes || undefined,
     applyUrl: `${APPLY_URL}/form?a=${encodeURIComponent(r.slug)}`,
   };
 }
