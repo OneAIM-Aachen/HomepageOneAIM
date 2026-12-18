@@ -672,6 +672,13 @@ function previewRows(dates: ProgramDate[], list: LiveRow[]): PreviewRow[] {
   }
   return rows;
 }
+/** WS 26/27 → SS 27, SS 27 → WS 27/28 */
+const nextTermOf = (t: string) => {
+  const m = /^(WS|SS)\s*(\d{2})/.exec(t);
+  if (!m) return "next semester";
+  const y = Number(m[2]), yy = (n: number) => String(n % 100).padStart(2, "0");
+  return m[1] === "WS" ? `SS ${yy(y + 1)}` : `WS ${yy(y)}/${yy(y + 1)}`;
+};
 export type Round = WebsiteData["batches"][number] & { fee?: string | null; fee_includes?: string | null };
 const VIEWS = [
   { id: "next", label: "Upcoming", caption: "The upcoming batch", help: "From publishing until the kickoff, shown here as while applications are open: application steps, program dates, fee (if any), the partners already on board." },
@@ -708,6 +715,7 @@ function TimelinePreview({ round, term, rows }: { round?: Round; term: string; r
       </div>
       <p class="muted small">{v.help} Live while you type.{round?.schedule?.length ? "" : " The application has no program dates yet, so the usual ones are shown."}</p>
       <p class="tl-preview__caption">{v.caption} ({term})</p>
+      {view === "current" && <p class="tl-running">The program is running right now. Applications for the next batch ({nextTermOf(term)}) open soon.</p>}
       <div class="tl-preview__list">
         {timeline.map(r => (
           <div class="tl-row">
@@ -762,6 +770,7 @@ function TimelinePreview({ round, term, rows }: { round?: Round; term: string; r
         </div>
       )}
       {view === "next" && <span class="tl-preview__btn">Apply for AIM Connect →</span>}
+      {view === "current" && <span class="tl-preview__btn">Tell me when applications open</span>}
     </aside>
   );
 }

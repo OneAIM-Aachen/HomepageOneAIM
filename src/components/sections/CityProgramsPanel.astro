@@ -239,6 +239,10 @@ const pastLabel = examples.length ? "Example program" : finished.length > 1 ? "H
 const pastNote  = examples.length && citySlug ? cityData[citySlug]?.connectExampleNote : undefined;
 
 // Current batch: like the upcoming batch – the timeline without partners, the partners in the box below
+// The semester after the running batch: WS 26/27 → SS 27, SS 27 → WS 27/28
+const nextTerm = running && (running.semester === "WS"
+  ? `SS ${String((running.year + 1) % 100).padStart(2, "0")}`
+  : `WS ${String(running.year % 100).padStart(2, "0")}/${String((running.year + 1) % 100).padStart(2, "0")}`);
 const currentView = running && !showNext && { caption: `The current batch (${getTermLabel(running)})`, rows: withPartners(running.schedule ?? [], []) };
 const tabs = [
   ...(showNext ? [{ key: "next", label: "Upcoming batch", short: "Upcoming" }] : []),
@@ -338,6 +342,9 @@ const boxView = showNext
     {boxView && (
     <div data-tlview={boxView.key} hidden={firstTab !== boxView.key}>
       <p class="cpp__tl-caption">{boxView.caption}</p>
+      {boxView.key === "current" && (
+        <p class="cpp__running">The program is running right now. Applications for the next batch ({nextTerm}) open soon.</p>
+      )}
       <div class="cpp__next">
         <div class="cpp__tl">
           {boxView.rows.map(row => <BatchRow row={row} />)}
@@ -997,6 +1004,17 @@ const boxView = showNext
   }
 
   /* Full gradient apply across the whole width */
+  .cpp__running {
+    width:         fit-content;
+    margin:        calc(-1 * var(--space-2, 8px)) 0 var(--space-5, 20px);
+    padding:       8px 14px;
+    border-radius: 12px;
+    background:    #EDF2FF;
+    color:         var(--color-brand-blue-dark);
+    font-size:     14px;
+    font-weight:   600;
+  }
+
   .cpp__apply {
     scroll-margin-bottom: var(--space-6);
     align-self:      stretch;
