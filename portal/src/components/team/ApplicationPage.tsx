@@ -547,10 +547,6 @@ function Setup({ app, hasSubs }: { app: Application; hasSubs: boolean }) {
   const bad = unfinished.any || d.schedule.some(x => Object.keys(programDateProblem(x)).length > 0) || !d.dates.opensAt || !d.dates.deadline || d.dates.deadline < d.dates.opensAt || feeBad || Object.keys(dateErr).length > 0;
   const [busy, setBusy] = useState(false);
   const save = async () => { setBusy(true); await act(() => saveApplication({ ...d, published: app.published }), "Application saved"); setBusy(false); };
-  const upload = (e: Event) => {
-    const file = (e.currentTarget as HTMLInputElement).files?.[0];
-    if (file) act(async () => setD({ ...d, image: await uploadImage(file, "applications", app.slug) }), "Image uploaded: save to keep it");
-  };
 
   return (
     <div class="stack" style="gap:20px">
@@ -587,19 +583,6 @@ function Setup({ app, hasSubs }: { app: Application; hasSubs: boolean }) {
       <ProgramDates rows={d.schedule} error={dateErr.startsAt} onUnfinished={unfinished.report}
         onChange={schedule => setD({ ...d, schedule, dates: { ...d.dates, startsAt: firstDate(schedule) } })} />
 
-      {d.tags.program === "AIM Connect" && (
-        <section class="card stack" id="partners">
-          <div class="stack-s">
-            <h3>Partners on the city page</h3>
-            <p class="muted small">Who is part of this batch: at the kickoff, the semester visits and the Makeathon / Summit. Partners are saved as soon as you leave a field (separately from the Save button below); the preview already uses the dates above.</p>
-          </div>
-          <CityProgramPartners location={app.tags.location} semester={app.tags.semester} round={{
-            schedule: d.schedule, opens_at: d.dates.opensAt || null, deadline: d.dates.deadline || null,
-            interviews_from: d.dates.interviewsFrom ?? null, interviews_to: d.dates.interviewsTo ?? null, decision_by: d.dates.decisionBy ?? null,
-          }} />
-        </section>
-      )}
-
       <section class="card stack">
         <h3>Spots & fee</h3>
         <div class="grid-3">
@@ -618,26 +601,19 @@ function Setup({ app, hasSubs }: { app: Application; hasSubs: boolean }) {
         </div>
       </section>
 
-      <section class="card stack">
-        <h3>Public form page</h3>
-        <Field label="Intro text" help="Shown at the top of the application form.">
-          <textarea class="input" value={d.intro} onInput={e => setD({ ...d, intro: e.currentTarget.value })} />
-        </Field>
-        <div class="field">
-          <span class="field__label">Header image</span>
-          <div class="row">
-            {IMAGES.map(src => (
-              <button type="button" onClick={() => setD({ ...d, image: d.image === src ? undefined : src })} aria-label={src} aria-pressed={d.image === src}
-                style={`width:112px;height:64px;border-radius:12px;border:3px solid ${d.image === src ? "var(--color-brand-blue)" : "transparent"};background:url(${src}) center/cover;cursor:pointer`} />
-            ))}
-            {d.image && !IMAGES.includes(d.image) && (
-              <span style={`width:112px;height:64px;border-radius:12px;border:3px solid var(--color-brand-blue);background:url(${d.image}) center/cover`} />
-            )}
-            <label class="btn btn--ghost btn--sm" style="cursor:pointer">+ Upload<input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={upload} /></label>
-            {d.image && <button type="button" class="btn btn--ghost btn--sm" onClick={() => setD({ ...d, image: undefined })}>No image</button>}
+      {d.tags.program === "AIM Connect" && (
+        <section class="card stack" id="partners">
+          <div class="stack-s">
+            <h3>Partners on the city page</h3>
+            <p class="muted small">Who is part of this batch: at the kickoff, the semester visits and the Makeathon / Summit. Partners are saved as soon as you leave a field (separately from the Save button below); the preview already uses the dates above.</p>
           </div>
-        </div>
-      </section>
+          <CityProgramPartners location={app.tags.location} semester={app.tags.semester} round={{
+            schedule: d.schedule, opens_at: d.dates.opensAt || null, deadline: d.dates.deadline || null,
+            interviews_from: d.dates.interviewsFrom ?? null, interviews_to: d.dates.interviewsTo ?? null, decision_by: d.dates.decisionBy ?? null,
+          }} />
+        </section>
+      )}
+
 
       <div class="bulkbar" style={dirty ? "" : "display:none"}>
         <strong>Unsaved changes</strong>
@@ -707,18 +683,44 @@ function programDateProblem(r: ProgramDate): { title?: string; to?: string } {
 // ── Form ─────────────────────────────────────────────────────────────────
 
 function FormTab({ app, hasSubs }: { app: Application; hasSubs: boolean }) {
-  const [fields, setFields] = useState(structuredClone(app.fields));
-  const dirty = JSON.stringify(fields) !== JSON.stringify(app.fields);
+  const pick = (a: Application) => structuredClone({ fields: a.fields, intro: a.intro, image: a.image });
+  const [d, setD] = useState(pick(app));
+  const dirty = JSON.stringify(d) !== JSON.stringify(pick(app));
+  const upload = (e: Event) => {
+    const file = (e.currentTarget as HTMLInputElement).files?.[0];
+    if (file) act(async () => { const image = await uploadImage(file, "applications", app.slug); setD(x => ({ ...x, image })); }, "Image uploaded: save to keep it");
+  };
   return (
     <div class="stack">
-      <FormBuilder fields={fields} onChange={setFields}
+      <section class="card stack">
+        <h3>Intro & header image</h3>
+        <Field label="Intro text" help="Shown at the top of the application form.">
+          <textarea class="input" value={d.intro} onInput={e => setD({ ...d, intro: e.currentTarget.value })} />
+        </Field>
+        <div class="field">
+          <span class="field__label">Header image</span>
+          <div class="row">
+            {IMAGES.map(src => (
+              <button type="button" onClick={() => setD({ ...d, image: d.image === src ? undefined : src })} aria-label={src} aria-pressed={d.image === src}
+                style={`width:112px;height:64px;border-radius:12px;border:3px solid ${d.image === src ? "var(--color-brand-blue)" : "transparent"};background:url(${src}) center/cover;cursor:pointer`} />
+            ))}
+            {d.image && !IMAGES.includes(d.image) && (
+              <span style={`width:112px;height:64px;border-radius:12px;border:3px solid var(--color-brand-blue);background:url(${d.image}) center/cover`} />
+            )}
+            <label class="btn btn--ghost btn--sm" style="cursor:pointer">+ Upload<input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={upload} /></label>
+            {d.image && <button type="button" class="btn btn--ghost btn--sm" onClick={() => setD({ ...d, image: undefined })}>No image</button>}
+          </div>
+        </div>
+      </section>
+
+      <FormBuilder fields={d.fields} onChange={fields => setD(x => ({ ...x, fields }))}
         note={hasSubs
           ? "Applicants have already submitted. You can still fix typos or add optional questions, but avoid removing questions: earlier answers to removed questions are hidden."
           : `Copied from blueprint “${app.blueprintName}”. Changes here only affect this application.`} />
       <div class="bulkbar" style={dirty ? "" : "display:none"}>
         <strong>Unsaved form changes</strong>
-        <button class="btn btn--ghost btn--sm" onClick={() => setFields(structuredClone(app.fields))}>Discard</button>
-        <button class="btn btn--primary btn--sm" onClick={() => act(() => saveApplication({ ...app, fields }), "Form saved")}>Save form</button>
+        <button class="btn btn--ghost btn--sm" onClick={() => setD(pick(app))}>Discard</button>
+        <button class="btn btn--primary btn--sm" onClick={() => act(() => saveApplication({ ...app, ...d }), "Form saved")}>Save form</button>
       </div>
       <p class="muted small">Profile fields used: {app.fields.filter(f => KINDS[f.kind].profile).map(f => KINDS[f.kind].label).join(", ")}</p>
     </div>
