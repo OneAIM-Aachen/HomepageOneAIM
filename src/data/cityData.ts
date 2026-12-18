@@ -312,7 +312,7 @@ export const cityData: Record<CitySlug, CityData> = {
       { src: "/images/universities/heidelberg-uni.svg", alt: "Heidelberg University", large: true },
     ],
     advisor: {
-      name: "Prof. Jakob Nikolas Kather, MSc",
+      name: "Prof. Dr. med. Jakob Nikolas Kather, MSc",
       affiliations: [
         "Director of the Institute for Medical AI (IMAI), Heidelberg University Hospital",
       ],
