@@ -390,7 +390,7 @@ export interface State {
   /** Network board (all statuses) */
   posts: import("../components/network/Board").Post[];
   /** Logins for the members site, by person id */
-  networkAccounts: Record<string, { invitedAt?: string }>;
+  networkAccounts: Record<string, { invitedAt?: string; active?: boolean }>;
   departments: Department[];
   tagLists: TagLists;
   blueprints: Blueprint[];

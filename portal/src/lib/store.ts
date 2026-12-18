@@ -184,7 +184,7 @@ export function startLive() {
 }
 
 export async function loadAll(): Promise<void> {
-  const [programs, locations, semesters, members, departments, memberStatus, roles, netAccounts, posts, blueprints, apps, slots, people, subs, comments, history, mails, inbox, mailbox, unis, studyProgs, companyList, reviewers, scoreRows, scorecardRows, feedbackForms, feedbackRows, contacts, eventSignups] =
+  const [programs, locations, semesters, members, departments, memberStatus, roles, netAccounts, posts, blueprints, apps, slots, people, subs, comments, history, mails, inbox, mailbox, unis, studyProgs, companyList, reviewers, scoreRows, scorecardRows, feedbackForms, feedbackRows, contacts, eventSignups, netStatus] =
     await Promise.all([
       supabase.from("programs").select("id, name").order("sort_order"),
       supabase.from("locations").select("id, name").order("sort_order"),
@@ -215,6 +215,7 @@ export async function loadAll(): Promise<void> {
       all(() => supabase.from("feedback_responses").select("*").order("submitted_at").order("id")),
       all(() => supabase.rpc("list_event_contacts")),
       all(() => supabase.from("event_signups").select("person_id, website_events(title, date)")),
+      all(() => supabase.rpc("network_account_status")),
     ]);
 
   const P = check(programs) as any[], L = check(locations) as any[], S = check(semesters) as any[];
@@ -263,7 +264,10 @@ export async function loadAll(): Promise<void> {
       }) as TeamMember);
     })(),
     posts: (check(posts) as any[]).map(mapPost),
-    networkAccounts: Object.fromEntries((check(netAccounts) as any[]).map(a => [a.person_id, { invitedAt: a.invited_at ?? undefined }])),
+    networkAccounts: (() => {
+      const active = new Set((check(netStatus) as any[] ?? []).filter(s => s.active).map(s => s.person_id));
+      return Object.fromEntries((check(netAccounts) as any[]).map(a => [a.person_id, { invitedAt: a.invited_at ?? undefined, active: active.has(a.person_id) }]));
+    })(),
     departments: (check(departments) as any[]).map(d => ({
       id: d.id, city: label(maps.location, d.location_id), name: d.name, order: d.sort_order,
     }) as Department),

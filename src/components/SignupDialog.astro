@@ -95,7 +95,7 @@ import { cities } from "../data/cityData";
       $("[data-news]").textContent = `Keep me posted about other OneAIM programs and events${el.dataset.newsCity ? " in my city" : ""}`;
       submit.textContent = event ? "Sign me up" : "Keep me posted";
       $("[data-note]").textContent = event
-        ? "Free to cancel anytime. Without the box ticked, we use your details only for this event."
+        ? "Free to cancel anytime. Without the box ticked, we won't email you about other programs or events."
         : "First we send you a link to confirm your address. Unsubscribe anytime with the link in every email.";
       error.hidden = done.hidden = true;
       form.hidden = false;

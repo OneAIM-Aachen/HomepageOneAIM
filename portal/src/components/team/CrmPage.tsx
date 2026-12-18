@@ -574,10 +574,11 @@ function NetworkSiteStatus({ person: p }: { person: Person }) {
   if (member?.email) return <span class="muted small">Network site: uses the team login</span>;
   return (
     <span class="row" style="gap:8px">
-      {acc?.invitedAt && <span class="muted small">Network site: invited {fmtDate(acc.invitedAt)}</span>}
-      <button class="btn btn--ghost btn--sm" onClick={() => act(() => inviteToNetworkSite(p.id), `Welcome email sent to ${p.email}`)}>
+      {acc?.active ? <span class="muted small">Network site: active</span>
+        : acc?.invitedAt && <span class="muted small">Network site: invited {fmtDate(acc.invitedAt)}, no password set yet</span>}
+      {!acc?.active && <button class="btn btn--ghost btn--sm" onClick={() => act(() => inviteToNetworkSite(p.id), `Welcome email sent to ${p.email}`)}>
         {acc ? "Send network login again" : "Invite to network site"}
-      </button>
+      </button>}
     </span>
   );
 }
