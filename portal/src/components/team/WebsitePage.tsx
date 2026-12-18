@@ -30,7 +30,7 @@ const TABS: { table: Table; label: string; one: string; note: string; page: (slu
   { table: "website_partners", label: "Partners", one: "partner", page: () => "/partners",
     note: "Partners and sponsors, in the order shown on the website." },
   { table: "website_batch_partners", label: "AIM Connect city programs", one: "partner", page: (_, city) => (city ? `/${city}#aim-connect-timeline` : "/"),
-    note: "One box per AIM Connect application: city and semester. Inside, add the partners for the kickoff, the semester visits and the Makeathon / Summit. On the city page they appear in the timeline of the batch, before, during and after the semester." },
+    note: "One box per AIM Connect application: city and semester. A box opens the application's “Setup & dates”, where the partners for the kickoff, the semester visits and the Makeathon / Summit are entered next to the program dates, with a preview of the city page." },
 ];
 
 type Editing = { table: Table; id?: string };
@@ -96,7 +96,12 @@ function Website() {
         ))}
       </div>
       <p class="muted small">{tab.note} The team list is edited in the <a href="/team">team overview</a>.</p>
-      {choosing && <BatchBoxes data={data} label={batchLabel} onOpen={setBatch} />}
+      {choosing && <BatchBoxes data={data} label={batchLabel} onOpen={b => {
+        // Partners are edited in the application (Setup & dates); without an application right here
+        const app = data.batches.find(x => x.location_id === b.city && x.semester_id === b.semester);
+        if (app) window.location.href = `/application?id=${app.id}&tab=setup#partners`;
+        else setBatch(b);
+      }} />}
       {batch && (
         <div class="row" style="gap:12px">
           <button type="button" class="btn btn--ghost btn--sm" onClick={() => { setBatch(null); setSearch(""); }}>← All applications</button>
@@ -541,7 +546,7 @@ export function BatchBoxes({ data, onOpen }: { data: WebsiteData; label?: (b: Ba
 
 /** One application: its program as tables (Kickoff, semester visits, Makeathon / Summit), edited in place.
  *  Every change is saved when leaving the field; the website shows rows with a session or a company. */
-export function BatchView({ data, batch, reload }: { data: WebsiteData; batch: Batch; reload: () => Promise<void> }) {
+export function BatchView({ data, batch, reload, round: roundOverride }: { data: WebsiteData; batch: Batch; reload: () => Promise<void>; round?: Round }) {
   const partners = data.website_batch_partners.filter(x => x.city === batch.city && x.semester_id === batch.semester)
     .sort((a, b) => a.sort_order - b.sort_order);
   const [drafts, setDrafts] = useState<{ key: number; category: PartnerCategory; label: string | null }[]>([]);
@@ -564,7 +569,7 @@ export function BatchView({ data, batch, reload }: { data: WebsiteData; batch: B
     ...partners.map(x => live[x.id] ?? { ...x, label: x.label ?? "", session: x.session ?? "", subtitle: x.subtitle ?? "" }),
     ...drafts.map(dr => live[`new-${dr.key}`]).filter((x): x is LiveRow => !!x),
   ];
-  const round = data.batches.find(b => b.location_id === batch.city && b.semester_id === batch.semester);
+  const round = roundOverride ?? data.batches.find(b => b.location_id === batch.city && b.semester_id === batch.semester);
   const term = data.semesters.find(x => x.id === batch.semester)?.label ?? batch.semester;
   return (
     <div class={`batch-edit ${preview ? "with-preview" : ""}`}>
@@ -666,7 +671,7 @@ function previewRows(dates: ProgramDate[], list: LiveRow[], byWeek: boolean): Pr
   }
   return rows;
 }
-type Round = WebsiteData["batches"][number];
+export type Round = WebsiteData["batches"][number];
 const VIEWS = [
   { id: "next", label: "Upcoming", caption: "The upcoming batch", help: "From publishing until the kickoff: application steps and program dates, the partners already on board in a box below." },
   { id: "current", label: "Current", caption: "The current batch", help: "From the kickoff until the last program date (only while no newer application is published)." },
@@ -873,4 +878,20 @@ export function LogoPicker({ logos, value, onPick }: { logos: { name: string; ur
       </div>
     </div>
   );
+}
+
+/** AIM Connect application → Setup & dates: the partners of this batch on the city page, with the live preview */
+export function CityProgramPartners({ location, semester, round }: { location: string; semester: string; round: Omit<Round, "id" | "location_id" | "semester_id"> }) {
+  const [data, setData] = useState<WebsiteData | null>(null);
+  const [error, setError] = useState("");
+  const reload = async () => setData(await loadWebsite());
+  useEffect(() => { reload().catch(e => setError(e instanceof Error ? e.message : String(e))); }, []);
+  // Opened from Website → AIM Connect city programs: go straight to the partners
+  const loaded = !!data;
+  useEffect(() => { if (loaded && window.location.hash === "#partners") document.getElementById("partners")?.scrollIntoView(); }, [loaded]);
+  if (error) return <div class="empty">Could not load the partners: {error}</div>;
+  if (!data) return <div class="loading" role="status" aria-label="Loading"><span /></div>;
+  const city = data.locations.find(l => l.name === location || l.id === location)?.id ?? location;
+  const term = data.semesters.find(x => x.label === semester || x.id === semester)?.id ?? semester;
+  return <BatchView data={data} batch={{ city, semester: term }} reload={reload} round={{ id: "", location_id: city, semester_id: term, ...round }} />;
 }

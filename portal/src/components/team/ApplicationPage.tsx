@@ -23,6 +23,7 @@ import { uploadImage } from "../../lib/images";
 import { isDemoId } from "../../lib/demo";
 import { IconCalendar, IconExternal, IconPlus, IconSearch, IconTrash, IconX } from "../ui/Icons";
 import { areaHref, areaUrl } from "../../lib/areas";
+import { CityProgramPartners } from "./WebsitePage";
 
 type Tab = "applicants" | "decisions" | "setup" | "form" | "scorecards" | "emails" | "slots" | "feedback";
 
@@ -585,6 +586,19 @@ function Setup({ app, hasSubs }: { app: Application; hasSubs: boolean }) {
 
       <ProgramDates rows={d.schedule} error={dateErr.startsAt} onUnfinished={unfinished.report}
         onChange={schedule => setD({ ...d, schedule, dates: { ...d.dates, startsAt: firstDate(schedule) } })} />
+
+      {d.tags.program === "AIM Connect" && (
+        <section class="card stack" id="partners">
+          <div class="stack-s">
+            <h3>Partners on the city page</h3>
+            <p class="muted small">Who is part of this batch: at the kickoff, the semester visits and the Makeathon / Summit. Partners are saved as soon as you leave a field (separately from the Save button below); the preview already uses the dates above.</p>
+          </div>
+          <CityProgramPartners location={app.tags.location} semester={app.tags.semester} round={{
+            schedule: d.schedule, opens_at: d.dates.opensAt || null, deadline: d.dates.deadline || null,
+            interviews_from: d.dates.interviewsFrom ?? null, interviews_to: d.dates.interviewsTo ?? null, decision_by: d.dates.decisionBy ?? null,
+          }} />
+        </section>
+      )}
 
       <section class="card stack">
         <h3>Spots & fee</h3>

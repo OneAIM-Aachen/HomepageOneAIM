@@ -51,7 +51,7 @@ export interface WebsiteData {
   semesters: { id: string; label: string }[];
   /** Program dates of the AIM Connect rounds, for the partners */
   batches: {
-    location_id: string; semester_id: string; schedule: ProgramDate[];
+    id: string; location_id: string; semester_id: string; schedule: ProgramDate[];
     opens_at: string | null; deadline: string | null; interviews_from: string | null; interviews_to: string | null; decision_by: string | null;
   }[];
 }
@@ -72,7 +72,7 @@ export async function loadWebsite(): Promise<WebsiteData> {
     supabase.from("programs").select("id, name").order("sort_order"),
     supabase.from("event_signups").select("id, event_id, name, email, created_at").order("created_at"),
     supabase.from("semesters").select("id, label, term, start_year").order("start_year").order("term"),   // SS before WS
-    supabase.from("applications").select("location_id, semester_id, schedule, opens_at, deadline, interviews_from, interviews_to, decision_by").eq("program_id", "aim-connect").order("deadline", { ascending: false }),
+    supabase.from("applications").select("id, location_id, semester_id, schedule, opens_at, deadline, interviews_from, interviews_to, decision_by").eq("program_id", "aim-connect").order("deadline", { ascending: false }),
   ]);
   const terms = (check(semesters) ?? []).map(s => s.id as string);
   return {
