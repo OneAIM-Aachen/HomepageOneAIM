@@ -204,7 +204,9 @@ function withPartners(dates: ProgramDate[], list: BatchPartner[]): TimelineRow[]
 }
 // "Already on board for the upcoming batch": the partners of the upcoming application, in a box below the timeline
 const securedPartners: BatchPartner[] = citySlug && round ? partnersOf(citySlug, getTermId(round)).filter(p => p.name.trim()) : [];
-const batchRows = (r: Application) => withPartners(r.schedule ?? [], partnersOf(r.city, getTermId(r)));
+// Recap: without the general "Partner visits & workshops" entry (the weeks / partners say it already)
+const batchRows = (r: Application) => withPartners(r.schedule ?? [], partnersOf(r.city, getTermId(r)))
+  .filter(x => !(/visit|workshop|session/i.test(x.title) && !x.partners?.length && !/^week\b/i.test(x.date)));
 // The session name only when it says more than the timeline row it is in
 const miniPartner = (p: BatchPartner, rowTitle?: string) => ({
   label: p.label, session: p.session === rowTitle ? undefined : p.session, name: p.name,

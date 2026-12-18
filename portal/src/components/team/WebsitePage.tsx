@@ -689,7 +689,10 @@ function TimelinePreview({ round, term, rows }: { round?: Round; term: string; r
     { date: d(round?.decision_by), title: "Final decision", text: "You hear back from us and the cohort is complete.", accent: false, hollow: true, partners: [] },
   ];
   // Upcoming / Current: the timeline without partners, the partners on board in a box below it; Recap: partners in the timeline
-  const timeline = [...(view === "next" ? steps : []), ...previewRows(schedule, view === "past" ? rows : [])];
+  const timeline = [...(view === "next" ? steps : []), ...(view === "past"
+    // Recap: without the general "Partner visits & workshops" entry (the weeks / partners say it already)
+    ? previewRows(schedule, rows).filter(x => !(/visit|workshop|session/i.test(x.title) && !x.partners.length && !/^week\b/i.test(x.date)))
+    : previewRows(schedule, []))];
   const onBoard = rows.filter(x => x.name.trim());
   // Fee card: only if the application has a fee (0 = free: no card)
   const fee = Number(parseFee(round?.fee ?? undefined).amount) > 0 ? formatFee(round?.fee ?? undefined) : undefined;
