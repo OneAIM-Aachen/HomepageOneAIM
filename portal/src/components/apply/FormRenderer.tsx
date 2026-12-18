@@ -218,7 +218,7 @@ export function FormRenderer({ fields, preview, onSubmit, submitLabel = "Submit 
                 set(f.id, { fileName: x.name, size: x.size });
               }} />
             {file
-              ? <span class="file-pill"><IconFile width={18} />{file.fileName} · {Math.round(file.size / 1024)} KB</span>
+              ? <span class="file-pill"><IconFile width={18} />{file.fileName} · {Math.round(file.size / 1024)} KB{file.path && !files[f.id] ? " · saved in your profile (choose a file to replace it)" : ""}</span>
               : <span><strong style="color:var(--color-brand-blue)">Choose a file</strong> <span class="muted">{f.kind === "cv" ? "PDF, max. 10 MB" : "max. 10 MB"}</span></span>}
           </label>
           {file && <button type="button" class="link-btn small clear-answer" onClick={() => clear(f.id)}>Remove file</button>}

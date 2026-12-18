@@ -18,7 +18,7 @@ import type {
 import { appTitle, baseFields, defaultSchedule, defaultTemplates, firstDate, firstName, fmtDate, LOCKED_KINDS, nowLocal, today } from "./fields";
 import { FILES_BUCKET, friendlyError, supabase } from "./supabase";
 import { isDemo, withDemo } from "./demo";
-import { fileUrl, uploadFile } from "./files";
+import { fileUrl, removeFile, uploadFile } from "./files";
 import { mapPost } from "./members";
 import type { PostDraft } from "../components/network/Board";
 import { areaUrl } from "./areas";
@@ -27,7 +27,7 @@ import { areaUrl } from "./areas";
 
 const EMPTY: State = {
   team: [], scorecards: [], posts: [], networkAccounts: {}, departments: [], tagLists: { semesters: [], programs: [], locations: [] },
-  blueprints: [], applications: [], submissions: [], feedbacks: [], feedbackResponses: [], people: [], eventContacts: [], outbox: [], inbox: [], mailbox: null,
+  blueprints: [], applications: [], submissions: [], feedbacks: [], feedbackResponses: [], people: [], eventContacts: [], eventSignups: [], outbox: [], inbox: [], mailbox: null,
   universities: [], studyPrograms: [], companies: [],
 };
 
@@ -184,7 +184,7 @@ export function startLive() {
 }
 
 export async function loadAll(): Promise<void> {
-  const [programs, locations, semesters, members, departments, memberStatus, roles, netAccounts, posts, blueprints, apps, slots, people, subs, comments, history, mails, inbox, mailbox, unis, studyProgs, companyList, reviewers, scoreRows, scorecardRows, feedbackForms, feedbackRows, contacts] =
+  const [programs, locations, semesters, members, departments, memberStatus, roles, netAccounts, posts, blueprints, apps, slots, people, subs, comments, history, mails, inbox, mailbox, unis, studyProgs, companyList, reviewers, scoreRows, scorecardRows, feedbackForms, feedbackRows, contacts, eventSignups] =
     await Promise.all([
       supabase.from("programs").select("id, name").order("sort_order"),
       supabase.from("locations").select("id, name").order("sort_order"),
@@ -214,6 +214,7 @@ export async function loadAll(): Promise<void> {
       supabase.from("feedback_forms").select("*").order("created_at"),
       all(() => supabase.from("feedback_responses").select("*").order("submitted_at").order("id")),
       all(() => supabase.rpc("list_event_contacts")),
+      all(() => supabase.from("event_signups").select("person_id, website_events(title, date)")),
     ]);
 
   const P = check(programs) as any[], L = check(locations) as any[], S = check(semesters) as any[];
@@ -286,6 +287,8 @@ export async function loadAll(): Promise<void> {
       degree: p.degree ?? undefined, cv: p.cv ?? undefined, firstSeen: p.first_seen_at,
       noGroupEmails: p.no_group_emails,
     }) as Person),
+    eventSignups: (check(eventSignups) as any[]).filter(x => x.website_events)
+      .map(x => ({ personId: x.person_id, title: x.website_events.title, date: x.website_events.date })),
     eventContacts: (() => {
       const byEmail = new Map<string, EventContact>();
       for (const r of check(contacts) as any[]) {   // one row per city
@@ -1056,6 +1059,28 @@ export async function updateMember(id: string, p: MemberPatch) {
 }
 
 /** Personal details live on the network profile (shared with applications). */
+/** Team: corrects a person's name (team profile follows) */
+export async function updatePersonName(personId: string, first: string, last: string) {
+  if (!first.trim()) throw new Error("Please enter the first name.");
+  check(await supabase.from("people").update({ first_name: first.trim(), last_name: last.trim() }).eq("id", personId));
+  await loadAll();
+}
+
+/** Team: two profiles of the same person (different emails) become one; `keep` keeps name and email */
+export async function mergePeople(keep: string, drop: string) {
+  check(await supabase.rpc("merge_people", { p_keep: keep, p_drop: drop }));
+  await loadAll();
+}
+
+/** Team: deletes a person completely: applications, sign-ups, files and network login */
+export async function deletePerson(personId: string) {
+  const files = (check(await supabase.rpc("person_files", { p_person: personId })) ?? []) as string[];
+  const login = check(await supabase.rpc("delete_person", { p_person: personId })) as string | null;
+  for (const f of files) await removeFile(f, FILES_BUCKET);
+  if (login) await supabase.functions.invoke("team-accounts", { body: { action: "delete_login", user_id: login } }).catch(() => undefined);
+  await loadAll();
+}
+
 export async function updatePersonDetails(personId: string, p: Partial<Pick<Person, "phone" | "linkedin" | "universities" | "studyPrograms" | "companies" | "researchGroups" | "publications" | "semester" | "degree">>) {
   const row: Record<string, unknown> = {};
   if ("phone" in p) row.phone = p.phone?.trim() || null;

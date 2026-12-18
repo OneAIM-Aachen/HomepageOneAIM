@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Account, Application, EventContact, FileRef, Person, Submission, SubmissionStatus } from "../../lib/types";
-import { actorLabel, applicantScore, changePersonEmail, inviteToNetworkSite, loadEmailSettings, personalize, removeEventContact, ROLE_LABEL, sendGroupEmail, useStore, type EmailSettings } from "../../lib/store";
+import { actorLabel, applicantScore, changePersonEmail, deletePerson, inviteToNetworkSite, mergePeople, updatePersonName, loadEmailSettings, personalize, removeEventContact, ROLE_LABEL, sendGroupEmail, useStore, type EmailSettings } from "../../lib/store";
 import { appTitle, DEGREE_OPTIONS, fmtDate, SEMESTER_OPTIONS, STATUS_LABEL, TEMPLATE_LABEL } from "../../lib/fields";
 import { TeamShell, PageHead } from "./TeamShell";
 import { act, Avatar, confirmDialog, Drawer, Field, Modal, StatusChip, useParam } from "../ui/Ui";
@@ -254,7 +254,9 @@ export function PersonDrawer({ person: p, subs, contact, onClose }: { person: Pe
       head={<div class="row" style="flex-wrap:nowrap"><Avatar name={p.name} large /><div><h2 style="font-size:1.25rem">{p.name}</h2><a class="small" href={`mailto:${p.email}`}>{p.email}</a></div></div>}>
       <ContactNote contact={contact} onRemoved={onClose} />
       <p class="muted small">Hasn't applied for a program yet. Once they do, this becomes their full profile.</p>
+      <PersonEvents person={p} />
       <EmailHistory person={p} />
+      <ManagePerson person={p} member={!!member} onGone={onClose} />
     </Drawer>
   );
 
@@ -336,8 +338,131 @@ export function PersonDrawer({ person: p, subs, contact, onClose }: { person: Pe
         ))}
       </section>
 
+      <PersonEvents person={p} />
       <EmailHistory person={p} />
+      <ManagePerson person={p} member={!!member} onGone={onClose} />
     </Drawer>
+  );
+}
+
+/** Event sign-ups on our website (kept as history) */
+function PersonEvents({ person: p }: { person: Person }) {
+  const events = useStore(x => x.eventSignups.filter(e => e.personId === p.id).sort((a, b) => b.date.localeCompare(a.date)));
+  if (!events.length) return null;
+  return (
+    <section class="stack-s">
+      <h3>Events</h3>
+      {events.map(e => <p class="small"><strong style="color:var(--color-text-heading)">{e.title}</strong> <span class="muted">· {fmtDate(e.date)}</span></p>)}
+    </section>
+  );
+}
+
+/** Team: correct the name, merge with a second profile (other email), delete completely */
+function ManagePerson({ person: p, member, onGone }: { person: Person; member: boolean; onGone: () => void }) {
+  const [dialog, setDialog] = useState<"" | "name" | "merge" | "delete">("");
+  if (p.id.startsWith("demo-")) return null;
+  return (
+    <section class="stack-s">
+      <h3>Manage profile</h3>
+      <div class="row" style="gap:8px">
+        <button class="btn btn--secondary btn--sm" onClick={() => setDialog("name")}>Change name</button>
+        <button class="btn btn--secondary btn--sm" onClick={() => setDialog("merge")}>Merge with another profile</button>
+        <span class="spacer" />
+        <button class="btn btn--danger btn--sm" disabled={member} title={member ? "Remove them from the team first (Team overview)" : undefined} onClick={() => setDialog("delete")}>Delete person</button>
+      </div>
+      {dialog === "name" && <NameDialog person={p} onClose={() => setDialog("")} />}
+      {dialog === "merge" && <MergeDialog person={p} onClose={() => setDialog("")} onMerged={onGone} />}
+      {dialog === "delete" && <DeleteDialog person={p} onClose={() => setDialog("")} onDeleted={onGone} />}
+    </section>
+  );
+}
+
+function NameDialog({ person: p, onClose }: { person: Person; onClose: () => void }) {
+  const [first, setFirst] = useState(p.firstName || p.name);
+  const [last, setLast] = useState(p.lastName);
+  const [busy, setBusy] = useState(false);
+  const save = async () => { setBusy(true); if (await act(async () => { await updatePersonName(p.id, first, last); return true; }, "Name changed")) onClose(); setBusy(false); };
+  return (
+    <Modal title="Change name" onClose={onClose}>
+      <p class="muted small">For typos or a new name. Applications, newsletter and team profile use the new name from now on.</p>
+      <div class="grid-2">
+        <Field label="First name(s)" required><input class="input" value={first} onInput={e => setFirst(e.currentTarget.value)} /></Field>
+        <Field label="Last name"><input class="input" value={last} onInput={e => setLast(e.currentTarget.value)} /></Field>
+      </div>
+      <div class="row" style="justify-content:flex-end">
+        <button class="btn btn--ghost" onClick={onClose}>Cancel</button>
+        <button class="btn btn--primary" disabled={busy || !first.trim()} onClick={save}>Save</button>
+      </div>
+    </Modal>
+  );
+}
+
+function MergeDialog({ person: p, onClose, onMerged }: { person: Person; onClose: () => void; onMerged: () => void }) {
+  const people = useStore(x => x.people);
+  const [q, setQ] = useState("");
+  const [other, setOther] = useState<Person | null>(null);
+  const [keepThis, setKeepThis] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const hits = q.trim().length < 2 ? [] : people.filter(x => x.id !== p.id && `${x.name} ${x.email}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 8);
+  const merge = async () => {
+    if (!other) return;
+    setBusy(true);
+    const [keep, drop] = keepThis ? [p, other] : [other, p];
+    if (await act(async () => { await mergePeople(keep.id, drop.id); return true; }, `Merged into ${keep.name} (${keep.email})`)) { onClose(); onMerged(); }
+    setBusy(false);
+  };
+  return (
+    <Modal title="Merge with another profile" onClose={onClose}>
+      <p class="muted small">For one person with two profiles, e.g. because they applied with two email addresses. Applications, events, newsletter and emails move to the profile you keep; the other profile is deleted.</p>
+      {!other ? (
+        <>
+          <Field label="Other profile"><input class="input" placeholder="Search name or email…" value={q} onInput={e => setQ(e.currentTarget.value)} autoFocus /></Field>
+          {hits.map(x => (
+            <button type="button" class="btn btn--ghost btn--sm" style="justify-content:flex-start" onClick={() => setOther(x)}>
+              <strong>{x.name}</strong>&nbsp;<span class="muted">{x.email}</span>
+            </button>
+          ))}
+        </>
+      ) : (
+        <div class="stack-s">
+          <span class="field__label">Which name and email should stay?</span>
+          {[p, other].map((x, i) => (
+            <label class="check"><input type="radio" name="keep" checked={keepThis === (i === 0)} onChange={() => setKeepThis(i === 0)} /><span><strong>{x.name}</strong> · {x.email}</span></label>
+          ))}
+          <p class="muted small">Missing details (phone, studies …) are taken from the other profile. This can't be undone.</p>
+        </div>
+      )}
+      <div class="row" style="justify-content:flex-end">
+        <button class="btn btn--ghost" onClick={other ? () => setOther(null) : onClose}>{other ? "Back" : "Cancel"}</button>
+        <button class="btn btn--primary" disabled={!other || busy} onClick={merge}>{busy ? "Merging…" : "Merge"}</button>
+      </div>
+    </Modal>
+  );
+}
+
+/** Second check: the button only works after 3 seconds */
+function DeleteDialog({ person: p, onClose, onDeleted }: { person: Person; onClose: () => void; onDeleted: () => void }) {
+  const [wait, setWait] = useState(3);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = setTimeout(() => setWait(w => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
+  const del = async () => {
+    setBusy(true);
+    if (await act(async () => { await deletePerson(p.id); return true; }, `${p.name} deleted`)) { onClose(); onDeleted(); }
+    setBusy(false);
+  };
+  return (
+    <Modal title={`Delete ${p.name}?`} onClose={onClose}>
+      <p>This deletes <strong>{p.name}</strong> ({p.email}) completely: profile, all applications with answers and CVs, event sign-ups, newsletter and their network login. Emails already sent stay in the email history without the link to the person.</p>
+      <p><strong>This can't be undone.</strong></p>
+      <div class="row" style="justify-content:flex-end">
+        <button class="btn btn--ghost" onClick={onClose}>Cancel</button>
+        <button class="btn btn--danger-solid" disabled={wait > 0 || busy} onClick={del}>{busy ? "Deleting…" : wait > 0 ? `Delete permanently (${wait})` : "Delete permanently"}</button>
+      </div>
+    </Modal>
   );
 }
 

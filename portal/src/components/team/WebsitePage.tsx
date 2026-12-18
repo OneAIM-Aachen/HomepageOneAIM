@@ -468,7 +468,7 @@ function Signups({ list, slug, reload }: { list: EventSignup[]; slug: string; re
             <button type="button" class="btn btn--ghost btn--sm" aria-label={`Remove ${x.name}`} onClick={() => remove(x)}>Remove</button></li>
         ))}
       </ul>
-      <p class="muted small">Deleted automatically 3 months after the event. When you email several people, put the addresses in BCC.</p>
+      <p class="muted small">Kept in the CRM as part of their profile. When you email several people, put the addresses in BCC.</p>
     </section>
   );
 }

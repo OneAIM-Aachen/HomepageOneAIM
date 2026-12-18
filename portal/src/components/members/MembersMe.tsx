@@ -1,15 +1,15 @@
-// Members site: your own profile. The name comes from OneAIM; the email can be
-// changed (with a confirmation link to the new address); contact data, studies
+// Members site: your own profile. Name and email can be changed (the email with a
+// confirmation link to the new address); contact data, studies
 // and photo you can edit. Everything here is visible to the
 // other members of the network.
 import { useEffect, useState } from "preact/hooks";
 import { fetchFormOptions } from "../../lib/store";
-import { fetchMyApplications, fetchMyCityUpdates, requestEmailChange, setMyCityUpdate, updateMe, uploadMemberPhoto, type CityUpdate, type Member, type MyApplication } from "../../lib/members";
+import { fetchMyApplications, fetchMyCityUpdates, requestEmailChange, setMyCityUpdate, updateMe, updateMyName, uploadMemberPhoto, type CityUpdate, type Member, type MyApplication } from "../../lib/members";
 import { DEGREE_OPTIONS, fmtDate } from "../../lib/fields";
 import type { FormOptions } from "../../lib/types";
 import { ProfileDrawer } from "../network/Profile";
 import { MembersShell } from "./MembersShell";
-import { act, Avatar, Drawer, Field } from "../ui/Ui";
+import { act, Avatar, Drawer, Field, Modal } from "../ui/Ui";
 import { FieldAnswers } from "../team/Answers";
 import { PhoneInput } from "../ui/ContactInputs";
 import { ChangeEmailDialog } from "../ui/ChangeEmail";
@@ -29,6 +29,7 @@ function Me({ me, reload }: { me: Member; reload: () => void }) {
   const [d, setD] = useState(initial);
   const [options, setOptions] = useState<FormOptions>({ universities: [], studyPrograms: [], companies: [] });
   const [preview, setPreview] = useState(false);
+  const [changeName, setChangeName] = useState(false);
   const [changeEmail, setChangeEmail] = useState(false);
   const welcome = new URLSearchParams(location.search).get("welcome") === "1";
   useEffect(() => { fetchFormOptions().then(setOptions); }, []);
@@ -53,7 +54,7 @@ function Me({ me, reload }: { me: Member; reload: () => void }) {
         <Avatar name={me.name} src={me.photo} large />
         <div class="stack-s" style="min-width:0">
           <h1 style="font-size:1.7rem">{me.name}</h1>
-          <span class="muted small">{me.email} · <button type="button" class="link-btn" style="color:var(--color-brand-blue);text-decoration:underline" onClick={() => setChangeEmail(true)}>Change email</button></span>
+          <span class="muted small">{me.email} · <button type="button" class="link-btn" style="color:var(--color-brand-blue);text-decoration:underline" onClick={() => setChangeEmail(true)}>Change email</button> · <button type="button" class="link-btn" style="color:var(--color-brand-blue);text-decoration:underline" onClick={() => setChangeName(true)}>Change name</button></span>
         </div>
         <span class="spacer" />
         <button class="btn btn--secondary btn--sm" onClick={() => setPreview(true)}>See how others see me</button>
@@ -108,6 +109,7 @@ function Me({ me, reload }: { me: Member; reload: () => void }) {
 
       <MyApplications />
 
+      {changeName && <ChangeNameDialog me={me} onClose={() => setChangeName(false)} onSaved={reload} />}
       {changeEmail && me.email && <ChangeEmailDialog mode="self" current={me.email} name={me.name} submit={requestEmailChange} onClose={() => setChangeEmail(false)} />}
       {preview && <ProfileDrawer r={me} onClose={() => setPreview(false)} />}
     </div>
@@ -123,6 +125,31 @@ const APP_STATUS: Record<MyApplication["status"], [string, string]> = {
 };
 
 /** "Keep me posted": emails when applications open and about new events, per city. Saved at once. */
+function ChangeNameDialog({ me, onClose, onSaved }: { me: Member; onClose: () => void; onSaved: () => void }) {
+  const parts = me.name.trim().split(/\s+/);
+  const [first, setFirst] = useState(parts.length > 1 ? parts.slice(0, -1).join(" ") : me.name);
+  const [last, setLast] = useState(parts.length > 1 ? parts[parts.length - 1] : "");
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    if (await act(async () => { await updateMyName(first, last); return true; }, "Name changed")) { onClose(); onSaved(); }
+    setBusy(false);
+  };
+  return (
+    <Modal title="Change name" onClose={onClose}>
+      <p class="muted small">Use the name you apply with. Future applications need to use this name with your email.</p>
+      <div class="grid-2">
+        <Field label="First name(s)" required><input class="input" value={first} onInput={e => setFirst(e.currentTarget.value)} /></Field>
+        <Field label="Last name"><input class="input" value={last} onInput={e => setLast(e.currentTarget.value)} /></Field>
+      </div>
+      <div class="row" style="justify-content:flex-end">
+        <button class="btn btn--ghost" onClick={onClose}>Cancel</button>
+        <button class="btn btn--primary" disabled={busy || !first.trim()} onClick={save}>Save</button>
+      </div>
+    </Modal>
+  );
+}
+
 function CityUpdates() {
   const [list, setList] = useState<CityUpdate[] | null>(null);
   useEffect(() => { fetchMyCityUpdates().then(setList).catch(() => setList([])); }, []);

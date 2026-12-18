@@ -400,6 +400,8 @@ export interface State {
   feedbackResponses: FeedbackResponse[];
   people: Person[];
   eventContacts: EventContact[];
+  /** Event sign-ups on our website, kept as history */
+  eventSignups: { personId: string; title: string; date: string }[];
   outbox: SentEmail[];
   inbox: InboxMessage[];
   universities: ListUniversity[];

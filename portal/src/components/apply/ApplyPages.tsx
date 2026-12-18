@@ -255,7 +255,7 @@ function profileAnswers(fields: FieldT[], p: ApplyProfile): Record<string, Answe
   const value: Partial<Record<FieldT["kind"], unknown>> = {
     firstName: p.firstName, lastName: p.lastName, name: p.name, email: p.email, phone: p.phone, linkedin: p.linkedin,
     university: p.universities, studyProgram: p.studyPrograms, company: p.companies, researchGroup: p.researchGroups,
-    publications: p.publications, semester: p.semester, degree: p.degree,
+    publications: p.publications, semester: p.semester, degree: p.degree, cv: p.cv,
   };
   const out: Record<string, Answer> = {};
   for (const f of fields) {

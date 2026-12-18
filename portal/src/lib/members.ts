@@ -141,6 +141,12 @@ const EMAIL_CHANGE_ERRORS: Record<string, string> = {
   too_many: "You've asked for several changes in the last hour. Please try again later.",
 };
 
+/** Own name (e.g. a typo or a new name); the team profile follows */
+export async function updateMyName(first: string, last: string) {
+  const { error } = await supabase.rpc("network_update_my_name", { p_first: first, p_last: last });
+  if (error) throw new Error(/invalid_name/.test(error.message) ? "Please enter a valid name (no links or special characters)." : "Your name couldn't be saved. Please try again.");
+}
+
 /** Sends a confirmation link to the new address; the change happens when it's clicked. */
 export async function requestEmailChange(email: string) {
   const { data, error } = await supabase.functions.invoke("team-accounts", { body: { action: "email_change_request", email: email.trim() } });
@@ -212,6 +218,8 @@ export type ApplyProfile = {
   name: string; firstName?: string; lastName?: string; email: string; phone?: string; linkedin?: string;
   universities: string[]; studyPrograms: string[]; companies: unknown[]; researchGroups: unknown[]; publications: unknown[];
   semester?: string; degree?: string;
+  /** The saved CV (one per person, the newest counts) */
+  cv?: { path: string; fileName: string; size: number };
 };
 export async function fetchApplyProfile(): Promise<ApplyProfile | null> {
   const { data: session } = await supabase.auth.getSession();

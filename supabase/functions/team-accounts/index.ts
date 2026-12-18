@@ -10,6 +10,7 @@
 // • resend  {member_id}                                       (team only)
 // • remove  {member_id}                                       (team only, not yourself)
 // • reset   {email}                                           (public: "Forgot password?")
+// • delete_login {user_id}                                   (team) login of a person deleted in the CRM
 // • checkins                                                  (public, daily by pg_cron)
 //   yearly "still active?" emails, one reminder after 14 days
 // • checkin_now {member_id}                                   (team only) asks right away
@@ -367,6 +368,15 @@ Deno.serve(async req => {
     const { data: who } = await caller.auth.getUser(jwt);
     const { data: isTeam } = await caller.rpc("is_team");
     if (!who.user || isTeam !== true) return json({ error: "not_allowed" }, 403);
+
+    // A person was deleted in the CRM: remove their network login (only if nobody uses it any more)
+    if (action === "delete_login") {
+      const userId = String(input.user_id ?? "");
+      const { data: orphan } = await db.rpc("login_is_orphan", { p_user: userId });
+      if (!userId || orphan !== true) return json({ error: "not_allowed" }, 400);
+      await db.auth.admin.deleteUser(userId);
+      return json({ ok: true });
+    }
 
     if (action === "network_invite") {
       const { data: inNetwork } = await db.rpc("person_in_network", { p_person: input.person_id });
