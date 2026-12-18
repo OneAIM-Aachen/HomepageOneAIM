@@ -290,7 +290,7 @@ function AccountHint({ fields, answers, onSignedIn }: { fields: FieldT[]; answer
   return (
     <div class="card card--tint stack-s">
       <strong>You already have a OneAIM profile</strong>
-      <span class="small muted">Sign in to apply with your saved details. Or just continue without signing in.</span>
+      <span class="small muted">Please sign in to apply. Your saved details are then filled in.</span>
       <div class="row" style="gap:8px">
         <input class="input" type="password" autocomplete="current-password" placeholder="Password" style="flex:1;min-width:180px" value={password}
           onInput={e => setPassword(e.currentTarget.value)} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); signIn(); } }} />

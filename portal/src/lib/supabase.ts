@@ -34,6 +34,7 @@ const MESSAGES: Record<string, string> = {
   slot_full: "This slot was just taken. Please pick another one.",
   not_allowed: "Your account is not allowed to do this.",
   no_slot_booked: "This applicant hasn't booked an interview slot yet.",
+  sign_in_required: "You already have a OneAIM profile with this email. Please sign in above (below the email field) to apply.",
   email_name_mismatch: "This email address is already registered under a different name. Please apply with your own email address. If your name has changed, write to contact@one-aim.org.",
   slots_in_past: "All interview slots of this application are in the past. Add new slots with a future date (tab “Interview slots”).",
   no_free_slots: "Add interview slots with free places first (tab “Interview slots”). Invitations need bookable slots.",
