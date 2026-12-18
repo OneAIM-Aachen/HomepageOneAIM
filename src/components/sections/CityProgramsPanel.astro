@@ -248,9 +248,9 @@ const upcomingRows: TimelineRow[] = [
 ];
 // Upcoming or current batch (never both): partners in the "on board" box below the timeline
 const boxView = showNext
-  ? { key: "next", caption: upcomingLabel, rows: upcomingRows, partners: securedPartners, title: "Already on board for the upcoming batch" }
+  ? { key: "next", caption: upcomingLabel, rows: upcomingRows, partners: securedPartners, title: "Already on board for the upcoming batch", more: "will" }
   : currentView
-  ? { key: "current", caption: currentView.caption, rows: currentView.rows, partners: partnersOf(running!.city, getTermId(running!)).filter(p => p.name.trim()), title: "On board for the current batch" }
+  ? { key: "current", caption: currentView.caption, rows: currentView.rows, partners: partnersOf(running!.city, getTermId(running!)).filter(p => p.name.trim()), title: "On board for the current batch", more: "can" }
   : undefined;
 ---
 
@@ -349,7 +349,7 @@ const boxView = showNext
       <div class="cpp__secured">
         <div class="cpp__secured-head">
           <p class="cpp__label">{boxView.title}</p>
-          <p class="cpp__secured-note">Partners include, but are not limited to, the following. More will join over the semester.</p>
+          <p class="cpp__secured-note">Partners include, but are not limited to, the following. More {boxView.more} join over the semester.</p>
         </div>
 
         <div class="cpp__secured-split">

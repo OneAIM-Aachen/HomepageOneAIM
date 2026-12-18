@@ -725,7 +725,7 @@ function TimelinePreview({ round, term, rows }: { round?: Round; term: string; r
       {view !== "past" && onBoard.length > 0 && (
         <div class="tl-board">
           <span class="overline">{view === "next" ? "Already on board for the upcoming batch" : "On board for the current batch"}</span>
-          <span class="small">Partners include, but are not limited to, the following. More will join over the semester.</span>
+          <span class="small">Partners include, but are not limited to, the following. More {view === "next" ? "will" : "can"} join over the semester.</span>
           {onBoard.map(p => (
             <div class="tl-board__row">
               <span class={`tl-mini__logo ${p.wide ? "is-wide" : ""}`}>{p.logo_url && <img src={imageUrl(p.logo_url)} alt="" />}</span>
