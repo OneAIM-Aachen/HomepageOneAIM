@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { DateInput, useUnfinished } from "../ui/DateInput";
 import type { ComponentChildren } from "preact";
+import type { ProgramDate } from "../../lib/types";
 import { TeamShell, PageHead } from "./TeamShell";
 import { TextEditor } from "./TextEditor";
 import { act, confirmDialog, Field, Modal, toast } from "../ui/Ui";
@@ -544,6 +545,10 @@ export function BatchView({ data, batch, reload }: { data: WebsiteData; batch: B
   const partners = data.website_batch_partners.filter(x => x.city === batch.city && x.semester_id === batch.semester)
     .sort((a, b) => a.sort_order - b.sort_order);
   const [drafts, setDrafts] = useState<{ key: number; category: PartnerCategory; label: string | null }[]>([]);
+  // What is typed right now (also before it is saved), for the live preview
+  const [live, setLive] = useState<Record<string, LiveRow>>({});
+  const onLive = (key: string, row: LiveRow) => setLive(l => ({ ...l, [key]: row }));
+  const [preview, setPreview] = useState(true);
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -555,8 +560,17 @@ export function BatchView({ data, batch, reload }: { data: WebsiteData; batch: B
   };
   const weeks = (c: PartnerCategory) => partners.filter(x => x.category === c).length + drafts.filter(x => x.category === c).length;
   const add = (c: PartnerCategory) => setDrafts([...drafts, { key: Date.now(), category: c, label: c === "visit" ? `Week ${weeks(c) + 1}` : null }]);
+  const previewRows: LiveRow[] = [
+    ...partners.map(x => live[x.id] ?? { ...x, label: x.label ?? "", session: x.session ?? "", subtitle: x.subtitle ?? "" }),
+    ...drafts.map(dr => live[`new-${dr.key}`]).filter((x): x is LiveRow => !!x),
+  ];
+  const schedule = data.batches.find(b => b.location_id === batch.city && b.semester_id === batch.semester)?.schedule ?? [];
   return (
+    <div class={`batch-edit ${preview ? "with-preview" : ""}`}>
     <div class="stack">
+      <div class="row" style="justify-content:flex-end">
+        <button type="button" class="btn btn--secondary btn--sm" onClick={() => setPreview(!preview)}>{preview ? "Hide preview" : "Show website preview"}</button>
+      </div>
       {PARTNER_CATEGORIES.map(k => {
         const list = partners.filter(x => x.category === k.id);
         const mine = drafts.filter(x => x.category === k.id);
@@ -568,7 +582,7 @@ export function BatchView({ data, batch, reload }: { data: WebsiteData; batch: B
                 <thead><tr><th /><th>Date / week</th><th>Session name</th><th>Subtitle</th><th>Association / company</th><th>Logo</th><th>Person(s)</th><th /></tr></thead>
                 <tbody>
                   {list.map((x, i) => (
-                    <PartnerRowEdit key={x.id} data={data} row={x} batch={batch} category={k.id} reload={reload}
+                    <PartnerRowEdit key={x.id} data={data} row={x} batch={batch} category={k.id} reload={reload} onLive={r => onLive(x.id, r)}
                       cls={`${drag === x.id ? "is-dragging" : ""} ${over === x.id && drag && drag !== x.id ? "is-over" : ""}`}
                       dragProps={{
                         onDragOver: (ev: DragEvent) => { if (drag && list.some(y => y.id === drag)) { ev.preventDefault(); setOver(x.id); } },
@@ -582,7 +596,7 @@ export function BatchView({ data, batch, reload }: { data: WebsiteData; batch: B
                       </span>} />
                   ))}
                   {mine.map(dr => (
-                    <PartnerRowEdit key={`new-${dr.key}`} data={data} batch={batch} category={k.id} label={dr.label} reload={reload}
+                    <PartnerRowEdit key={`new-${dr.key}`} data={data} batch={batch} category={k.id} label={dr.label} reload={reload} onLive={r => onLive(`new-${dr.key}`, r)}
                       onCreated={() => setDrafts(ds => ds.filter(y => y.key !== dr.key))} onDiscard={() => setDrafts(ds => ds.filter(y => y.key !== dr.key))} />
                   ))}
                 </tbody>
@@ -594,6 +608,92 @@ export function BatchView({ data, batch, reload }: { data: WebsiteData; batch: B
       })}
       <p class="muted small">Changes are saved as soon as you leave a field and show on the website within about 5 minutes. Drag rows at ⋮⋮ (or use the arrows) to change the order.</p>
     </div>
+    {preview && <TimelinePreview schedule={schedule} rows={previewRows} />}
+    </div>
+  );
+}
+
+type LiveRow = Pick<BatchPartnerRow, "category" | "name" | "text" | "logo_url" | "wide" | "program_date"> & { label: string; session: string; subtitle: string };
+
+/** Live preview of the batch's timeline as on the city page (same rules as CityProgramsPanel.astro → withPartners) */
+const USUAL_DATES: ProgramDate[] = [
+  { title: "Kickoff Weekend", text: "Get to know your cohort: team building and intro talks." },
+  { title: "Partner visits & workshops", when: "Weekly", text: "One visit or workshop per week with our partners: hospitals, labs, companies and startups." },
+  { title: "Makeathon", text: "An intensive build weekend. Your team turns its project into a prototype." },
+  { title: "Summit", text: "The closing event: final pitches in front of partners and guests." },
+];
+type PreviewMini = { label?: string; session?: string; name: string; detail: string; logo: string | null; wide: boolean };
+type PreviewRow = { date: string; title: string; text: string; accent: boolean; partners: PreviewMini[] };
+const shortDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" }).replace("Sept", "Sep");
+function previewDate(p: ProgramDate) {
+  if (!p.from) return p.when || "TBA";
+  if (!p.to || p.to === p.from) return shortDate(p.from);
+  const a = new Date(p.from), b = new Date(p.to);
+  return a.getMonth() === b.getMonth() ? `${a.getDate()}–${shortDate(p.to)}` : `${shortDate(p.from)}–${shortDate(p.to)}`;
+}
+function previewRows(dates: ProgramDate[], list: LiveRow[]): PreviewRow[] {
+  const row = (p: ProgramDate): PreviewRow => ({ date: previewDate(p), title: p.title, text: [p.from && p.when && `${p.when}.`, p.text].filter(Boolean).join(" "), accent: /makeathon|summit|final/i.test(p.title), partners: [] });
+  const mini = (p: LiveRow, rowTitle?: string): PreviewMini => ({
+    label: p.label || undefined, session: p.session && p.session !== rowTitle ? p.session : undefined, name: p.name,
+    detail: [p.subtitle, p.text].filter(Boolean).join(" · "), logo: p.logo_url, wide: p.wide,
+  });
+  const rows = dates.map(row);
+  const last = (re: RegExp) => rows.reduce((n, x, i) => (re.test(x.title) ? i : n), -1);
+  const weeks = new Map<string, LiveRow[]>();
+  for (const p of list.filter(x => x.name.trim() || x.session.trim())) {
+    let i = rows.findIndex(x => x.title === p.program_date || x.title === p.session);
+    if (i < 0 && p.category === "visit" && p.label) {
+      if (!weeks.has(p.label)) weeks.set(p.label, []);
+      weeks.get(p.label)!.push(p);
+      continue;
+    }
+    if (i < 0 && p.category === "kickoff") i = Math.max(rows.findIndex(x => /kick/i.test(x.title)), 0);
+    if (i < 0 && p.category === "finale") i = last(/makeathon|summit|final/i);
+    if (i < 0) {
+      i = rows.findIndex(x => /visit|workshop|session/i.test(x.title));
+      if (i < 0) { i = rows.length ? 1 : 0; rows.splice(i, 0, row(USUAL_DATES[1]!)); }
+    }
+    rows[i]?.partners.push(mini(p, rows[i]!.title));
+  }
+  if (weeks.size) {
+    const week = [...weeks].map(([label, ps]): PreviewRow => {
+      const title = [...new Set(ps.map(p => p.session).filter(Boolean))].join(" · ") || "Partner visit";
+      return { date: label, title, text: "", accent: false, partners: ps.map(p => ({ ...mini(p, title), label: undefined })) };
+    });
+    const visits = rows.findIndex(x => /visit|workshop|session/i.test(x.title));
+    rows.splice(visits >= 0 ? visits + 1 : Math.max(rows.findIndex(x => /kick/i.test(x.title)) + 1, rows.length ? 1 : 0), 0, ...week);
+  }
+  return rows;
+}
+function TimelinePreview({ schedule, rows }: { schedule: ProgramDate[]; rows: LiveRow[] }) {
+  const timeline = previewRows(schedule.length ? schedule : USUAL_DATES, rows);
+  return (
+    <aside class="tl-preview card">
+      <span class="overline">Website preview</span>
+      <p class="muted small">The program part of the timeline on the city page, live while you type.{schedule.length ? "" : " The application has no program dates yet, so the usual ones are shown."}</p>
+      <div class="tl-preview__list">
+        {timeline.map(r => (
+          <div class="tl-row">
+            <span class={`tl-row__date ${r.accent ? "is-accent" : ""}`}>{r.date}</span>
+            <span class="tl-row__rail"><span class="tl-row__dot" /></span>
+            <div class="tl-row__body">
+              <h4>{r.title}</h4>
+              {r.text && <p>{r.text}</p>}
+              {r.partners.map(p => (
+                <div class="tl-mini">
+                  {p.logo && <span class={`tl-mini__logo ${p.wide ? "is-wide" : ""}`}><img src={imageUrl(p.logo)} alt="" /></span>}
+                  <span class="tl-mini__text">
+                    {p.label && <span class="tl-mini__label">{p.label}</span>}
+                    <strong>{p.session ? (p.name ? `${p.session}: ${p.name}` : p.session) : p.name}</strong>
+                    {p.detail && <><br />{p.detail}</>}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </aside>
   );
 }
 
@@ -605,7 +705,7 @@ const logoUnused = (data: WebsiteData, url: string | null, except: string) =>
 function PartnerRowEdit(p: {
   data: WebsiteData; batch: Batch; category: PartnerCategory; reload: () => Promise<void>; row?: BatchPartnerRow; label?: string | null;
   cls?: string; dragProps?: Record<string, unknown>; handle?: ComponentChildren; arrows?: ComponentChildren;
-  onCreated?: () => void; onDiscard?: () => void;
+  onCreated?: () => void; onDiscard?: () => void; onLive?: (row: LiveRow) => void;
 }) {
   const [d, setD] = useState({
     label: p.row?.label ?? p.label ?? "", session: p.row?.session ?? "", subtitle: p.row?.subtitle ?? "",
@@ -613,6 +713,7 @@ function PartnerRowEdit(p: {
   });
   const [saving, setSaving] = useState(false);
   const [logo, setLogo] = useState(false);
+  useEffect(() => { p.onLive?.({ ...d, category: p.category, program_date: p.row?.program_date ?? null }); }, [JSON.stringify(d)]);
   const id = useRef(p.row?.id);
   const save = async (next: typeof d) => {
     setD(next);
@@ -636,7 +737,7 @@ function PartnerRowEdit(p: {
   };
   const field = (k: "label" | "session" | "subtitle" | "name" | "text", max: number, placeholder = "") => (
     <input class="input input--cell" maxLength={max} value={d[k]} placeholder={placeholder}
-      onInput={e => setD({ ...d, [k]: e.currentTarget.value })}
+      onInput={e => { const v = e.currentTarget.value; setD(prev => ({ ...prev, [k]: v })); }}
       onChange={e => { const v = e.currentTarget.value; if (v !== (p.row?.[k] ?? "") || !id.current) save({ ...d, [k]: v }); }} />
   );
   const remove = async () => {

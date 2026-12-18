@@ -1104,3 +1104,24 @@ img.receipt { max-height: 340px; background: #fff; }
 .web-drag__arrows { flex-direction: row !important; }
 .ptable .logo-cell { width: 90px; height: 38px; overflow: hidden; }
 .ptable .logo-cell img { width: 100%; height: 100%; max-height: 30px; object-fit: contain; }
+/* AIM Connect city programs: live website preview next to the table */
+.batch-edit.with-preview { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
+@media (max-width: 1400px) { .batch-edit.with-preview { grid-template-columns: minmax(0, 1fr); } }
+.tl-preview { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.tl-preview__list { display: flex; flex-direction: column; margin-top: 6px; }
+.tl-row { display: grid; grid-template-columns: 64px 14px minmax(0, 1fr); gap: 0 10px; }
+.tl-row__date { text-align: right; font-size: 11px; font-weight: 800; color: var(--color-brand-blue); padding-top: 2px; overflow-wrap: anywhere; }
+.tl-row__date.is-accent { color: var(--color-accent-purple, #8b3dff); }
+.tl-row__rail { display: flex; flex-direction: column; align-items: center; }
+.tl-row__rail::after { content: ""; flex: 1; width: 2px; background: var(--p-line); margin: 3px 0; }
+.tl-row__dot { width: 10px; height: 10px; border-radius: 50%; background: var(--color-brand-blue); margin-top: 4px; }
+.tl-row__body { padding-bottom: 14px; min-width: 0; }
+.tl-row__body h4 { font-size: 14px; color: var(--color-text-heading); }
+.tl-row__body p { font-size: 12px; line-height: 1.45; color: var(--color-text-body); margin-top: 2px; }
+.tl-mini { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.tl-mini__logo { display: grid; place-items: center; flex: none; width: 30px; height: 30px; padding: 2px; border: 1px solid var(--p-line); border-radius: 8px; background: #fff; }
+.tl-mini__logo.is-wide { width: 70px; }
+.tl-mini__logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.tl-mini__text { font-size: 11px; line-height: 1.35; color: var(--color-text-body); min-width: 0; }
+.tl-mini__text strong { color: var(--color-text-heading); }
+.tl-mini__label { display: inline-block; margin-right: 5px; padding: 0 6px; border-radius: 999px; font-size: 10px; font-weight: 700; color: var(--color-brand-blue); background: var(--p-blue-tint); }

@@ -1,3 +1,4 @@
+import type { ProgramDate } from "./types";
 // Content of the main website (one-aim.org): news, publications, events and
 // partners. Loaded only on the Website page; the main website reads the same
 // tables through website_content().
@@ -49,7 +50,7 @@ export interface WebsiteData {
   /** Chronological */
   semesters: { id: string; label: string }[];
   /** Program dates of the AIM Connect rounds, for the partners */
-  batches: { location_id: string; semester_id: string; schedule: { title: string }[] }[];
+  batches: { location_id: string; semester_id: string; schedule: ProgramDate[] }[];
 }
 
 function check<T>(r: { data: T; error: unknown }): T {
