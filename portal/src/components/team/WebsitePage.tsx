@@ -674,12 +674,13 @@ function previewRows(dates: ProgramDate[], list: LiveRow[]): PreviewRow[] {
 }
 export type Round = WebsiteData["batches"][number] & { fee?: string | null; fee_includes?: string | null };
 const VIEWS = [
-  { id: "next", label: "Upcoming", caption: "The upcoming batch", help: "From publishing until the kickoff: application steps and program dates, the partners already on board in a box below." },
+  { id: "next", label: "Upcoming", caption: "The upcoming batch", help: "From publishing until the kickoff, shown here as while applications are open: application steps, program dates, fee (if any), the partners already on board." },
   { id: "current", label: "Current", caption: "The current batch", help: "From the kickoff until the last program date (only while no newer application is published): program dates, the partners in a box below." },
   { id: "past", label: "Recap", caption: "How the last batch went", help: "After the last program date: the batch in the library of past batches." },
 ] as const;
 function TimelinePreview({ round, term, rows }: { round?: Round; term: string; rows: LiveRow[] }) {
   const [view, setView] = useState<(typeof VIEWS)[number]["id"]>("next");
+  const [picked, setPicked] = useState(0);
   const schedule = round?.schedule?.length ? round.schedule : USUAL_DATES;
   const d = (x?: string | null) => (x ? shortDate(x) : "TBA");
   const steps: PreviewRow[] = [
@@ -694,6 +695,7 @@ function TimelinePreview({ round, term, rows }: { round?: Round; term: string; r
     ? previewRows(schedule, rows).filter(x => !(/visit|workshop|session/i.test(x.title) && !x.partners.length && !/^week\b/i.test(x.date)))
     : previewRows(schedule, []))];
   const onBoard = rows.filter(x => x.name.trim());
+  const pick = picked < onBoard.length ? picked : 0;
   // Fee card: only if the application has a fee (0 = free: no card)
   const fee = Number(parseFee(round?.fee ?? undefined).amount) > 0 ? formatFee(round?.fee ?? undefined) : undefined;
   const included = (round?.fee_includes ?? "").split("\n").map(x => x.trim()).filter(Boolean);
@@ -730,26 +732,36 @@ function TimelinePreview({ round, term, rows }: { round?: Round; term: string; r
       </div>
       {view === "next" && fee && (
         <div class="tl-fee">
-          <span class="overline">Fee card <em>(while applications are open)</em></span>
           <strong class="tl-fee__amount">{fee}</strong>
-          <span class="small"><strong>Participation fee, due only after a positive interview and your invitation to the batch.</strong></span>
-          {included.length > 0 && <span class="small">Included: {included.join(" · ")}</span>}
+          <strong class="small">Participation fee, due only after a positive interview and your invitation to the batch.</strong>
+          {included.length > 0 && <>
+            <span class="small">Included:</span>
+            <ul>{included.map(i => <li>{i}</li>)}</ul>
+          </>}
         </div>
       )}
       {view !== "past" && onBoard.length > 0 && (
         <div class="tl-board">
           <span class="overline">{view === "next" ? "Already on board for the upcoming batch" : "On board for the current batch"}</span>
           <span class="small">Partners include, but are not limited to, the following. More {view === "next" ? "will" : "can"} join over the semester.</span>
-          {onBoard.map(p => (
-            <div class="tl-board__row">
+          {onBoard.map((p, i) => (
+            <button type="button" class={`tl-board__row ${i === pick ? "is-active" : ""}`} onClick={() => setPicked(i)}>
               <span class={`tl-mini__logo ${p.wide ? "is-wide" : ""}`}>{p.logo_url && <img src={imageUrl(p.logo_url)} alt="" />}</span>
-              <span class="tl-mini__text"><strong>{p.name}</strong>{p.session && <><br />{p.session}</>}</span>
-            </div>
+              <strong>{p.name}</strong>
+            </button>
           ))}
-          <span class="muted small">On the website: click a partner to see its details (they also change by themselves every 4 seconds).</span>
+          {onBoard[pick] && (() => { const p = onBoard[pick]!; return (
+            <div class="tl-board__detail">
+              {p.logo_url && <span class={`tl-mini__logo ${p.wide ? "is-wide" : ""}`}><img src={imageUrl(p.logo_url)} alt="" /></span>}
+              {p.session && <span class="tl-board__when">{p.session}</span>}
+              <h4>{p.name}</h4>
+              {p.subtitle && <strong class="small">{p.subtitle}</strong>}
+              {p.text && <span class="small">{p.text}</span>}
+            </div>
+          ); })()}
         </div>
       )}
-      {view === "next" && <span class="tl-preview__btn">Apply for AIM Connect → <em>(while applications are open)</em></span>}
+      {view === "next" && <span class="tl-preview__btn">Apply for AIM Connect →</span>}
     </aside>
   );
 }
