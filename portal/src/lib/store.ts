@@ -918,13 +918,12 @@ export function personalize(text: string, p: Pick<Person, "name"> & { firstName?
 /**
  * Group email from the CRM: one personal email per person, through the same
  * queue as all other emails (daily limit: the rest goes out the next days).
- * Event contacts get their unsubscribe link below the text.
  */
 export async function sendGroupEmail(people: (Pick<Person, "email" | "name"> & { id?: string; unsubscribeUrl?: string })[], subject: string, body: string, by: string): Promise<{ queued: number }> {
   if (!subject.trim() || !body.trim()) throw new Error("Subject and message can't be empty.");
   const rows = people.map(p => ({
     template: "reply", to_email: p.email, to_name: p.name, subject: personalize(subject.trim(), p),
-    body: personalize(body, p) + (p.unsubscribeUrl ? `\n\n--\nYou get this email because you asked us to keep you posted. Unsubscribe:\n${p.unsubscribeUrl}` : ""),
+    body: personalize(body, p),
     person_id: p.id ?? null, queued_by: by,
   }));
   for (let i = 0; i < rows.length; i += 500) check(await supabase.from("email_log").insert(rows.slice(i, i + 500)));

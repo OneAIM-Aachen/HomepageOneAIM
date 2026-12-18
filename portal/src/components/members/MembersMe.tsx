@@ -161,7 +161,7 @@ function CityUpdates() {
   return (
     <section class="card stack-s">
       <div class="row row--between"><h2 style="font-size:1.15rem">Keep me posted</h2><span class="muted small">Only you see this</span></div>
-      <p class="muted small">Emails when applications open and about upcoming events in these cities. You can unsubscribe here or in every email.</p>
+      <p class="muted small">Emails when applications open and about upcoming events in these cities. Untick a city to unsubscribe.</p>
       <div class="row" style="gap:8px 20px">
         {list.map(c => (
           <label class="check"><input type="checkbox" checked={c.subscribed} onChange={e => toggle(c, e.currentTarget.checked)} /><span>{c.name}</span></label>

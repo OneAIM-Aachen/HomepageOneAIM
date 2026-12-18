@@ -531,7 +531,6 @@ function GroupEmailModal({ people, needsCity, unsubscribed, acc, onClose }: {
           <p class="small"><strong>{real.length} recipient{real.length === 1 ? "" : "s"}</strong>, everyone matching the current filters. Each person gets their own email.</p>
           {needsCity > 0 && <p class="muted small">{needsCity} {needsCity === 1 ? "person is" : "people are"} left out: they only signed up for updates from their city. Choose a location in the filters to write to them.</p>}
           {unsubscribed > 0 && <p class="muted small">{unsubscribed} {unsubscribed === 1 ? "person has" : "people have"} unsubscribed and {unsubscribed === 1 ? "is" : "are"} left out.</p>}
-          {real.some(p => p.unsubscribeUrl) && <p class="muted small">People on the city updates get an unsubscribe link below the text.</p>}
           {demoCount > 0 && <p class="muted small">{demoCount} demo people are left out (made up, they have no real address).</p>}
           <details>
             <summary class="small" style="cursor:pointer">Show recipients</summary>
