@@ -1125,3 +1125,10 @@ img.receipt { max-height: 340px; background: #fff; }
 .tl-mini__text { font-size: 11px; line-height: 1.35; color: var(--color-text-body); min-width: 0; }
 .tl-mini__text strong { color: var(--color-text-heading); }
 .tl-mini__label { display: inline-block; margin-right: 5px; padding: 0 6px; border-radius: 999px; font-size: 10px; font-weight: 700; color: var(--color-brand-blue); background: var(--p-blue-tint); }
+.tl-preview .tabs--small { margin: 2px 0 0; }
+.tl-preview .tabs--small .tab { padding: 6px 10px; font-size: 13px; }
+.tl-preview__caption { font-size: 13px; font-weight: 700; color: var(--color-text-heading); margin-top: 4px; }
+.tl-row__dot.is-hollow { background: #fff; border: 2px solid var(--color-brand-blue); }
+.tl-preview__btn { align-self: flex-start; margin-top: 4px; padding: 8px 14px; border-radius: 999px; background: var(--color-brand-blue); color: #fff; font-size: 12px; font-weight: 700; }
+.tl-preview__btn em { font-style: normal; font-weight: 500; opacity: .8; }
+.tl-preview > * { flex-shrink: 0; }

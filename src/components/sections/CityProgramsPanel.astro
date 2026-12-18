@@ -157,14 +157,15 @@ const showFee = (citySlug ? Boolean(cityData[citySlug]?.connectShowFee) : true) 
 
 /** Program dates as timeline rows with their partners: at their exact program date if they have one,
  *  otherwise by part of the semester (Kickoff, semester visits, Makeathon/Summit). Semester visits with
- *  a date/week ("Week 3") get their own entry per week, with all partners of that week together. */
-function withPartners(dates: ProgramDate[], list: BatchPartner[]): TimelineRow[] {
+ *  a date/week ("Week 3") get their own entry per week, with all partners of that week together –
+ *  except in the upcoming batch: there all partners already on board are listed under the partner visits. */
+function withPartners(dates: ProgramDate[], list: BatchPartner[], byWeek = true): TimelineRow[] {
   const rows = dates.map(p => ({ ...programRow(p), partners: [] as NonNullable<TimelineRow["partners"]> }));
   const last = (re: RegExp) => rows.reduce((n, x, i) => (re.test(x.title) ? i : n), -1);
   const weeks = new Map<string, BatchPartner[]>();
   for (const p of list) {
     let i = rows.findIndex(x => x.title === p.date || x.title === p.session);
-    if (i < 0 && p.category === "visit" && p.label) {   // grouped by week below
+    if (i < 0 && byWeek && p.category === "visit" && p.label) {   // grouped by week below
       if (!weeks.has(p.label)) weeks.set(p.label, []);
       weeks.get(p.label)!.push(p);
       continue;
@@ -239,7 +240,7 @@ const firstTab = tabs[0]?.key;
 const programDates = round?.schedule?.length ? round.schedule : USUAL_DATES;
 const upcomingRows: TimelineRow[] = [
   ...applicationSteps,
-  ...withPartners(programDates, citySlug && round ? partnersOf(citySlug, getTermId(round)) : []),
+  ...withPartners(programDates, citySlug && round ? partnersOf(citySlug, getTermId(round)) : [], false),
 ];
 ---
 

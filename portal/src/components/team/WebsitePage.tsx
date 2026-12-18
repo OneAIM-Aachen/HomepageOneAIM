@@ -564,7 +564,8 @@ export function BatchView({ data, batch, reload }: { data: WebsiteData; batch: B
     ...partners.map(x => live[x.id] ?? { ...x, label: x.label ?? "", session: x.session ?? "", subtitle: x.subtitle ?? "" }),
     ...drafts.map(dr => live[`new-${dr.key}`]).filter((x): x is LiveRow => !!x),
   ];
-  const schedule = data.batches.find(b => b.location_id === batch.city && b.semester_id === batch.semester)?.schedule ?? [];
+  const round = data.batches.find(b => b.location_id === batch.city && b.semester_id === batch.semester);
+  const term = data.semesters.find(x => x.id === batch.semester)?.label ?? batch.semester;
   return (
     <div class={`batch-edit ${preview ? "with-preview" : ""}`}>
     <div class="stack">
@@ -608,7 +609,7 @@ export function BatchView({ data, batch, reload }: { data: WebsiteData; batch: B
       })}
       <p class="muted small">Changes are saved as soon as you leave a field and show on the website within about 5 minutes. Drag rows at ⋮⋮ (or use the arrows) to change the order.</p>
     </div>
-    {preview && <TimelinePreview schedule={schedule} rows={previewRows} />}
+    {preview && <TimelinePreview round={round} term={term} rows={previewRows} />}
     </div>
   );
 }
@@ -623,7 +624,7 @@ const USUAL_DATES: ProgramDate[] = [
   { title: "Summit", text: "The closing event: final pitches in front of partners and guests." },
 ];
 type PreviewMini = { label?: string; session?: string; name: string; detail: string; logo: string | null; wide: boolean };
-type PreviewRow = { date: string; title: string; text: string; accent: boolean; partners: PreviewMini[] };
+type PreviewRow = { date: string; title: string; text: string; accent: boolean; hollow?: boolean; partners: PreviewMini[] };
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" }).replace("Sept", "Sep");
 function previewDate(p: ProgramDate) {
   if (!p.from) return p.when || "TBA";
@@ -631,7 +632,7 @@ function previewDate(p: ProgramDate) {
   const a = new Date(p.from), b = new Date(p.to);
   return a.getMonth() === b.getMonth() ? `${a.getDate()}–${shortDate(p.to)}` : `${shortDate(p.from)}–${shortDate(p.to)}`;
 }
-function previewRows(dates: ProgramDate[], list: LiveRow[]): PreviewRow[] {
+function previewRows(dates: ProgramDate[], list: LiveRow[], byWeek: boolean): PreviewRow[] {
   const row = (p: ProgramDate): PreviewRow => ({ date: previewDate(p), title: p.title, text: [p.from && p.when && `${p.when}.`, p.text].filter(Boolean).join(" "), accent: /makeathon|summit|final/i.test(p.title), partners: [] });
   const mini = (p: LiveRow, rowTitle?: string): PreviewMini => ({
     label: p.label || undefined, session: p.session && p.session !== rowTitle ? p.session : undefined, name: p.name,
@@ -642,7 +643,7 @@ function previewRows(dates: ProgramDate[], list: LiveRow[]): PreviewRow[] {
   const weeks = new Map<string, LiveRow[]>();
   for (const p of list.filter(x => x.name.trim() || x.session.trim())) {
     let i = rows.findIndex(x => x.title === p.program_date || x.title === p.session);
-    if (i < 0 && p.category === "visit" && p.label) {
+    if (i < 0 && byWeek && p.category === "visit" && p.label) {
       if (!weeks.has(p.label)) weeks.set(p.label, []);
       weeks.get(p.label)!.push(p);
       continue;
@@ -665,17 +666,37 @@ function previewRows(dates: ProgramDate[], list: LiveRow[]): PreviewRow[] {
   }
   return rows;
 }
-function TimelinePreview({ schedule, rows }: { schedule: ProgramDate[]; rows: LiveRow[] }) {
-  const timeline = previewRows(schedule.length ? schedule : USUAL_DATES, rows);
+type Round = WebsiteData["batches"][number];
+const VIEWS = [
+  { id: "next", label: "Upcoming", caption: "The upcoming batch", help: "From publishing until the kickoff: application steps, program dates and the partners already on board." },
+  { id: "current", label: "Current", caption: "The current batch", help: "From the kickoff until the last program date (only while no newer application is published)." },
+  { id: "past", label: "Recap", caption: "How the last batch went", help: "After the last program date: the batch in the library of past batches." },
+] as const;
+function TimelinePreview({ round, term, rows }: { round?: Round; term: string; rows: LiveRow[] }) {
+  const [view, setView] = useState<(typeof VIEWS)[number]["id"]>("next");
+  const schedule = round?.schedule?.length ? round.schedule : USUAL_DATES;
+  const d = (x?: string | null) => (x ? shortDate(x) : "TBA");
+  const steps: PreviewRow[] = [
+    { date: d(round?.opens_at), title: "Applications open", text: "Apply online. Open to students of all disciplines.", accent: false, hollow: true, partners: [] },
+    { date: d(round?.deadline), title: "Application deadline", text: "Last day to submit your application.", accent: false, hollow: true, partners: [] },
+    { date: round?.interviews_from && round.interviews_to ? previewDate({ title: "", from: round.interviews_from, to: round.interviews_to }) : "TBA", title: "Interviews", text: "Short personal conversations. We want to get to know you, not grill you.", accent: false, hollow: true, partners: [] },
+    { date: d(round?.decision_by), title: "Final decision", text: "You hear back from us and the cohort is complete.", accent: false, hollow: true, partners: [] },
+  ];
+  const timeline = view === "next" ? [...steps, ...previewRows(schedule, rows, false)] : previewRows(schedule, rows, true);
+  const v = VIEWS.find(x => x.id === view)!;
   return (
     <aside class="tl-preview card">
       <span class="overline">Website preview</span>
-      <p class="muted small">The program part of the timeline on the city page, live while you type.{schedule.length ? "" : " The application has no program dates yet, so the usual ones are shown."}</p>
+      <div class="tabs tabs--small" role="tablist">
+        {VIEWS.map(x => <button role="tab" aria-selected={x.id === view} class={`tab ${x.id === view ? "is-active" : ""}`} onClick={() => setView(x.id)}>{x.label}</button>)}
+      </div>
+      <p class="muted small">{v.help} Live while you type.{round?.schedule?.length ? "" : " The application has no program dates yet, so the usual ones are shown."}</p>
+      <p class="tl-preview__caption">{v.caption} ({term})</p>
       <div class="tl-preview__list">
         {timeline.map(r => (
           <div class="tl-row">
             <span class={`tl-row__date ${r.accent ? "is-accent" : ""}`}>{r.date}</span>
-            <span class="tl-row__rail"><span class="tl-row__dot" /></span>
+            <span class="tl-row__rail"><span class={`tl-row__dot ${r.hollow ? "is-hollow" : ""}`} /></span>
             <div class="tl-row__body">
               <h4>{r.title}</h4>
               {r.text && <p>{r.text}</p>}
@@ -693,6 +714,7 @@ function TimelinePreview({ schedule, rows }: { schedule: ProgramDate[]; rows: Li
           </div>
         ))}
       </div>
+      {view === "next" && <span class="tl-preview__btn">Apply for AIM Connect → <em>(while applications are open)</em></span>}
     </aside>
   );
 }
