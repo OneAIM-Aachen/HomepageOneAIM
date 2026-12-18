@@ -184,7 +184,7 @@ function withPartners(dates: ProgramDate[], list: BatchPartner[]): TimelineRow[]
     // One entry per week, in the order of the list, after the kickoff (or the general visits entry)
     const week = [...weeks].map(([label, ps]): TimelineRow => {
       const title = [...new Set(ps.map(p => p.session).filter(Boolean))].join(" · ") || "Partner visit";
-      return { date: label, title, text: "", dot: "filled", partners: ps.map(p => miniPartner(p, title)) };
+      return { date: label, title, text: "", dot: "filled", partners: ps.map(p => ({ ...miniPartner(p, title), label: undefined })) };   // the week is on the left already
     });
     const visits = rows.findIndex(x => /visit|workshop|session/i.test(x.title));
     rows.splice(visits >= 0 ? visits + 1 : Math.max(rows.findIndex(x => /kick/i.test(x.title)) + 1, rows.length ? 1 : 0), 0, ...week);
