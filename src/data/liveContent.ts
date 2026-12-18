@@ -44,8 +44,8 @@ function apply(c: any) {
   fill(partners, c.partners.filter((p: any) => p.logo_url).map((p: any) => ({
     id: p.slug, type: p.type, name: p.name, onLanding: p.on_landing, logo: imageSrc(p.logo_url)!, website: p.website ?? undefined,
   })));
-  fill(batchPartners, (c.batch_partners ?? []).filter((p: any) => isCity(p.city)).map((p: any) => ({
-    city: p.city, term: p.semester_id, date: p.program_date ?? undefined, category: p.category ?? "visit", label: p.label || undefined, name: p.name, text: p.text, logo: imageSrc(p.logo_url)!, wide: p.wide,
+  fill(batchPartners, (c.batch_partners ?? []).filter((p: any) => isCity(p.city) && (p.name?.trim() || p.session?.trim())).map((p: any) => ({
+    city: p.city, term: p.semester_id, date: p.program_date ?? undefined, category: p.category ?? "visit", label: p.label || undefined, session: p.session || undefined, subtitle: p.subtitle || undefined, name: p.name, text: p.text, logo: imageSrc(p.logo_url), wide: p.wide,
   })));
   fill(teamMembers, c.team.filter((m: any) => isCity(m.city)).map((m: any) => ({
     name: m.name, city: m.city, role: m.role, department: m.department ?? undefined, position: m.position ?? undefined,

@@ -5,7 +5,7 @@ import { DateInput, useUnfinished } from "../ui/DateInput";
 import type { ComponentChildren } from "preact";
 import { TeamShell, PageHead } from "./TeamShell";
 import { TextEditor } from "./TextEditor";
-import { act, confirmDialog, Field, toast } from "../ui/Ui";
+import { act, confirmDialog, Field, Modal, toast } from "../ui/Ui";
 import { IconExternal, IconPlus } from "../ui/Icons";
 import { areaHref } from "../../lib/areas";
 import { fmtDate } from "../../lib/fields";
@@ -65,8 +65,7 @@ function Website() {
     return editing.table === "website_news" ? <NewsForm {...props} row={find(data.website_news)} />
       : editing.table === "website_publications" ? <PublicationForm {...props} row={find(data.website_publications)} />
       : editing.table === "website_events" ? <EventForm {...props} row={find(data.website_events)} />
-      : editing.table === "website_partners" ? <PartnerForm {...props} row={find(data.website_partners)} />
-      : <BatchPartnerForm {...props} row={find(data.website_batch_partners)} preset={batch} />;
+      : <PartnerForm {...props} row={find(data.website_partners)} />;
   }
 
   const cityName = (id: string) => data.locations.find(l => l.id === id)?.name ?? id;
@@ -103,7 +102,7 @@ function Website() {
           <h2 style="font-size:1.2rem">{batchLabel(batch)}</h2>
         </div>
       )}
-      {batch && <BatchView data={data} batch={batch} onAdd={category => { setBatch({ ...batch, category }); setEditing({ table }); }} onOpen={id => setEditing({ table, id })} onMoved={reload} />}
+      {batch && <BatchView data={data} batch={batch} reload={reload} />}
       {!choosing && !batch && data[table].length > 8 && list.length > 8 && <input class="input" type="search" style="max-width:340px" placeholder="Search…" aria-label="Search" value={search} onInput={e => setSearch(e.currentTarget.value)} />}
 
       {!choosing && !batch && list.length === 0 && <div class="empty">{search ? "Nothing found." : batch ? "No partners yet. Add the first one with “Add partner”." : "Nothing here yet."}</div>}
@@ -539,57 +538,163 @@ export function BatchBoxes({ data, onOpen }: { data: WebsiteData; label?: (b: Ba
   );
 }
 
-/** One application: its partners in the three parts of the semester */
-export function BatchView({ data, batch, onAdd, onOpen, onMoved }: { data: WebsiteData; batch: Batch; onAdd: (c: PartnerCategory) => void; onOpen: (id: string) => void; onMoved?: () => Promise<void> }) {
+/** One application: its program as tables (Kickoff, semester visits, Makeathon / Summit), edited in place.
+ *  Every change is saved when leaving the field; the website shows rows with a session or a company. */
+export function BatchView({ data, batch, reload }: { data: WebsiteData; batch: Batch; reload: () => Promise<void> }) {
   const partners = data.website_batch_partners.filter(x => x.city === batch.city && x.semester_id === batch.semester)
     .sort((a, b) => a.sort_order - b.sort_order);
-  // Order = order on the website: drag a partner onto another one (or use the arrows)
+  const [drafts, setDrafts] = useState<{ key: number; category: PartnerCategory; label: string | null }[]>([]);
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const move = async (id: string, to: string) => {
     if (id === to || busy) return;
     setBusy(true);
-    await act(async () => { await movePartner(id, partners.findIndex(x => x.id === to) + 1, "batch"); await onMoved?.(); });
+    await act(async () => { await movePartner(id, partners.findIndex(x => x.id === to) + 1, "batch"); await reload(); });
     setBusy(false);
   };
+  const weeks = (c: PartnerCategory) => partners.filter(x => x.category === c).length + drafts.filter(x => x.category === c).length;
+  const add = (c: PartnerCategory) => setDrafts([...drafts, { key: Date.now(), category: c, label: c === "visit" ? `Week ${weeks(c) + 1}` : null }]);
   return (
     <div class="stack">
       {PARTNER_CATEGORIES.map(k => {
         const list = partners.filter(x => x.category === k.id);
+        const mine = drafts.filter(x => x.category === k.id);
         return (
           <section class="card stack-s">
-            <div class="row" style="justify-content:space-between; gap:12px">
-              <div><h3 style="font-size:1.05rem">{k.label} <span class="count">{list.length}</span></h3><span class="muted small">{k.help}</span></div>
-              <button type="button" class="btn btn--secondary btn--sm" onClick={() => onAdd(k.id)}><IconPlus width={16} />Add partner</button>
+            <div><h3 style="font-size:1.05rem">{k.label} <span class="count">{list.length}</span></h3><span class="muted small">{k.help}</span></div>
+            <div class="ptable-wrap">
+              <table class="ptable">
+                <thead><tr><th /><th>Date / week</th><th>Session name</th><th>Subtitle</th><th>Association / company</th><th>Logo</th><th>Person(s)</th><th /></tr></thead>
+                <tbody>
+                  {list.map((x, i) => (
+                    <PartnerRowEdit key={x.id} data={data} row={x} batch={batch} category={k.id} reload={reload}
+                      cls={`${drag === x.id ? "is-dragging" : ""} ${over === x.id && drag && drag !== x.id ? "is-over" : ""}`}
+                      dragProps={{
+                        onDragOver: (ev: DragEvent) => { if (drag && list.some(y => y.id === drag)) { ev.preventDefault(); setOver(x.id); } },
+                        onDrop: (ev: DragEvent) => { ev.preventDefault(); const id = drag; setDrag(null); setOver(null); if (id) move(id, x.id); },
+                      }}
+                      handle={<span class="web-drag__handle" draggable={!busy} title="Drag to change the order"
+                        onDragStart={ev => { setDrag(x.id); ev.dataTransfer?.setData("text/plain", x.id); }} onDragEnd={() => { setDrag(null); setOver(null); }}>⋮⋮</span>}
+                      arrows={<span class="web-drag__arrows">
+                        <button type="button" class="icon-btn" aria-label="Move up" disabled={busy || i === 0} onClick={() => move(x.id, list[i - 1]!.id)}>↑</button>
+                        <button type="button" class="icon-btn" aria-label="Move down" disabled={busy || i === list.length - 1} onClick={() => move(x.id, list[i + 1]!.id)}>↓</button>
+                      </span>} />
+                  ))}
+                  {mine.map(dr => (
+                    <PartnerRowEdit key={`new-${dr.key}`} data={data} batch={batch} category={k.id} label={dr.label} reload={reload}
+                      onCreated={() => setDrafts(ds => ds.filter(y => y.key !== dr.key))} onDiscard={() => setDrafts(ds => ds.filter(y => y.key !== dr.key))} />
+                  ))}
+                </tbody>
+              </table>
             </div>
-            {list.length ? (
-              <ul class="web-list">
-                {list.map((x, i) => (
-                  <li key={x.id} class={`web-drag ${drag === x.id ? "is-dragging" : ""} ${over === x.id && drag && drag !== x.id ? "is-over" : ""}`}
-                    draggable={!busy} onDragStart={ev => { setDrag(x.id); ev.dataTransfer?.setData("text/plain", x.id); }}
-                    onDragEnd={() => { setDrag(null); setOver(null); }}
-                    onDragOver={ev => { if (drag && list.some(y => y.id === drag)) { ev.preventDefault(); setOver(x.id); } }}
-                    onDrop={ev => { ev.preventDefault(); const id = drag; setDrag(null); setOver(null); if (id) move(id, x.id); }}>
-                    <span class="web-drag__handle" aria-hidden="true" title="Drag to change the order">⋮⋮</span>
-                    <button class="web-row" onClick={() => onOpen(x.id)}>
-                      <span class="web-thumb web-thumb--logo">{x.logo_url && <img src={imageUrl(x.logo_url)} alt="" loading="lazy" />}</span>
-                      <span class="web-row__text"><strong>{x.name}</strong><span class="muted small">{x.label && <span class="chip chip--blue" style="margin-right:6px">{x.label}</span>}{[x.program_date, x.text].filter(Boolean).join(" · ")}</span></span>
-                      <span class={`chip chip--dot ${x.published ? "chip--green" : "chip--gray"}`}>{x.published ? "Published" : "Draft"}</span>
-                    </button>
-                    <span class="web-drag__arrows">
-                      <button type="button" class="icon-btn" aria-label={`Move ${x.name} up`} disabled={busy || i === 0} onClick={() => move(x.id, list[i - 1]!.id)}>↑</button>
-                      <button type="button" class="icon-btn" aria-label={`Move ${x.name} down`} disabled={busy || i === list.length - 1} onClick={() => move(x.id, list[i + 1]!.id)}>↓</button>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : <span class="muted small">Nobody yet.</span>}
-            {list.length > 1 && <span class="muted small">Drag the partners (or use the arrows) to change the order on the website.</span>}
+            <button type="button" class="btn btn--ghost btn--sm" style="align-self:flex-start" onClick={() => add(k.id)}><IconPlus width={16} />Add row</button>
           </section>
         );
       })}
+      <p class="muted small">Changes are saved as soon as you leave a field and show on the website within about 5 minutes. Drag rows at ⋮⋮ (or use the arrows) to change the order.</p>
     </div>
+  );
+}
+
+/** Logo used by nobody else (partners page, other rows)? Then it can be deleted from storage. */
+const logoUnused = (data: WebsiteData, url: string | null, except: string) =>
+  !!url && ![...data.website_partners, ...data.website_batch_partners.filter(x => x.id !== except)].some(x => x.logo_url === url);
+
+/** One row of the program table: saved (row) or new (no row yet: created as soon as something is typed) */
+function PartnerRowEdit(p: {
+  data: WebsiteData; batch: Batch; category: PartnerCategory; reload: () => Promise<void>; row?: BatchPartnerRow; label?: string | null;
+  cls?: string; dragProps?: Record<string, unknown>; handle?: ComponentChildren; arrows?: ComponentChildren;
+  onCreated?: () => void; onDiscard?: () => void;
+}) {
+  const [d, setD] = useState({
+    label: p.row?.label ?? p.label ?? "", session: p.row?.session ?? "", subtitle: p.row?.subtitle ?? "",
+    name: p.row?.name ?? "", text: p.row?.text ?? "", logo_url: p.row?.logo_url ?? null as string | null, wide: p.row?.wide ?? false,
+  });
+  const [saving, setSaving] = useState(false);
+  const [logo, setLogo] = useState(false);
+  const id = useRef(p.row?.id);
+  const save = async (next: typeof d) => {
+    setD(next);
+    if (!id.current && !next.session.trim() && !next.name.trim() && !next.text.trim() && !next.subtitle.trim() && !next.logo_url) return;
+    setSaving(true);
+    await act(async () => {
+      const draft = {
+        ...(id.current ? { id: id.current } : {}), city: p.batch.city, semester_id: p.batch.semester, category: p.category,
+        label: next.label, session: next.session, subtitle: next.subtitle, name: next.name, text: next.text, logo_url: next.logo_url, wide: next.wide,
+        ...(id.current ? {} : { program_date: null, sort_order: 0, published: true }),
+      } as unknown as Draft<"website_batch_partners">;
+      const created = !id.current;
+      id.current = await saveEntry("website_batch_partners", draft, p.data.website_batch_partners.map(r => r.slug));
+      if (created) {   // new rows go to the end of the batch
+        await movePartner(id.current, p.data.website_batch_partners.filter(x => x.city === p.batch.city && x.semester_id === p.batch.semester).length + 1, "batch");
+      }
+      await p.reload();
+      if (created) p.onCreated?.();
+    });
+    setSaving(false);
+  };
+  const field = (k: "label" | "session" | "subtitle" | "name" | "text", max: number, placeholder = "") => (
+    <input class="input input--cell" maxLength={max} value={d[k]} placeholder={placeholder}
+      onInput={e => setD({ ...d, [k]: e.currentTarget.value })}
+      onChange={e => { const v = e.currentTarget.value; if (v !== (p.row?.[k] ?? "") || !id.current) save({ ...d, [k]: v }); }} />
+  );
+  const remove = async () => {
+    if (!id.current) { p.onDiscard?.(); return; }
+    if (!(await confirmDialog({ title: "Delete this row?", message: "It disappears from the website and can't be restored.", confirmLabel: "Delete", danger: true }))) return;
+    await act(async () => {
+      await deleteEntry("website_batch_partners", id.current!);
+      if (logoUnused(p.data, d.logo_url, id.current!)) removeOldImage(d.logo_url);
+      await p.reload();
+    });
+  };
+  return (
+    <tr class={`${p.cls ?? ""} ${saving ? "is-saving" : ""}`} {...p.dragProps}>
+      <td class="ptable__handle">{p.handle}</td>
+      <td style="width:110px">{field("label", 40, p.category === "visit" ? "e.g. Week 3" : "e.g. 24 Oct")}</td>
+      <td>{field("session", 120, "e.g. Clinic visit")}</td>
+      <td>{field("subtitle", 200)}</td>
+      <td>{field("name", 120)}</td>
+      <td class="ptable__logo">
+        <button type="button" class="logo-cell" onClick={() => setLogo(true)} title={d.logo_url ? "Change logo" : "Add logo"}>
+          {d.logo_url ? <img src={imageUrl(d.logo_url)} alt="" /> : <span class="muted small">+ Logo</span>}
+        </button>
+        {logo && <LogoDialog data={p.data} name={d.name} url={d.logo_url} wide={d.wide} folder={`partners/aim-connect/${p.batch.semester}/${p.batch.city}`}
+          onClose={() => setLogo(false)}
+          onSave={(url, wide) => {
+            setLogo(false);
+            if (d.logo_url && d.logo_url !== url && id.current && logoUnused(p.data, d.logo_url, id.current)) removeOldImage(d.logo_url);
+            save({ ...d, logo_url: url, wide });
+          }} />}
+      </td>
+      <td>{field("text", 400, "Name (role), …")}</td>
+      <td class="ptable__end">{p.arrows}<button type="button" class="icon-btn" aria-label="Delete row" title="Delete row" onClick={remove}>×</button></td>
+    </tr>
+  );
+}
+
+/** Logo of a row: upload one or take one we already have */
+function LogoDialog(p: { data: WebsiteData; name: string; url: string | null; wide: boolean; folder: string; onClose: () => void; onSave: (url: string | null, wide: boolean) => void }) {
+  const [wide, setWide] = useState(p.wide);
+  const [busy, setBusy] = useState(false);
+  const known = [...p.data.website_partners, ...p.data.website_batch_partners].filter(x => x.logo_url).map(x => ({ name: x.name.trim(), url: x.logo_url! }));
+  const upload = async (file: File) => {
+    setBusy(true);
+    const url = await act(() => uploadImage(file, p.folder, p.name || "logo"));
+    setBusy(false);
+    if (url) p.onSave(url, wide);
+  };
+  return (
+    <Modal title="Logo" onClose={p.onClose} wide>
+      <div class="row" style="gap:12px; flex-wrap:wrap">
+        <label class="btn btn--secondary btn--sm">{busy ? "Uploading…" : "Upload a logo"}
+          <input type="file" accept={IMAGE_ACCEPT} hidden disabled={busy} onChange={e => { const f = e.currentTarget.files?.[0]; if (f) upload(f); }} /></label>
+        {p.url && <button type="button" class="btn btn--ghost btn--sm" onClick={() => p.onSave(null, wide)}>Remove logo</button>}
+        <label class="check"><input type="checkbox" checked={wide} onChange={e => { setWide(e.currentTarget.checked); if (p.url) p.onSave(p.url, e.currentTarget.checked); }} /><span>Wide logo (the name written out, not a symbol)</span></label>
+      </div>
+      <span class="field__help">SVG or PNG with a transparent or white background. Or take one we already have:</span>
+      <LogoPicker logos={known} value={p.url} onPick={url => p.onSave(url, wide)} />
+    </Modal>
   );
 }
 
@@ -630,74 +735,5 @@ export function LogoPicker({ logos, value, onPick }: { logos: { name: string; ur
         {!shown.length && <span class="muted small">No logo with this name.</span>}
       </div>
     </div>
-  );
-}
-
-function BatchPartnerForm(p: FormProps<BatchPartnerRow> & { preset?: Batch | null }) {
-  const inBatch = (city: string, semester: string) => p.data.website_batch_partners.filter(x => x.city === city && x.semester_id === semester);
-  // Standard text of a semester visit: the next week ("Week 1", "Week 2", …)
-  const nextWeek = (city: string, semester: string) => `Week ${inBatch(city, semester).filter(x => x.category === "visit" && x.id !== p.row?.id).length + 1}`;
-  const [position, setPosition] = useState(p.row ? inBatch(p.row.city, p.row.semester_id).findIndex(x => x.id === p.row!.id) + 1
-    : p.preset ? inBatch(p.preset.city, p.preset.semester).length + 1 : 0);
-  const [now] = useState(position);
-  const e = useEntry("website_batch_partners", p, {
-    city: p.preset?.city ?? "", semester_id: p.preset?.semester ?? "", program_date: null, category: p.preset?.category ?? "visit",
-    label: (p.preset?.category ?? "visit") === "visit" && p.preset ? nextWeek(p.preset.city, p.preset.semester) : null, name: "", text: "", logo_url: null, wide: false, sort_order: 0,
-  }, {
-    image: "logo_url", folder: d => `partners/aim-connect/${d.semester_id}/${d.city}`, name: d => d.name, changed: position !== now,
-    after: id => movePartner(id, position, "batch"),
-  });
-  const { d, set } = e;
-  const setBatch = (city: string, semester_id: string) => {
-    set({ city, semester_id, program_date: null });
-    setPosition(city === p.row?.city && semester_id === p.row?.semester_id ? now : inBatch(city, semester_id).length + 1);   // last in the new list
-  };
-  // The AIM Connect applications (rounds): each one is a batch of a city in a semester, latest first
-  const order = p.data.semesters.map(x => x.id);
-  const label = (city: string, semester: string) => `AIM Connect ${p.data.locations.find(l => l.id === city)?.name ?? city} · ${p.data.semesters.find(x => x.id === semester)?.label ?? semester}`;
-  const rounds = [...new Map(p.data.batches.map(b => [`${b.location_id}|${b.semester_id}`, b])).values()]
-    .sort((a, b) => order.indexOf(b.semester_id) - order.indexOf(a.semester_id) || a.location_id.localeCompare(b.location_id));
-  const current = `${d.city}|${d.semester_id}`;
-  const noRound = !!d.city && !!d.semester_id && !rounds.some(b => `${b.location_id}|${b.semester_id}` === current);
-  const missing = [(!d.city || !d.semester_id) && "application", !d.name.trim() && "name", !d.logo_url && !e.file && "logo",
-  ].filter((x): x is string => !!x);
-  // Logos that are already there (partners page, other batches)
-  const known = [...p.data.website_partners, ...p.data.website_batch_partners].filter(x => x.logo_url).map(x => ({ name: x.name.trim(), url: x.logo_url! }));
-  const [picking, setPicking] = useState(false);
-  return (
-    <Frame e={e} row={p.row} tab="website_batch_partners" missing={missing}>
-      <section class="card stack">
-        <div class="grid-3">
-          <Field label="Application" required help={rounds.length ? "The AIM Connect round this partner belongs to: city and semester come from it." : "Create the AIM Connect application first, under Applications."}>
-            <select class="input" value={d.city && d.semester_id ? current : ""} onChange={x => { const [city = "", semester = ""] = x.currentTarget.value.split("|"); setBatch(city, semester); }}>
-              <option value="">Please choose</option>
-              {rounds.map(b => <option value={`${b.location_id}|${b.semester_id}`}>{label(b.location_id, b.semester_id)}</option>)}
-              {noRound && <option value={current}>{label(d.city, d.semester_id)} (no application)</option>}
-            </select>
-          </Field>
-          <Field label="Part of the semester" required help="Where they appear in the timeline of the batch on the city page.">
-            <select class="input" value={d.category} onChange={x => {
-              const category = x.currentTarget.value as PartnerCategory;
-              const standard = !d.label || /^Week \d+$/.test(d.label);   // only replace the standard text, never one that was typed
-              set({ category, program_date: null, ...(standard ? { label: category === "visit" && d.city ? nextWeek(d.city, d.semester_id) : null } : {}) });
-            }}>
-              {PARTNER_CATEGORIES.map(k => <option value={k.id}>{k.label}</option>)}
-            </select>
-          </Field>
-          <Field label="Short text" help="Optional. Shown with the partner in the list and on the website, e.g. “Week 3”.">
-            <input class="input" maxLength={40} value={d.label ?? ""} placeholder={d.category === "visit" ? "Week 1" : "e.g. Keynote"} onInput={x => set({ label: x.currentTarget.value || null })} />
-          </Field>
-          <Field label="Name" required><input class="input" maxLength={120} value={d.name} onInput={x => set({ name: x.currentTarget.value })} /></Field>
-        </div>
-        <Field label="Description" help="One or two sentences: what participants experience with them, or who hosts it."><textarea class="input" rows={3} maxLength={400} value={d.text} onInput={x => set({ text: x.currentTarget.value })} /></Field>
-        <ImageField logo label="Logo *" help="SVG or PNG with a transparent or white background." url={d.logo_url} file={e.file} onFile={e.setFile} onRemove={() => set({ logo_url: null })} />
-        <div class="stack-s">
-          <button type="button" class="btn btn--secondary btn--sm" style="align-self:flex-start" onClick={() => setPicking(!picking)}>
-            {picking ? "Close" : "Or use a logo we already have"}</button>
-          {picking && <LogoPicker logos={known} value={e.file ? null : d.logo_url} onPick={url => { e.setFile(null); set({ logo_url: url }); setPicking(false); }} />}
-        </div>
-        <label class="check"><input type="checkbox" checked={d.wide} onChange={x => set({ wide: x.currentTarget.checked })} /><span>Wide logo (the name written out, not a symbol)</span></label>
-      </section>
-    </Frame>
   );
 }

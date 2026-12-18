@@ -10,7 +10,7 @@ export interface TimelineRow {
   /** "hollow" = application step, "filled" = date, "accent" = highlight */
   dot?: "hollow" | "filled" | "accent";
   /** `wide` = rectangular tile for logos that are a word */
-  partners?: { label?: string; name: string; detail?: string; logo: string; wide?: boolean }[];
+  partners?: { label?: string; session?: string; name: string; detail?: string; logo?: string; wide?: boolean }[];
 }
 
 const { row } = Astro.props as { row: TimelineRow };
@@ -29,8 +29,12 @@ const { row } = Astro.props as { row: TimelineRow };
       <div class="cpp__mini-partners">
         {row.partners.map(p => (
           <div class="cpp__mini">
-            <span class={`cpp__mini-logo ${p.wide ? "cpp__mini-logo--wide" : ""}`}><img src={p.logo} alt="" loading="lazy" decoding="async" /></span>
-            <span class="cpp__mini-text">{p.label && <span class="cpp__mini-label">{p.label}</span>}<strong>{p.name}</strong>{p.detail && <><br />{p.detail}</>}</span>
+            {p.logo && <span class={`cpp__mini-logo ${p.wide ? "cpp__mini-logo--wide" : ""}`}><img src={p.logo} alt="" loading="lazy" decoding="async" /></span>}
+            <span class="cpp__mini-text">
+              {p.label && <span class="cpp__mini-label">{p.label}</span>}
+              <strong>{p.session && p.session !== p.name ? (p.name ? `${p.session}: ${p.name}` : p.session) : p.name}</strong>
+              {p.detail && <><br />{p.detail}</>}
+            </span>
           </div>
         ))}
       </div>

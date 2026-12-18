@@ -1085,3 +1085,22 @@ img.receipt { max-height: 340px; background: #fff; }
 .web-drag.is-over { box-shadow: 0 -3px 0 var(--color-brand-blue); }
 .web-drag__arrows { display: flex; flex-direction: column; gap: 2px; }
 .web-drag__arrows .icon-btn { width: 28px; height: 22px; font-size: 13px; line-height: 1; }
+/* AIM Connect city programs: the program as an editable table */
+.ptable-wrap { overflow-x: auto; }
+.ptable { width: 100%; min-width: 980px; border-collapse: separate; border-spacing: 0 4px; }
+.ptable th { text-align: left; font-size: 12px; font-weight: 700; color: var(--color-text-muted, #8a8fa3); padding: 0 6px 2px; white-space: nowrap; }
+.ptable td { padding: 0 3px; vertical-align: middle; }
+.ptable tr.is-saving { opacity: .6; }
+.ptable tr.is-dragging { opacity: .4; }
+.ptable tr.is-over td { box-shadow: 0 -3px 0 var(--color-brand-blue); }
+.ptable__handle { width: 18px; }
+.ptable__logo { width: 96px; }
+.ptable__end { width: 1%; white-space: nowrap; }
+.ptable__end > * { display: inline-flex; vertical-align: middle; }
+.input--cell { padding: 7px 9px; font-size: 14px; min-width: 0; width: 100%; }
+.logo-cell { display: grid; place-items: center; width: 90px; height: 38px; padding: 4px; border: 1px dashed var(--p-line); border-radius: 8px; background: #fff; cursor: pointer; }
+.logo-cell img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.logo-cell:hover { border-color: var(--color-brand-blue); }
+.web-drag__arrows { flex-direction: row !important; }
+.ptable .logo-cell { width: 90px; height: 38px; overflow: hidden; }
+.ptable .logo-cell img { width: 100%; height: 100%; max-height: 30px; object-fit: contain; }

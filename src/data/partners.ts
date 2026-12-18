@@ -29,11 +29,14 @@ export interface BatchPartner {
   date?: string;
   /** Part of the semester: kickoff, semester visits or Makeathon/Summit */
   category: "kickoff" | "visit" | "finale";
-  /** Short text shown with the partner, e.g. "Week 3" */
+  /** Date or week, e.g. "Week 3" */
   label?: string;
+  /** Session name and subtitle, e.g. "Clinic visit" / "Robotic surgery in the OR" */
+  session?: string;
+  subtitle?: string;
   name: string;
   text: string;
-  logo: string;
+  logo?: string;
   /** Wide tile for logos that are a word */
   wide?: boolean;
 }

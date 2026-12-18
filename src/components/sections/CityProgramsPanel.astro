@@ -161,7 +161,7 @@ function withPartners(dates: ProgramDate[], list: BatchPartner[]): TimelineRow[]
   const rows = dates.map(p => ({ ...programRow(p), partners: [] as NonNullable<TimelineRow["partners"]> }));
   const last = (re: RegExp) => rows.reduce((n, x, i) => (re.test(x.title) ? i : n), -1);
   for (const p of list) {
-    let i = rows.findIndex(x => x.title === p.date);
+    let i = rows.findIndex(x => x.title === p.date || x.title === p.session);
     if (i < 0 && p.category === "kickoff") i = Math.max(rows.findIndex(x => /kick/i.test(x.title)), 0);
     if (i < 0 && p.category === "finale") i = last(/makeathon|summit|final/i);
     if (i < 0) {
@@ -171,12 +171,16 @@ function withPartners(dates: ProgramDate[], list: BatchPartner[]): TimelineRow[]
         rows.splice(i, 0, { ...programRow(USUAL_DATES[1]), partners: [] });
       }
     }
-    if (rows[i]) rows[i]!.partners!.push(miniPartner(p));
+    if (rows[i]) rows[i]!.partners!.push(miniPartner(p, rows[i]!.title));
   }
   return rows;
 }
 const batchRows = (r: Application) => withPartners(r.schedule ?? [], partnersOf(r.city, getTermId(r)));
-const miniPartner = (p: BatchPartner) => ({ label: p.label, name: p.name, detail: p.text, logo: p.logo, wide: p.wide });
+// The session name only when it says more than the timeline row it is in
+const miniPartner = (p: BatchPartner, rowTitle?: string) => ({
+  label: p.label, session: p.session === rowTitle ? undefined : p.session, name: p.name,
+  detail: [p.subtitle, p.text].filter(Boolean).join(" · "), logo: p.logo, wide: p.wide,
+});
 function programRow(p: ProgramDate): TimelineRow {
   return {
     date:  p.from ? dateOf(p) : p.when || "TBA",
