@@ -16,6 +16,7 @@ import { FieldAnswers } from "./Answers";
 import { FormRenderer } from "../apply/FormRenderer";
 import { act, Avatar, confirmDialog, Field, Modal, toast } from "../ui/Ui";
 import { IconPlus } from "../ui/Icons";
+import { same } from "../../lib/same";
 
 const isParticipant = (x: Submission) => x.status === "accepted" || x.status === "confirmed";
 
@@ -127,7 +128,7 @@ function NewFeedback({ app, participants, onClose, onCreated }: {
   // The copy of the chosen form, edited right here before it's set up
   const [intro, setIntro] = useState(pick?.description ?? "");
   const [fields, setFields] = useState(structuredClone(pick?.fields ?? []));
-  const edited = !!pick && (intro !== pick.description || JSON.stringify(fields) !== JSON.stringify(pick.fields));
+  const edited = !!pick && (intro !== pick.description || !same(fields, pick.fields));
   const choose = async (id: string) => {
     const b = id === EMPTY_FORM.id ? EMPTY_FORM : blueprints.find(x => x.id === id);
     if (!b || id === bp) return;
@@ -338,7 +339,7 @@ function FormEditor({ fb, answered, demo }: { fb: FeedbackForm; answered: number
   const [intro, setIntro] = useState(fb.intro);
   const [fields, setFields] = useState(structuredClone(fb.fields));
   const [preview, setPreview] = useState(false);
-  const dirty = intro !== fb.intro || JSON.stringify(fields) !== JSON.stringify(fb.fields);
+  const dirty = intro !== fb.intro || !same(fields, fb.fields);
 
   return (
     <div class="stack">

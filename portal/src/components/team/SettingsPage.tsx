@@ -8,6 +8,7 @@ import { TeamShell, PageHead } from "./TeamShell";
 import { act, confirmDialog, Field } from "../ui/Ui";
 import { IconX } from "../ui/Icons";
 import { ListPicker, type PickerOption } from "../apply/ListPicker";
+import { same } from "../../lib/same";
 
 export default function SettingsPage() {
   return <TeamShell active="settings">{acc => <Settings acc={acc} />}</TeamShell>;
@@ -101,7 +102,7 @@ function EmailSection() {
   useEffect(() => { act(loadEmailSettings).then(x => { if (x) { setSaved(x); setD(x); } }); }, []);
   if (!d || !saved) return null;
 
-  const dirty = JSON.stringify(d) !== JSON.stringify(saved);
+  const dirty = !same(d, saved);
   const set = (patch: Partial<EmailSettings>) => setD({ ...d, ...patch });
   const save = () => act(async () => { await saveEmailSettings(d); setSaved(d); }, "Email settings saved");
 

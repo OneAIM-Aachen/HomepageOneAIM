@@ -24,6 +24,7 @@ import { isDemoId } from "../../lib/demo";
 import { IconCalendar, IconExternal, IconPlus, IconSearch, IconTrash, IconX } from "../ui/Icons";
 import { areaHref, areaUrl } from "../../lib/areas";
 import { CityProgramPartners } from "./WebsitePage";
+import { same } from "../../lib/same";
 
 type Tab = "applicants" | "decisions" | "setup" | "form" | "scorecards" | "emails" | "slots" | "feedback";
 
@@ -536,7 +537,7 @@ function Setup({ app, hasSubs }: { app: Application; hasSubs: boolean }) {
   const tagLists = useStore(s => s.tagLists);
   const [d, setD] = useState<Application>(structuredClone(app));
   // "Published" is switched in the header; Setup never overwrites it
-  const dirty = JSON.stringify({ ...d, published: app.published }) !== JSON.stringify(app);
+  const dirty = !same({ ...d, published: app.published }, app);
   const unfinished = useUnfinished();
   const date = (k: keyof Application["dates"]) => (
     <DateInput value={d.dates[k]} onChange={v => setD(x => ({ ...x, dates: { ...x.dates, [k]: v || undefined } }))} onUnfinished={unfinished.report} />
@@ -691,7 +692,7 @@ function programDateProblem(r: ProgramDate): { title?: string; to?: string } {
 function FormTab({ app, hasSubs }: { app: Application; hasSubs: boolean }) {
   const pick = (a: Application) => structuredClone({ fields: a.fields, intro: a.intro, image: a.image });
   const [d, setD] = useState(pick(app));
-  const dirty = JSON.stringify(d) !== JSON.stringify(pick(app));
+  const dirty = !same(d, pick(app));
   const upload = (e: Event) => {
     const file = (e.currentTarget as HTMLInputElement).files?.[0];
     if (file) act(async () => { const image = await uploadImage(file, "applications", app.slug); setD(x => ({ ...x, image })); }, "Image uploaded: save to keep it");
@@ -739,7 +740,7 @@ function Emails({ app }: { app: Application }) {
   const keys = templatesFor(app.pipeline);
   const [key, setKey] = useState<TemplateKey>(keys[0]!);
   const [t, setT] = useState(structuredClone(app.templates));
-  const dirty = JSON.stringify(t) !== JSON.stringify(app.templates);
+  const dirty = !same(t, app.templates);
   const sample = { name: "Alex Example" };
 
   return (
@@ -1094,7 +1095,7 @@ function ScorecardsTab({ app }: { app: Application }) {
   const subs = useStore(s => s.submissions.filter(x => x.applicationId === app.id));
   const stages: ReviewStage[] = app.pipeline === "interview" ? ["screening", "interview"] : ["screening"];
   const [drafts, setDrafts] = useState<Partial<Record<ReviewStage, Scorecard>>>(structuredClone(app.scorecards));
-  const dirty = JSON.stringify(drafts) !== JSON.stringify(app.scorecards);
+  const dirty = !same(drafts, app.scorecards);
   const valid = stages.every(st => !drafts[st] || scorecardValid(drafts[st]!));
   const rated = (st: ReviewStage) => subs.reduce((n, x) => n + x.scoreSheets.filter(y => y.stage === st).length, 0);
 

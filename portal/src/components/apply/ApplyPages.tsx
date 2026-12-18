@@ -455,7 +455,7 @@ export function SignupPage() {
         <p class="muted" style="max-width:480px">
           {gone
             ? event ? <>Thanks for letting us know. We hope to see you at another event.</> : <>We won't send you any more emails about applications and events.</>
-            : event ? <><strong>{s.title}</strong><br />{s.date}</> : <>We'll email you when applications open and about upcoming events{s.title}. You can unsubscribe here or in every email.</>}
+            : event ? <><strong>{s.title}</strong><br />{s.date}</> : <>We'll email you when applications open and about upcoming events{s.title}. You can unsubscribe here or by writing to contact@one-aim.org.</>}
         </p>
         {error && <p class="small" style="color:var(--p-red)" role="alert">{error}</p>}
         {gone || (event && s.over)

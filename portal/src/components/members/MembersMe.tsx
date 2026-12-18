@@ -16,6 +16,7 @@ import { ChangeEmailDialog } from "../ui/ChangeEmail";
 import { storedPhoneProblem } from "../../lib/contact";
 import { ListPicker } from "../apply/ListPicker";
 import { CompanyInput, companyProblem, PublicationsInput, publicationProblem, ResearchGroupInput, researchGroupProblem } from "../apply/CompanyInput";
+import { same } from "../../lib/same";
 
 export default function MembersMe() {
   return <MembersShell active="me">{(me, reload) => <Me me={me} reload={reload} />}</MembersShell>;
@@ -33,7 +34,7 @@ function Me({ me, reload }: { me: Member; reload: () => void }) {
   const [changeEmail, setChangeEmail] = useState(false);
   const welcome = new URLSearchParams(location.search).get("welcome") === "1";
   useEffect(() => { fetchFormOptions().then(setOptions); }, []);
-  const dirty = JSON.stringify(d) !== JSON.stringify(initial);
+  const dirty = !same(d, initial);
 
   const photo = (e: Event) => {
     const f = (e.currentTarget as HTMLInputElement).files?.[0];

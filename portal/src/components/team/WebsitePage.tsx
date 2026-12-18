@@ -1,5 +1,6 @@
 // Team portal: content of the main website. Write and edit news, publications,
 // events and partners; published entries show on one-aim.org by themselves.
+import { same } from "../../lib/same";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { DateInput, useUnfinished } from "../ui/DateInput";
 import type { ComponentChildren } from "preact";
@@ -180,7 +181,7 @@ function useEntry<T extends Table>(table: T, p: FormProps<{ id: string; slug: st
   const [d, setD] = useState<Draft<T>>(initial);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
-  const dirty = !!file || !!opts.changed || JSON.stringify(d) !== JSON.stringify(initial);
+  const dirty = !!file || !!opts.changed || !same(d, initial);
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
   useEffect(() => {

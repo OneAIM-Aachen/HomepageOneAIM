@@ -99,7 +99,7 @@ export function splitPhone(value: string | undefined, fallback: CountryCode = "D
   const v = (value ?? "").trim();
   if (!v) return { country: fallback, national: "" };
   const p = parsePhoneNumberFromString(v, fallback);
-  if (p?.country) return { country: p.country, national: p.formatNational() };
+  if (p?.country) return { country: p.country, national: p.formatInternational().replace(/^\+\d+\s*/, "") };
   return { country: fallback, national: v.replace(/^\+\d+\s*/, "") };
 }
 
