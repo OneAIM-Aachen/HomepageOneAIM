@@ -668,7 +668,7 @@ function previewRows(dates: ProgramDate[], list: LiveRow[], byWeek: boolean): Pr
 }
 type Round = WebsiteData["batches"][number];
 const VIEWS = [
-  { id: "next", label: "Upcoming", caption: "The upcoming batch", help: "From publishing until the kickoff: application steps, program dates and the partners already on board." },
+  { id: "next", label: "Upcoming", caption: "The upcoming batch", help: "From publishing until the kickoff: application steps and program dates, the partners already on board in a box below." },
   { id: "current", label: "Current", caption: "The current batch", help: "From the kickoff until the last program date (only while no newer application is published)." },
   { id: "past", label: "Recap", caption: "How the last batch went", help: "After the last program date: the batch in the library of past batches." },
 ] as const;
@@ -682,7 +682,9 @@ function TimelinePreview({ round, term, rows }: { round?: Round; term: string; r
     { date: round?.interviews_from && round.interviews_to ? previewDate({ title: "", from: round.interviews_from, to: round.interviews_to }) : "TBA", title: "Interviews", text: "Short personal conversations. We want to get to know you, not grill you.", accent: false, hollow: true, partners: [] },
     { date: d(round?.decision_by), title: "Final decision", text: "You hear back from us and the cohort is complete.", accent: false, hollow: true, partners: [] },
   ];
-  const timeline = view === "next" ? [...steps, ...previewRows(schedule, rows, false)] : previewRows(schedule, rows, true);
+  // Upcoming: the timeline without partners, the partners on board in a box below it
+  const timeline = view === "next" ? [...steps, ...previewRows(schedule, [], false)] : previewRows(schedule, rows, true);
+  const onBoard = rows.filter(x => x.name.trim());
   const v = VIEWS.find(x => x.id === view)!;
   return (
     <aside class="tl-preview card">
@@ -714,6 +716,18 @@ function TimelinePreview({ round, term, rows }: { round?: Round; term: string; r
           </div>
         ))}
       </div>
+      {view === "next" && onBoard.length > 0 && (
+        <div class="tl-board">
+          <span class="overline">Already on board for the upcoming batch</span>
+          {onBoard.map(p => (
+            <div class="tl-board__row">
+              <span class={`tl-mini__logo ${p.wide ? "is-wide" : ""}`}>{p.logo_url && <img src={imageUrl(p.logo_url)} alt="" />}</span>
+              <span class="tl-mini__text"><strong>{p.name}</strong>{(p.label || p.session) && <><br />{[p.label, p.session].filter(Boolean).join(" · ")}</>}</span>
+            </div>
+          ))}
+          <span class="muted small">On the website: click a partner to see its details (they also change by themselves every 4 seconds).</span>
+        </div>
+      )}
       {view === "next" && <span class="tl-preview__btn">Apply for AIM Connect → <em>(while applications are open)</em></span>}
     </aside>
   );
