@@ -582,7 +582,7 @@ export function BatchView({ data, batch, reload, round: roundOverride }: { data:
         const mine = drafts.filter(x => x.category === k.id);
         return (
           <section class="card stack-s">
-            <div><h3 style="font-size:1.05rem">{k.label} <span class="count">{list.length}</span></h3><span class="muted small">{k.help}</span></div>
+            <div><h3 style="font-size:1.05rem">{k.label}</h3><span class="muted small">{k.help}</span></div>
             <div class="ptable-wrap">
               <table class="ptable">
                 <thead><tr><th /><th>Date / week</th><th>Session name</th><th>Subtitle</th><th>Association / company</th><th>Logo</th><th>Person(s)</th><th /></tr></thead>
