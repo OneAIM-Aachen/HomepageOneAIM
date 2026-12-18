@@ -22,12 +22,6 @@ export default function CrmPage() {
 
 type Outcome = "" | "accepted" | "rejected" | "pending";
 
-/** Event contact who never applied: a row without a profile */
-const contactPerson = (c: EventContact): Person => ({
-  id: `contact-${c.email}`, email: c.email, name: c.name, firstName: "", lastName: "", universities: [], studyPrograms: [], companies: [],
-  researchGroups: [], publications: [], firstSeen: c.since,
-});
-const isContact = (p: Person) => p.id.startsWith("contact-");
 const contactCities = (c: EventContact) => [...c.cities, ...(c.anyCity ? ["All cities"] : [])].join(", ");
 
 // Filters can come from the URL (links from the Insights page)
@@ -57,11 +51,9 @@ function Crm({ acc, initial }: { acc: Account; initial: string | null }) {
     const profiles = s.people.map(p => {
       const subs = s.submissions.filter(x => x.personId === p.id).map(x => ({ sub: x, app: s.applications.find(a => a.id === x.applicationId) }))
         .filter(x => x.app);
-      const contact = contacts.get(p.email.toLowerCase());
-      contacts.delete(p.email.toLowerCase());
-      return { p, subs, contact };
+      return { p, subs, contact: contacts.get(p.email.toLowerCase()) };
     });
-    return [...profiles, ...[...contacts.values()].map(contact => ({ p: contactPerson(contact), subs: [] as (typeof profiles)[number]["subs"], contact }))];
+    return profiles;
   }, [s]);
 
   const unis = [...new Set(s.people.flatMap(p => p.universities))].sort();
@@ -86,7 +78,7 @@ function Crm({ acc, initial }: { acc: Account; initial: string | null }) {
     // Tag filters and outcome apply to the same submission, e.g. "accepted in AIM Connect Aachen"
     const match = subs.filter(({ app }) => (!appId || app!.id === appId) &&
       (!program || app!.tags.program === program) && (!location || app!.tags.location === location) && (!semester || app!.tags.semester === semester));
-    // Event contacts have a city, but no program or round
+    // City updates have a city, but no program or round
     const contactHere = !!contact && !program && !semester && !appId && (contact.anyCity || contact.cities.includes(location));
     if ((program || location || semester || appId) && match.length === 0 && !contactHere) return false;
     const pool = program || location || semester || appId ? match : subs;
@@ -96,10 +88,11 @@ function Crm({ acc, initial }: { acc: Account; initial: string | null }) {
     return true;
   }).sort((a, b) => a.p.name.localeCompare(b.p.name));
 
-  // Event contacts only agreed to emails about their city
-  const needsCity = filtered.filter(r => isContact(r.p) && !location && !r.contact!.anyCity).length;
+  // Only on the city updates (never applied, not in the team): they agreed to emails about their city only
+  const newsOnly = (r: (typeof rows)[number]) => !!r.contact && !r.subs.length && !s.team.some(m => m.personId === r.p.id);
+  const needsCity = filtered.filter(r => newsOnly(r) && !location && !r.contact!.anyCity).length;
   const unsubscribed = filtered.filter(r => r.p.noGroupEmails).length;
-  const mailable = filtered.filter(r => !r.p.noGroupEmails && (!isContact(r.p) || location || r.contact!.anyCity));
+  const mailable = filtered.filter(r => !r.p.noGroupEmails && (!newsOnly(r) || location || r.contact!.anyCity));
 
   const exportCsv = () => {
     const head = ["Name", "Email", "Phone", "LinkedIn", "University affiliations", "Study programs", "Company affiliations", "Research groups", "Publications", "Semester", "Degree", "Applications", "Events", "Wants news from"];
@@ -124,7 +117,7 @@ function Crm({ acc, initial }: { acc: Account; initial: string | null }) {
 
   return (
     <div class="stack" style="gap:20px">
-      <PageHead overline="CRM" title="Applicants and event contacts"
+      <PageHead overline="CRM" title="Applicants and city updates"
         sub="Everyone who ever applied, one profile per email address, with their full application history. Plus people from events who asked to be kept posted. The curated network is on the network site."
         actions={<>
           <button class="btn btn--secondary" onClick={exportCsv}><IconDownload width={16} />Export CSV</button>
@@ -143,7 +136,7 @@ function Crm({ acc, initial }: { acc: Account; initial: string | null }) {
         <div class="card stat"><span class="stat__num">{s.people.length}</span><span class="stat__label">People</span></div>
         <div class="card stat"><span class="stat__num">{rows.filter(r => r.subs.some(x => isAccepted(x.sub.status))).length}</span><span class="stat__label">Participants</span><span class="muted small">accepted at least once</span></div>
         <div class="card stat"><span class="stat__num">{rows.filter(r => r.subs.length > 1).length}</span><span class="stat__label">Applied more than once</span></div>
-        <div class="card stat"><span class="stat__num">{s.eventContacts.length}</span><span class="stat__label">Event contacts</span><span class="muted small">asked to be kept posted</span></div>
+        <div class="card stat"><span class="stat__num">{s.eventContacts.length}</span><span class="stat__label">City updates</span><span class="muted small">asked to be kept posted</span></div>
         <div class="card stat"><span class="stat__num">{unis.length}</span><span class="stat__label">Universities</span></div>
       </div>
 
@@ -152,8 +145,8 @@ function Crm({ acc, initial }: { acc: Account; initial: string | null }) {
           <IconSearch width={17} style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--color-text-muted)" />
           <input class="input input--sm" style="padding-left:36px" placeholder="Search name or email…" value={q} onInput={e => setQ(e.currentTarget.value)} aria-label="Search people" />
         </div>
-        <select class="input input--sm" style="width:auto" value={kind} onChange={e => setKind(e.currentTarget.value as typeof kind)} aria-label="Applicants or event contacts">
-          <option value="">Applicants & event contacts</option><option value="applied">Applicants</option><option value="event">Event contacts</option>
+        <select class="input input--sm" style="width:auto" value={kind} onChange={e => setKind(e.currentTarget.value as typeof kind)} aria-label="Applicants or city updates">
+          <option value="">Everyone</option><option value="applied">Applicants</option><option value="event">City updates</option>
         </select>
         {sel("All programs", program, setProgram, s.tagLists.programs)}
         {sel("All locations", location, setLocation, s.tagLists.locations)}
@@ -182,7 +175,7 @@ function Crm({ acc, initial }: { acc: Account; initial: string | null }) {
             <tbody>
               {filtered.map(({ p, subs, contact }) => (
                 <tr class="is-clickable" onClick={() => setOpen(p.id)}>
-                  <td><div class="cell-person"><Avatar name={p.name} /><div><strong>{p.name}</strong>{(() => { const m = s.team.find(t => t.personId === p.id); return m ? <span class="chip chip--purple" style="margin-left:6px" title={`${ROLE_LABEL[m.role]}, OneAIM ${m.city}`}>{m.status === "alumni" ? "Alumni" : "Team"} · {m.city}</span> : null; })()}<span class="muted small">{p.email}</span></div></div></td>
+                  <td><div class="cell-person"><Avatar name={p.name} /><div><div class="cell-person__name"><strong>{p.name}</strong>{(() => { const m = s.team.find(t => t.personId === p.id); return m ? <span class="chip chip--purple" title={`${ROLE_LABEL[m.role]}, OneAIM ${m.city}`}>{m.status === "alumni" ? "Alumni" : "Team"} · {m.city}</span> : null; })()}</div><span class="muted small">{p.email}</span></div></div></td>
                   <td><span style="color:var(--color-text-heading)">{p.studyPrograms.join(", ") || "–"}</span><br /><span class="muted small">{p.universities.join(", ")}</span></td>
                   <td>{cvsOf(subs as Entry[]).length
                     ? <span class="chip chip--blue" title={cvsOf(subs as Entry[])[0]!.file.fileName}><IconFile width={14} />CV</span>
@@ -194,7 +187,7 @@ function Crm({ acc, initial }: { acc: Account; initial: string | null }) {
                           {app!.tags.program.replace("AIM ", "")} · {app!.tags.location} · {app!.tags.semester}
                         </span>
                       ))}
-                      {contact && <span class="chip chip--purple" title={`Wants news about programs and events: ${contactCities(contact)}`}>Event · {contact.events.join(", ")} · {contactCities(contact)}</span>}
+                      {contact && <span class="chip chip--purple" title={`Keep me posted: ${contactCities(contact)}${contact.events.length ? `. Events: ${contact.events.join(", ")}` : ""}`}>Updates · {contactCities(contact)}</span>}
                     </div>
                   </td>
                   <td class="muted small">{fmtDate(p.firstSeen)}</td>
@@ -205,7 +198,7 @@ function Crm({ acc, initial }: { acc: Account; initial: string | null }) {
         </div>
         {filtered.length === 0 && <div class="empty" style="border:none">Nobody matches these filters.</div>}
       </div>
-      <p class="muted small">{filtered.length} of {rows.length} people. Green = accepted/confirmed, blue = in progress, gray = rejected, purple = event contact.</p>
+      <p class="muted small">{filtered.length} of {rows.length} people. Green = accepted/confirmed, blue = in progress, gray = rejected, purple = city updates.</p>
 
       {openRow && <PersonDrawer person={openRow.p} subs={openRow.subs as Entry[]} contact={openRow.contact} onClose={() => setOpen(null)} />}
     </div>
@@ -225,15 +218,15 @@ export function cvsOf(entries: Entry[]): { file: FileRef; entry: Entry }[] {
 /** "Keep me posted" from an event sign-up: which events, which cities */
 function ContactNote({ contact: c, onRemoved }: { contact: EventContact; onRemoved: () => void }) {
   const remove = async () => {
-    if (!(await confirmDialog({ title: `Remove ${c.name} from the event contacts?`, confirmLabel: "Remove", message: "They won't get any more news about programs and events. This can't be undone." }))) return;
-    if (await act(async () => { await removeEventContact(c.email); return true; }, "Removed from the event contacts")) onRemoved();
+    if (!(await confirmDialog({ title: `Remove ${c.name} from the city updates?`, confirmLabel: "Remove", message: "They won't get any more emails about applications and events. This can't be undone." }))) return;
+    if (await act(async () => { await removeEventContact(c.email); return true; }, "Removed from the city updates")) onRemoved();
   };
   return (
     <section class="team-note">
       <div style="flex:1;min-width:0">
-        <span class="overline">Event contact · since {fmtDate(c.since)}</span>
-        <p><strong style="color:var(--color-text-heading)">{c.events.join(", ")}</strong></p>
-        <p class="small">Wants news about programs and events: {contactCities(c)}</p>
+        <span class="overline">City updates · since {fmtDate(c.since)}</span>
+        <p class="small">Gets emails when applications open and about new events: <strong style="color:var(--color-text-heading)">{contactCities(c)}</strong></p>
+        {c.events.length > 0 && <p class="small">Signed up for: {c.events.join(", ")}</p>}
       </div>
       <button class="btn btn--ghost btn--sm" onClick={remove}>Remove</button>
     </section>
@@ -256,7 +249,7 @@ export function PersonDrawer({ person: p, subs, contact, onClose }: { person: Pe
   const dept = useStore(x => x.departments.find(d => d.id === member?.departmentId));
   const [changeEmail, setChangeEmail] = useState(false);
 
-  if (contact && isContact(p)) return (
+  if (contact && !subs.length && !member) return (
     <Drawer onClose={onClose}
       head={<div class="row" style="flex-wrap:nowrap"><Avatar name={p.name} large /><div><h2 style="font-size:1.25rem">{p.name}</h2><a class="small" href={`mailto:${p.email}`}>{p.email}</a></div></div>}>
       <ContactNote contact={contact} onRemoved={onClose} />
@@ -361,7 +354,7 @@ function EmailHistory({ person: p }: { person: Person }) {
     <section class="stack-s">
       <div class="row row--between">
         <h3>Email history</h3>
-        {mails.length > 0 && !isContact(p) && <a class="btn btn--ghost btn--sm" href={`/outbox?p=${p.id}`}>Open conversation →</a>}
+        {mails.length > 0 && <a class="btn btn--ghost btn--sm" href={`/outbox?p=${p.id}`}>Open conversation →</a>}
       </div>
       {mails.length === 0 && <p class="muted small">No emails yet.</p>}
       {mails.map(m => (
@@ -401,7 +394,7 @@ function GroupEmailModal({ people, needsCity, unsubscribed, acc, onClose }: {
       message: `Everyone gets their own email (they don't see each other).${days > 1 ? ` Because of the daily limit (${settings!.daily_limit}), sending takes about ${days} days.` : ""}${settings?.test_mode ? `\n\nTest mode is on: all emails go to ${settings.test_recipient ?? "nobody"}.` : ""}`,
     }))) return;
     setBusy(true);
-    const r = await act(() => sendGroupEmail(real.map(p => (isContact(p) ? { ...p, id: undefined } : p)), subject, body, actorLabel(acc)), x => `${x.queued} emails queued. You'll find them under Emails.`);
+    const r = await act(() => sendGroupEmail(real, subject, body, actorLabel(acc)), x => `${x.queued} emails queued. You'll find them under Emails.`);
     setBusy(false);
     if (r) onClose();
   };
@@ -411,9 +404,9 @@ function GroupEmailModal({ people, needsCity, unsubscribed, acc, onClose }: {
       <div class="stack">
         <div class="stack-s">
           <p class="small"><strong>{real.length} recipient{real.length === 1 ? "" : "s"}</strong>, everyone matching the current filters. Each person gets their own email.</p>
-          {needsCity > 0 && <p class="muted small">{needsCity} event contact{needsCity === 1 ? " is" : "s are"} left out: they only want news from their city. Choose a location in the filters to write to them.</p>}
+          {needsCity > 0 && <p class="muted small">{needsCity} {needsCity === 1 ? "person is" : "people are"} left out: they only signed up for updates from their city. Choose a location in the filters to write to them.</p>}
           {unsubscribed > 0 && <p class="muted small">{unsubscribed} {unsubscribed === 1 ? "person has" : "people have"} unsubscribed and {unsubscribed === 1 ? "is" : "are"} left out.</p>}
-          {real.some(p => p.unsubscribeUrl) && <p class="muted small">Event contacts get an unsubscribe link below the text.</p>}
+          {real.some(p => p.unsubscribeUrl) && <p class="muted small">People on the city updates get an unsubscribe link below the text.</p>}
           {demoCount > 0 && <p class="muted small">{demoCount} demo people are left out (made up, they have no real address).</p>}
           <details>
             <summary class="small" style="cursor:pointer">Show recipients</summary>

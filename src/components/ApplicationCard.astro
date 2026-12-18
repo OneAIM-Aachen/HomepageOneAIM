@@ -127,7 +127,7 @@ const card = app
   {card.deadlineLine && <p class="appc__deadline">{card.deadlineLine}</p>}
   {card.ctaHref
     ? <a class="appc__btn" href={card.ctaHref}>Apply now</a>
-    : <button type="button" class="appc__btn appc__btn--alert" data-alert-city={city} data-alert-program={app?.program}
+    : <button type="button" class="appc__btn appc__btn--alert" data-alert-city={city}
               data-title={`${app ? getProgramName(app) : "OneAIM programs"} in ${cityName}`}>Tell me when it opens</button>}
   {app && <a class="appc__more" href={getProgramInfoHref(city, app.program)}>Dates and details</a>}
   <slot />

@@ -190,3 +190,13 @@ export async function submitPost(d: PostDraft): Promise<"published" | "pending">
 export async function withdrawPost(id: string) {
   check(await supabase.rpc("network_withdraw_post", { p_id: id }));
 }
+
+/** "Keep me posted about OneAIM in <city>": one switch per city (signed in, so no confirmation email) */
+export type CityUpdate = { locationId: string; name: string; subscribed: boolean };
+export async function fetchMyCityUpdates(): Promise<CityUpdate[]> {
+  return (check(await supabase.rpc("my_city_updates")) as { location_id: string; name: string; subscribed: boolean }[])
+    .map(r => ({ locationId: r.location_id, name: r.name, subscribed: r.subscribed }));
+}
+export async function setMyCityUpdate(locationId: string, on: boolean) {
+  check(await supabase.rpc("set_my_city_update", { p_location: locationId, p_on: on }));
+}

@@ -227,6 +227,8 @@ select.input { appearance: none; padding-right: 36px;
 .table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .cell-person { display: flex; align-items: center; gap: 10px; min-width: 180px; }
 .cell-person strong { color: var(--color-text-heading); display: block; line-height: 1.25; }
+.cell-person__name { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 2px; }
+.cell-person__name .chip { padding-block: 1px; font-size: 11px; }
 
 /* ── Tabs ────────────────────────────────────────────────────────────── */
 

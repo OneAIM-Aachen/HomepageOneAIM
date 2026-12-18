@@ -385,13 +385,13 @@ export function SignupPage() {
         <h1>{gone ? (event ? "Sign-up cancelled" : "You're off the list") : event ? "You're signed up" : "You're on the list!"}</h1>
         <p class="muted" style="max-width:480px">
           {gone
-            ? event ? <>Thanks for letting us know. We hope to see you at another event.</> : s.kind === "news" ? <>We won't send you any more news about programs and events.</> : <>We won't email you about {s.title}.</>
-            : event ? <><strong>{s.title}</strong><br />{s.date}</> : s.kind === "news" ? <>We'll keep you posted about OneAIM programs and events{s.title}. You can unsubscribe here or in every email.</> : <>We'll send you one email as soon as applications open: <strong>{s.title}</strong>.</>}
+            ? event ? <>Thanks for letting us know. We hope to see you at another event.</> : <>We won't send you any more emails about applications and events.</>
+            : event ? <><strong>{s.title}</strong><br />{s.date}</> : <>We'll email you when applications open and about upcoming events{s.title}. You can unsubscribe here or in every email.</>}
         </p>
         {error && <p class="small" style="color:var(--p-red)" role="alert">{error}</p>}
         {gone || (event && s.over)
           ? <a class="btn btn--secondary" href={areaHref("site", event ? "/events" : "/")}>{event ? "See all events" : "To the website"}</a>
-          : <button class="btn btn--secondary" disabled={busy} onClick={remove}>{event ? "Cancel my sign-up" : s.kind === "news" ? "Unsubscribe" : "Remove me from the list"}</button>}
+          : <button class="btn btn--secondary" disabled={busy} onClick={remove}>{event ? "Cancel my sign-up" : "Unsubscribe"}</button>}
       </div>
     </Frame>
   );

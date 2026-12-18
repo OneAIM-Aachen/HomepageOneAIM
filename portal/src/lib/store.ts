@@ -710,16 +710,15 @@ export async function fetchPublicTagLists(): Promise<{ locations: string[]; prog
   return data as { locations: string[]; programs: string[] };
 }
 
-/** Event sign-up, "tell me when it opens" or "keep me posted" (title: " in Aachen"), from the link in the email */
-export type Signup = { kind: "event"; title: string; date: string; over: boolean } | { kind: "alert" | "news"; title: string };
+/** Event sign-up or "keep me posted about OneAIM in <city>" (title: " in Aachen"), from the link in the email */
+export type Signup = { kind: "event"; title: string; date: string; over: boolean } | { kind: "news"; title: string };
 
 /** Opens the link from the email; except for event sign-ups this also confirms the address. */
 export async function openSignup(token: string): Promise<Signup | null> {
   const { data, error } = await supabase.rpc("get_signup", { p_token: token });
   if (error || !data) return null;
   const s = data as Signup;
-  if (s.kind === "alert") check(await supabase.rpc("confirm_round_alert", { p_token: token }));
-  if (s.kind === "news") check(await supabase.rpc("confirm_event_contact", { p_token: token }));
+  if (s.kind === "news") check(await supabase.rpc("confirm_city_subscription", { p_token: token }));
   return s;
 }
 
@@ -927,9 +926,10 @@ export async function sendGroupEmail(people: (Pick<Person, "email" | "name"> & {
   return { queued: rows.length };
 }
 
-/** Removes an event contact from the CRM (all cities), e.g. when they ask by email. */
+/** Takes someone off the city updates (all cities), e.g. when they ask by email. */
 export async function removeEventContact(email: string) {
-  check(await supabase.from("event_contacts").delete().eq("email", email));
+  const person = check(await supabase.from("people").select("id").eq("email", email).maybeSingle()) as { id: string } | null;
+  if (person) check(await supabase.from("city_subscriptions").delete().eq("person_id", person.id));
   await loadAll();
 }
 

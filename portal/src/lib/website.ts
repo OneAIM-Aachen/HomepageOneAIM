@@ -70,7 +70,7 @@ export async function loadWebsite(): Promise<WebsiteData> {
     supabase.from("website_batch_partners").select("*").order("semester_id").order("city").order("sort_order").order("name"),
     supabase.from("locations").select("id, name").order("sort_order"),
     supabase.from("programs").select("id, name").order("sort_order"),
-    supabase.from("event_signups").select("id, event_id, name, email, created_at").order("created_at"),
+    supabase.from("event_signups").select("id, event_id, created_at, people(name, email)").order("created_at"),
     supabase.from("semesters").select("id, label, term, start_year").order("start_year").order("term"),   // SS before WS
     supabase.from("applications").select("id, location_id, semester_id, schedule, opens_at, deadline, interviews_from, interviews_to, decision_by").eq("program_id", "aim-connect").order("deadline", { ascending: false }),
   ]);
@@ -78,7 +78,8 @@ export async function loadWebsite(): Promise<WebsiteData> {
   return {
     website_news: check(news) ?? [], website_publications: check(pubs) ?? [], website_events: check(events) ?? [],
     website_partners: check(partners) ?? [], website_batch_partners: ((check(batch) ?? []) as BatchPartnerRow[]).sort((a, b) => terms.indexOf(b.semester_id) - terms.indexOf(a.semester_id)), locations: check(locations) ?? [], programs: check(programs) ?? [],
-    signups: check(signups) ?? [], semesters: check(semesters) ?? [], batches: check(batches) ?? [],
+    signups: ((check(signups) ?? []) as unknown as { id: string; event_id: string; created_at: string; people: { name: string; email: string } | null }[])
+      .map(({ people, ...x }) => ({ ...x, name: people?.name ?? "", email: people?.email ?? "" })), semesters: check(semesters) ?? [], batches: check(batches) ?? [],
   };
 }
 

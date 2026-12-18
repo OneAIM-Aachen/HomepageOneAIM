@@ -5,11 +5,12 @@
 //     (EventCard). The address …#signup-<slug> opens it directly, e.g. for Instagram.
 //     With an optional box to hear about other programs and events in the city
 //     (data-news-city on the button); it counts after a click in the email.
-//   • "Tell me when it opens" (email):  any button with data-alert-city="aachen",
-//     optional data-alert-program="aim-code". With data-alert-cities="aachen munich"
-//     instead, people choose the city in the pop-up.
-// data-title / data-meta / data-text on the button fill the pop-up.
-// Saved by the database functions sign_up_for_event() and request_round_alert(),
+//   • "Keep me posted about OneAIM in <city>" (name, email): any button with
+//     data-alert-city="aachen" (e.g. "Tell me when applications open"). With
+//     data-alert-cities="aachen munich" instead, people choose the city in the pop-up.
+//     One list per city: emails when applications open and about new events.
+// data-title / data-meta / data-text on the button fill the event pop-up.
+// Saved by the database functions sign_up_for_event() and subscribe_city_updates(),
 // which also send the confirmation email.
 
 import { cities } from "../data/cityData";
@@ -28,7 +29,7 @@ import { cities } from "../data/cityData";
         {cities.map(c => <option value={c.slug}>{c.displayName}</option>)}
       </select>
     </label>
-    <label class="sud__field" data-name-field>
+    <label class="sud__field">
       <span>Name</span>
       <input name="name" type="text" autocomplete="name" minlength="2" maxlength="80" required />
     </label>
@@ -79,28 +80,27 @@ import { cities } from "../data/cityData";
     const open = (el: HTMLElement) => {
       const event = !!el.dataset.signupEvent;
       trigger = el;
-      $("[data-overline]").textContent = event ? el.dataset.meta ?? "" : "Tell me when it opens";
-      $("[data-title]").textContent = el.dataset.title ?? "";
+      const cityName = [...citySelect.options].find(o => o.value && o.value === el.dataset.alertCity)?.text;
+      $("[data-overline]").textContent = event ? el.dataset.meta ?? "" : "Keep me posted";
+      $("[data-title]").textContent = event ? el.dataset.title ?? "" : `OneAIM in ${cityName ?? "your city"}`;
       $("[data-text]").textContent = event
         ? el.dataset.text ?? ""
-        : "Leave your email and we'll write to you as soon as applications open.";
+        : "We'll email you when applications open and about upcoming events in the city.";
       const choice = event || el.dataset.alertCity ? [] : (el.dataset.alertCities ?? "").split(" ");
       for (const o of citySelect.options) o.hidden = o.disabled = !!o.value && !choice.includes(o.value);
       citySelect.value = choice.length === 1 ? choice[0] : "";
       $("[data-city-field]").hidden = citySelect.disabled = choice.length < 2;
-      $("[data-name-field]").hidden = !event;
-      nameInput.disabled = !event;
       $("[data-news-field]").hidden = !event;
       newsInput.checked = false;
       $("[data-news]").textContent = `Keep me posted about other OneAIM programs and events${el.dataset.newsCity ? " in my city" : ""}`;
-      submit.textContent = event ? "Sign me up" : "Tell me";
+      submit.textContent = event ? "Sign me up" : "Keep me posted";
       $("[data-note]").textContent = event
         ? "Free to cancel anytime. Without the box ticked, we use your details only for this event."
-        : "One email when it opens, nothing else. First we send you a link to confirm your address.";
+        : "First we send you a link to confirm your address. Unsubscribe anytime with the link in every email.";
       error.hidden = done.hidden = true;
       form.hidden = false;
       if (!dialog.open) dialog.showModal();
-      (event ? nameInput : choice.length > 1 ? citySelect : emailInput).focus();
+      (choice.length > 1 ? citySelect : nameInput).focus();
     };
 
     document.addEventListener("click", e => {
@@ -126,11 +126,11 @@ import { cities } from "../data/cityData";
     form.addEventListener("submit", async e => {
       e.preventDefault();
       if (!trigger) return;
-      const { signupEvent, alertCity, alertProgram } = trigger.dataset;
+      const { signupEvent, alertCity } = trigger.dataset;
       const email = emailInput.value.trim();
       const [fn, body] = signupEvent
         ? ["sign_up_for_event", { p_event: signupEvent, p_name: nameInput.value, p_email: email, p_news: newsInput.checked }]
-        : ["request_round_alert", { p_location: alertCity ?? citySelect.value, p_program: alertProgram || null, p_email: email }];
+        : ["subscribe_city_updates", { p_location: alertCity ?? citySelect.value, p_name: nameInput.value, p_email: email }];
       submit.disabled = true;
       error.hidden = true;
       try {
@@ -143,7 +143,7 @@ import { cities } from "../data/cityData";
         $("[data-done-title]").textContent = signupEvent ? "You're in!" : "Almost done";
         $("[data-done-text]").textContent = signupEvent
           ? `We're sending a confirmation to ${email}. You can also cancel there if something comes up.${newsInput.checked ? " To hear about other programs and events, please click the link in it." : ""}`
-          : `We're sending an email to ${email}. Please click the link in it, then you're on the list.`;
+          : `Please check ${email}: if you're not on the list yet, we've sent you a link to confirm. After the click you're on the list.`;
         form.hidden = true;
         done.hidden = false;
         done.focus();

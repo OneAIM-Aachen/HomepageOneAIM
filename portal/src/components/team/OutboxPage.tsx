@@ -79,7 +79,7 @@ function outContent(s: State, m: SentEmail): { subject: string; body: string } {
 }
 
 const kindLabel = (m: SentEmail) => (
-  m.type === "reply" ? "Team email" : m.type === "event_signup" ? "Event sign-up" : m.type === "round_alert" ? "“Tell me when it opens”" : TEMPLATE_LABEL[m.type]);
+  m.type === "reply" ? "Team email" : m.type === "event_signup" ? "Event sign-up" : m.type === "round_alert" ? "City updates" : TEMPLATE_LABEL[m.type]);
 
 function linkify(text: string) {
   return text.split(/(https?:\/\/\S+)/g).map((part, i) => (i % 2 ? <a href={part} target="_blank" rel="noopener">{part}</a> : part));

@@ -409,13 +409,13 @@ const boxView = showNext
         >Apply for AIM Connect →</a>
       )}
       {!applicationsOpen && citySlug && (
-        <button type="button" class="cpp__apply" data-alert-city={citySlug} data-alert-program="aim-connect" data-title={`AIM Connect in ${city}`}>Tell me when applications open</button>
+        <button type="button" class="cpp__apply" data-alert-city={citySlug} data-title={`AIM Connect in ${city}`}>Tell me when applications open</button>
       )}
     </div>
     )}
 
     {!showNext && !currentView && (
-      <button type="button" class="cpp__apply" data-alert-city={citySlug} data-alert-program="aim-connect" data-title={`AIM Connect in ${city}`}>Tell me when applications open</button>
+      <button type="button" class="cpp__apply" data-alert-city={citySlug} data-title={`AIM Connect in ${city}`}>Tell me when applications open</button>
     )}
 
     <!-- Library of past batches -->
@@ -493,7 +493,7 @@ const boxView = showNext
           <ul class="cpp__facts">{roundFacts(codeRound).map(f => <li>{f}</li>)}</ul>
           {getStatus(codeRound) === "open"
             ? <a class="cpp__btn" href={codeRound.applyUrl}>Apply now →</a>
-            : <button type="button" class="cpp__btn" data-alert-city={citySlug} data-alert-program="aim-code" data-title={`AIM Code in ${city}`}>Tell me when it opens</button>}
+            : <button type="button" class="cpp__btn" data-alert-city={citySlug} data-title={`AIM Code in ${city}`}>Tell me when it opens</button>}
           <a class="cpp__btn cpp__btn--outline" href="/programs/aim-code">About AIM Code →</a>
         </div>
       ) : codeComingSoon ? (
@@ -504,7 +504,7 @@ const boxView = showNext
             will be announced here as soon as they are set. Until then, have a look at
             what the courses are about.
           </p>
-          <button type="button" class="cpp__btn" data-alert-city={citySlug} data-alert-program="aim-code" data-title={`AIM Code in ${city}`}>Tell me when it opens</button>
+          <button type="button" class="cpp__btn" data-alert-city={citySlug} data-title={`AIM Code in ${city}`}>Tell me when it opens</button>
           <a class="cpp__btn cpp__btn--outline" href="/programs/aim-code">About AIM Code →</a>
         </div>
       ) : (
@@ -513,7 +513,7 @@ const boxView = showNext
             <p class="cpp__recap-label">Last semester ({codeRecap.term})</p>
             <p>{codeRecap.text}</p>
           </div>
-          <button type="button" class="cpp__btn" data-alert-city={citySlug} data-alert-program="aim-code" data-title={`AIM Code in ${city}`}>Tell me when it opens</button>
+          <button type="button" class="cpp__btn" data-alert-city={citySlug} data-title={`AIM Code in ${city}`}>Tell me when it opens</button>
         </>
       )}
     </div>
@@ -540,7 +540,7 @@ const boxView = showNext
             <ul class="cpp__facts">{roundFacts(innovateRound).map(f => <li>{f}</li>)}</ul>
             {getStatus(innovateRound) === "open"
               ? <a class="cpp__btn" href={innovateRound.applyUrl}>Apply now →</a>
-              : <button type="button" class="cpp__btn" data-alert-city={citySlug} data-alert-program="aim-innovate" data-title={`AIM Innovate in ${city}`}>Tell me when it opens</button>}
+              : <button type="button" class="cpp__btn" data-alert-city={citySlug} data-title={`AIM Innovate in ${city}`}>Tell me when it opens</button>}
             <a class="cpp__btn cpp__btn--outline" href="/programs/aim-innovate">About the Impact Hub →</a>
           </div>
         ) : (
@@ -551,7 +551,7 @@ const boxView = showNext
               the application will be announced here as soon as they are set.
               Until then, have a look at what the program is about.
             </p>
-            <button type="button" class="cpp__btn" data-alert-city={citySlug} data-alert-program="aim-innovate" data-title={`AIM Innovate in ${city}`}>Tell me when it opens</button>
+            <button type="button" class="cpp__btn" data-alert-city={citySlug} data-title={`AIM Innovate in ${city}`}>Tell me when it opens</button>
             <a class="cpp__btn cpp__btn--outline" href="/programs/aim-innovate">About the Impact Hub →</a>
           </div>
         )}

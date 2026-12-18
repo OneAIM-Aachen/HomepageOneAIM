@@ -28,7 +28,7 @@ const programs = [
   ...getUpcomingApplications().map(r => ({
     city: getCityName(r.city), title: getProgramName(r), date: `opens ${short(r.opensAt)}`,
     info: getProgramInfoHref(r.city, r.program), action: "Tell me", attrs: {
-      href: getProgramInfoHref(r.city, r.program), "data-alert-city": r.city, "data-alert-program": r.program,
+      href: getProgramInfoHref(r.city, r.program), "data-alert-city": r.city,
       "data-title": `${getProgramName(r)} in ${getCityName(r.city)}`,
     },
   })),

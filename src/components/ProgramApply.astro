@@ -22,7 +22,6 @@ const closed = cities.filter(c =>
   && (program !== "aim-code" || c.showCode !== false));
 const alert = {
   "data-alert-cities": closed.map(c => c.slug).join(" "),
-  "data-alert-program": program,
   "data-title": getProgram(program)?.name,
 };
 ---

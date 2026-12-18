@@ -4,7 +4,7 @@
 // other members of the network.
 import { useEffect, useState } from "preact/hooks";
 import { fetchFormOptions } from "../../lib/store";
-import { fetchMyApplications, requestEmailChange, updateMe, uploadMemberPhoto, type Member, type MyApplication } from "../../lib/members";
+import { fetchMyApplications, fetchMyCityUpdates, requestEmailChange, setMyCityUpdate, updateMe, uploadMemberPhoto, type CityUpdate, type Member, type MyApplication } from "../../lib/members";
 import { DEGREE_OPTIONS, fmtDate } from "../../lib/fields";
 import type { FormOptions } from "../../lib/types";
 import { ProfileDrawer } from "../network/Profile";
@@ -104,6 +104,8 @@ function Me({ me, reload }: { me: Member; reload: () => void }) {
         </div>
       </section>
 
+      <CityUpdates />
+
       <MyApplications />
 
       {changeEmail && me.email && <ChangeEmailDialog mode="self" current={me.email} name={me.name} submit={requestEmailChange} onClose={() => setChangeEmail(false)} />}
@@ -119,6 +121,28 @@ const APP_STATUS: Record<MyApplication["status"], [string, string]> = {
   rejected:  ["Not accepted", "chip--gray"],
   withdrawn: ["Withdrawn", "chip--gray"],
 };
+
+/** "Keep me posted": emails when applications open and about new events, per city. Saved at once. */
+function CityUpdates() {
+  const [list, setList] = useState<CityUpdate[] | null>(null);
+  useEffect(() => { fetchMyCityUpdates().then(setList).catch(() => setList([])); }, []);
+  if (!list?.length) return null;
+  const toggle = (c: CityUpdate, on: boolean) => act(async () => {
+    await setMyCityUpdate(c.locationId, on);
+    setList(l => l!.map(x => (x.locationId === c.locationId ? { ...x, subscribed: on } : x)));
+  }, on ? `You'll hear from OneAIM ${c.name}` : `No more emails from OneAIM ${c.name}`);
+  return (
+    <section class="card stack-s">
+      <div class="row row--between"><h2 style="font-size:1.15rem">Keep me posted</h2><span class="muted small">Only you see this</span></div>
+      <p class="muted small">Emails when applications open and about upcoming events in these cities. You can unsubscribe here or in every email.</p>
+      <div class="row" style="gap:8px 20px">
+        {list.map(c => (
+          <label class="check"><input type="checkbox" checked={c.subscribed} onChange={e => toggle(c, e.currentTarget.checked)} /><span>{c.name}</span></label>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 /** Your applications to OneAIM programs and events; only you see this. */
 function MyApplications() {
