@@ -629,7 +629,7 @@ const USUAL_DATES: ProgramDate[] = [
   { title: "Summit", text: "The closing event: final pitches in front of partners and guests." },
 ];
 type PreviewMini = { label?: string; session?: string; name: string; detail: string; logo: string | null; wide: boolean };
-type PreviewRow = { date: string; title: string; text: string; accent: boolean; hollow?: boolean; intro?: string; partners: PreviewMini[] };
+type PreviewRow = { date: string; title: string; text: string; accent: boolean; hollow?: boolean; partners: PreviewMini[] };
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" }).replace("Sept", "Sep");
 function previewDate(p: ProgramDate) {
   if (!p.from) return p.when || "TBA";
@@ -637,7 +637,7 @@ function previewDate(p: ProgramDate) {
   const a = new Date(p.from), b = new Date(p.to);
   return a.getMonth() === b.getMonth() ? `${a.getDate()}–${shortDate(p.to)}` : `${shortDate(p.from)}–${shortDate(p.to)}`;
 }
-function previewRows(dates: ProgramDate[], list: LiveRow[], byWeek: boolean): PreviewRow[] {
+function previewRows(dates: ProgramDate[], list: LiveRow[]): PreviewRow[] {
   const row = (p: ProgramDate): PreviewRow => ({ date: previewDate(p), title: p.title, text: [p.from && p.when && `${p.when}.`, p.text].filter(Boolean).join(" "), accent: /makeathon|summit|final/i.test(p.title), partners: [] });
   const mini = (p: LiveRow, rowTitle?: string): PreviewMini => ({
     label: p.label || undefined, session: p.session && p.session !== rowTitle ? p.session : undefined, name: p.name,
@@ -648,7 +648,7 @@ function previewRows(dates: ProgramDate[], list: LiveRow[], byWeek: boolean): Pr
   const weeks = new Map<string, LiveRow[]>();
   for (const p of list.filter(x => x.name.trim() || x.session.trim())) {
     let i = rows.findIndex(x => x.title === p.program_date || x.title === p.session);
-    if (i < 0 && byWeek && p.category === "visit" && p.label) {
+    if (i < 0 && p.category === "visit" && p.label) {
       if (!weeks.has(p.label)) weeks.set(p.label, []);
       weeks.get(p.label)!.push(p);
       continue;
@@ -660,8 +660,7 @@ function previewRows(dates: ProgramDate[], list: LiveRow[], byWeek: boolean): Pr
       if (i < 0) { i = rows.length ? 1 : 0; rows.splice(i, 0, row(USUAL_DATES[1]!)); }
     }
     if (!rows[i]) continue;
-    rows[i]!.partners.push({ ...mini(p, rows[i]!.title), ...(byWeek ? {} : { label: undefined }) });
-    if (!byWeek && p.category === "visit") rows[i]!.intro = "Partners include, but are not limited to:";
+    rows[i]!.partners.push(mini(p, rows[i]!.title));
   }
   if (weeks.size) {
     const week = [...weeks].map(([label, ps]): PreviewRow => {
@@ -676,7 +675,7 @@ function previewRows(dates: ProgramDate[], list: LiveRow[], byWeek: boolean): Pr
 export type Round = WebsiteData["batches"][number];
 const VIEWS = [
   { id: "next", label: "Upcoming", caption: "The upcoming batch", help: "From publishing until the kickoff: application steps and program dates, the partners already on board in a box below." },
-  { id: "current", label: "Current", caption: "The current batch", help: "From the kickoff until the last program date (only while no newer application is published). All partners together, without weeks." },
+  { id: "current", label: "Current", caption: "The current batch", help: "From the kickoff until the last program date (only while no newer application is published): program dates, the partners in a box below." },
   { id: "past", label: "Recap", caption: "How the last batch went", help: "After the last program date: the batch in the library of past batches." },
 ] as const;
 function TimelinePreview({ round, term, rows }: { round?: Round; term: string; rows: LiveRow[] }) {
@@ -689,8 +688,8 @@ function TimelinePreview({ round, term, rows }: { round?: Round; term: string; r
     { date: round?.interviews_from && round.interviews_to ? previewDate({ title: "", from: round.interviews_from, to: round.interviews_to }) : "TBA", title: "Interviews", text: "Short personal conversations. We want to get to know you, not grill you.", accent: false, hollow: true, partners: [] },
     { date: d(round?.decision_by), title: "Final decision", text: "You hear back from us and the cohort is complete.", accent: false, hollow: true, partners: [] },
   ];
-  // Upcoming: the timeline without partners, the partners on board in a box below it
-  const timeline = view === "next" ? [...steps, ...previewRows(schedule, [], false)] : previewRows(schedule, rows, view === "past");
+  // Upcoming / Current: the timeline without partners, the partners on board in a box below it; Recap: partners in the timeline
+  const timeline = [...(view === "next" ? steps : []), ...previewRows(schedule, view === "past" ? rows : [])];
   const onBoard = rows.filter(x => x.name.trim());
   const v = VIEWS.find(x => x.id === view)!;
   return (
@@ -709,7 +708,6 @@ function TimelinePreview({ round, term, rows }: { round?: Round; term: string; r
             <div class="tl-row__body">
               <h4>{r.title}</h4>
               {r.text && <p>{r.text}</p>}
-              {r.intro && r.partners.length > 0 && <p class="muted small" style="font-style:italic">{r.intro}</p>}
               {r.partners.map(p => (
                 <div class="tl-mini">
                   {r.partners.some(x => x.logo) && <span class={`tl-mini__logo ${p.wide ? "is-wide" : ""} ${p.logo ? "" : "is-empty"}`}>{p.logo && <img src={imageUrl(p.logo)} alt="" />}</span>}
@@ -724,9 +722,9 @@ function TimelinePreview({ round, term, rows }: { round?: Round; term: string; r
           </div>
         ))}
       </div>
-      {view === "next" && onBoard.length > 0 && (
+      {view !== "past" && onBoard.length > 0 && (
         <div class="tl-board">
-          <span class="overline">Already on board for the upcoming batch</span>
+          <span class="overline">{view === "next" ? "Already on board for the upcoming batch" : "On board for the current batch"}</span>
           <span class="small">Partners include, but are not limited to, the following. More will join over the semester.</span>
           {onBoard.map(p => (
             <div class="tl-board__row">

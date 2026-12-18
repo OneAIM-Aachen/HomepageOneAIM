@@ -157,16 +157,15 @@ const showFee = (citySlug ? Boolean(cityData[citySlug]?.connectShowFee) : true) 
 
 /** Program dates as timeline rows with their partners: at their exact program date if they have one,
  *  otherwise by part of the semester (Kickoff, semester visits, Makeathon/Summit). Semester visits with
- *  a date/week ("Week 3") get their own entry per week, with all partners of that week together –
- *  only in the recap; in the current batch all partners are listed together under the partner visits. */
-const PARTNERS_INTRO = "Partners include, but are not limited to:";
-function withPartners(dates: ProgramDate[], list: BatchPartner[], byWeek = true): TimelineRow[] {
+ *  a date/week ("Week 3") get their own entry per week, with all partners of that week together.
+ *  Only for the recap: the upcoming and current batch show their partners in a box below the timeline. */
+function withPartners(dates: ProgramDate[], list: BatchPartner[]): TimelineRow[] {
   const rows = dates.map(p => ({ ...programRow(p), partners: [] as NonNullable<TimelineRow["partners"]> }));
   const last = (re: RegExp) => rows.reduce((n, x, i) => (re.test(x.title) ? i : n), -1);
   const weeks = new Map<string, BatchPartner[]>();
   for (const p of list) {
     let i = rows.findIndex(x => x.title === p.date || x.title === p.session);
-    if (i < 0 && byWeek && p.category === "visit" && p.label) {   // grouped by week below
+    if (i < 0 && p.category === "visit" && p.label) {   // grouped by week below
       if (!weeks.has(p.label)) weeks.set(p.label, []);
       weeks.get(p.label)!.push(p);
       continue;
@@ -181,8 +180,7 @@ function withPartners(dates: ProgramDate[], list: BatchPartner[], byWeek = true)
       }
     }
     if (!rows[i]) continue;
-    rows[i]!.partners!.push({ ...miniPartner(p, rows[i]!.title), ...(byWeek ? {} : { label: undefined }) });
-    if (!byWeek && p.category === "visit") rows[i]!.partnersIntro = PARTNERS_INTRO;
+    rows[i]!.partners!.push(miniPartner(p, rows[i]!.title));
   }
   if (weeks.size) {
     // One entry per week, in the order of the list, after the kickoff (or the general visits entry)
@@ -233,8 +231,8 @@ const pastViews = [...finished, ...examples].map(r => ({
 const pastLabel = examples.length ? "Example program" : finished.length > 1 ? "How the last batches went" : "How the last batch went";
 const pastNote  = examples.length && citySlug ? cityData[citySlug]?.connectExampleNote : undefined;
 
-// Current batch: all partners together under the partner visits, no separate weeks
-const currentView = running && !showNext && { caption: `The current batch (${getTermLabel(running)})`, rows: withPartners(running.schedule ?? [], partnersOf(running.city, getTermId(running)), false) };
+// Current batch: like the upcoming batch – the timeline without partners, the partners in the box below
+const currentView = running && !showNext && { caption: `The current batch (${getTermLabel(running)})`, rows: withPartners(running.schedule ?? [], []) };
 const tabs = [
   ...(showNext ? [{ key: "next", label: "Upcoming batch", short: "Upcoming" }] : []),
   ...(currentView ? [{ key: "current", label: "Current batch", short: "Current" }] : []),
@@ -248,6 +246,12 @@ const upcomingRows: TimelineRow[] = [
   ...applicationSteps,
   ...withPartners(programDates, []),
 ];
+// Upcoming or current batch (never both): partners in the "on board" box below the timeline
+const boxView = showNext
+  ? { key: "next", caption: upcomingLabel, rows: upcomingRows, partners: securedPartners, title: "Already on board for the upcoming batch" }
+  : currentView
+  ? { key: "current", caption: currentView.caption, rows: currentView.rows, partners: partnersOf(running!.city, getTermId(running!)).filter(p => p.name.trim()), title: "On board for the current batch" }
+  : undefined;
 ---
 
 <section class="cpp" id="programs" aria-labelledby="cpp-heading">
@@ -323,13 +327,13 @@ const upcomingRows: TimelineRow[] = [
       )}
     </div>
 
-    <!-- Upcoming batch -->
-    {showNext && (
-    <div data-tlview="next" hidden={firstTab !== "next"}>
-      <p class="cpp__tl-caption">{upcomingLabel}</p>
+    <!-- Upcoming / current batch: timeline, (fee,) partners on board in a box, Apply / alert -->
+    {boxView && (
+    <div data-tlview={boxView.key} hidden={firstTab !== boxView.key}>
+      <p class="cpp__tl-caption">{boxView.caption}</p>
       <div class="cpp__next">
         <div class="cpp__tl">
-          {upcomingRows.map(row => <BatchRow row={row} />)}
+          {boxView.rows.map(row => <BatchRow row={row} />)}
         </div>
         {showFee && (
           <aside class="cpp__fee">
@@ -341,16 +345,16 @@ const upcomingRows: TimelineRow[] = [
         )}
       </div>
 
-      {securedPartners.length > 0 && (
+      {boxView.partners.length > 0 && (
       <div class="cpp__secured">
         <div class="cpp__secured-head">
-          <p class="cpp__label">Already on board for the upcoming batch</p>
+          <p class="cpp__label">{boxView.title}</p>
           <p class="cpp__secured-note">Partners include, but are not limited to, the following. More will join over the semester.</p>
         </div>
 
         <div class="cpp__secured-split">
           <div class="cpp__prows">
-            {securedPartners.map((p, i) => (
+            {boxView.partners.map((p, i) => (
               <button
                 type="button"
                 class={`cpp__prow ${i === 0 ? "is-active" : ""}`}
@@ -365,7 +369,7 @@ const upcomingRows: TimelineRow[] = [
             ))}
           </div>
 
-          {securedPartners.map((p, i) => (
+          {boxView.partners.map((p, i) => (
             <div class="cpp__pdetail" data-ptcard={String(i)} hidden={i !== 0}>
               {p.logo && (
                 <span class={`cpp__pdetail-logo ${p.wide ? "cpp__pdetail-logo--wide" : ""}`}>
@@ -389,19 +393,6 @@ const upcomingRows: TimelineRow[] = [
         >Apply for AIM Connect →</a>
       )}
       {!applicationsOpen && citySlug && (
-        <button type="button" class="cpp__apply" data-alert-city={citySlug} data-alert-program="aim-connect" data-title={`AIM Connect in ${city}`}>Tell me when applications open</button>
-      )}
-    </div>
-    )}
-
-    <!-- Current batch: the partners are part of the timeline -->
-    {currentView && (
-    <div data-tlview="current" hidden={firstTab !== "current"}>
-      <p class="cpp__tl-caption">{currentView.caption}</p>
-      <div class="cpp__next">
-        <div class="cpp__tl">{currentView.rows.map(row => <BatchRow row={row} />)}</div>
-      </div>
-      {!showNext && (
         <button type="button" class="cpp__apply" data-alert-city={citySlug} data-alert-program="aim-connect" data-title={`AIM Connect in ${city}`}>Tell me when applications open</button>
       )}
     </div>

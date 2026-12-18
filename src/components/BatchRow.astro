@@ -10,8 +10,6 @@ export interface TimelineRow {
   /** "hollow" = application step, "filled" = date, "accent" = highlight */
   dot?: "hollow" | "filled" | "accent";
   /** `wide` = rectangular tile for logos that are a word */
-  /** Line above the partners (current batch: the list is not final) */
-  partnersIntro?: string;
   partners?: { label?: string; session?: string; name: string; detail?: string; logo?: string; wide?: boolean }[];
 }
 
@@ -31,7 +29,6 @@ const anyLogo = row.partners?.some(p => p.logo);
     <p>{row.text}</p>
     {row.partners && row.partners.length > 0 && (
       <div class="cpp__mini-partners">
-        {row.partnersIntro && <p class="cpp__mini-intro">{row.partnersIntro}</p>}
         {row.partners.map(p => (
           <div class="cpp__mini">
             {anyLogo && (p.logo
@@ -86,7 +83,6 @@ const anyLogo = row.partners?.some(p => p.logo);
 
   /* Partner miniatures in the recap */
   .cpp__mini-partners { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
-  .cpp__mini-partners .cpp__mini-intro { font-size: 13px; font-style: italic; color: var(--color-text-muted, #5B6478); margin: 0; }
   .cpp__mini { display: flex; align-items: center; gap: 10px; }
 
   /* Every logo tile has the same size (square logos centered), so the texts line up */
