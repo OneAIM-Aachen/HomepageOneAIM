@@ -200,3 +200,22 @@ export async function fetchMyCityUpdates(): Promise<CityUpdate[]> {
 export async function setMyCityUpdate(locationId: string, on: boolean) {
   check(await supabase.rpc("set_my_city_update", { p_location: locationId, p_on: on }));
 }
+
+/** Application form: do this email and name belong to a profile with a login? (Nothing is revealed without the matching name.) */
+export async function hasAccount(email: string, name: string): Promise<boolean> {
+  const { data } = await supabase.rpc("apply_account_hint", { p_email: email, p_name: name });
+  return data === true;
+}
+
+/** The signed-in person's saved details, to prefill an application (null when not signed in) */
+export type ApplyProfile = {
+  name: string; firstName?: string; lastName?: string; email: string; phone?: string; linkedin?: string;
+  universities: string[]; studyPrograms: string[]; companies: unknown[]; researchGroups: unknown[]; publications: unknown[];
+  semester?: string; degree?: string;
+};
+export async function fetchApplyProfile(): Promise<ApplyProfile | null> {
+  const { data: session } = await supabase.auth.getSession();
+  if (!session.session) return null;
+  const { data } = await supabase.rpc("my_apply_profile");
+  return (data as ApplyProfile | null) ?? null;
+}

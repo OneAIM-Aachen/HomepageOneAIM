@@ -1,5 +1,6 @@
 // Renders an application form from its field list. Used on one-aim.org/apply
 // and as a preview in the team area.
+import type { ComponentChildren } from "preact";
 import { useRef, useState } from "preact/hooks";
 import { DateInput } from "../ui/DateInput";
 import { EmailInput, PhoneInput } from "../ui/ContactInputs";
@@ -16,7 +17,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function words(s: string) { return s.trim() ? s.trim().split(/\s+/).length : 0; }
 
-export function FormRenderer({ fields, preview, onSubmit, submitLabel = "Submit application", options, consent: askConsent = true }: {
+export function FormRenderer({ fields, preview, onSubmit, submitLabel = "Submit application", options, consent: askConsent = true, initial, locked = [], afterEmail }: {
   fields: FieldT[];
   preview?: boolean;
   /** Data storage consent at the end (application forms); off for feedback forms */
@@ -26,8 +27,14 @@ export function FormRenderer({ fields, preview, onSubmit, submitLabel = "Submit 
   /** Returns an error text to show, or nothing on success. Gets the chosen files for upload. */
   onSubmit?: (answers: Record<string, Answer>, files: Record<string, File>) => Promise<string | null | void> | string | null | void;
   submitLabel?: string;
+  /** Prefilled answers (signed in with the OneAIM profile) */
+  initial?: Record<string, Answer>;
+  /** Field kinds shown but not editable (name and email when signed in) */
+  locked?: FieldT["kind"][];
+  /** Shown right below the email field, e.g. "Sign in with your OneAIM profile" */
+  afterEmail?: (answers: Record<string, Answer>) => ComponentChildren;
 }) {
-  const [answers, setAnswers] = useState<Record<string, Answer>>({});
+  const [answers, setAnswers] = useState<Record<string, Answer>>(initial ?? {});
   const [files, setFiles] = useState<Record<string, File>>({});
   const [consent, setConsent] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -112,6 +119,7 @@ export function FormRenderer({ fields, preview, onSubmit, submitLabel = "Submit 
   const input = (f: FieldT) => {
     const v = answers[f.id];
     const invalid = errors[f.id] ? "input--invalid" : "";
+    if (locked.includes(f.kind)) return <input class="input" value={String(v ?? "")} disabled />;
     switch (f.kind) {
       case "longText":
         return (
@@ -256,7 +264,8 @@ export function FormRenderer({ fields, preview, onSubmit, submitLabel = "Submit 
         // First and last name next to each other
         if (f.kind === "lastName" && fields[i - 1]?.kind === "firstName") return null;
         const last = f.kind === "firstName" && fields[i + 1]?.kind === "lastName" ? fields[i + 1] : undefined;
-        return last ? <div class="grid-2 name-row">{show(f)}{show(last)}</div> : show(f);
+        const row = last ? <div class="grid-2 name-row">{show(f)}{show(last)}</div> : show(f);
+        return f.kind === "email" && afterEmail ? <>{row}{afterEmail(answers)}</> : row;
       })}
       {askConsent && <div class="consent">
         <label class="check">

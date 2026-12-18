@@ -9,6 +9,8 @@ import {
 } from "../../lib/store";
 import { appTitle, fmtDate, fmtSlot, firstName, formatFee, isTba, programDateLabel } from "../../lib/fields";
 import { FormRenderer } from "./FormRenderer";
+import { fetchApplyProfile, hasAccount, memberLogin, memberLogout, requestMemberLink, type ApplyProfile } from "../../lib/members";
+import type { Answer, Field as FieldT } from "../../lib/types";
 import { useParam } from "../ui/Ui";
 import { IconCalendar } from "../ui/Icons";
 import { areaHref } from "../../lib/areas";
@@ -166,6 +168,9 @@ export function ApplyForm() {
   const [done, setDone] = useState<string | null>(null);
   const [options, setOptions] = useState<FormOptions>({ universities: [], studyPrograms: [], companies: [] });
   useEffect(() => { fetchFormOptions().then(setOptions); }, []);
+  // Signed in with the OneAIM profile: answers prefilled, name and email fixed
+  const [profile, setProfile] = useState<ApplyProfile | null>(null);
+  useEffect(() => { fetchApplyProfile().then(setProfile).catch(() => undefined); }, []);
 
   if (error) return <Frame><div class="empty">Could not load this application. Please try again later.</div></Frame>;
   if (!apps) return <Frame><Loading /></Frame>;
@@ -214,7 +219,19 @@ export function ApplyForm() {
                   Fields marked <span style="color:var(--color-accent-pink)">*</span> are required.
                 </p>
               </div>
-              <FormRenderer fields={app.fields} options={options} submitLabel={app.pipeline === "instant" ? "Register" : "Submit application"}
+              {profile && (
+                <div class="team-note">
+                  <div style="flex:1;min-width:0">
+                    <span class="overline">Signed in as {profile.name}</span>
+                    <p class="small">Your saved details are filled in. Please check them and update anything that changed; this also updates your profile.</p>
+                  </div>
+                  <button type="button" class="btn btn--ghost btn--sm" onClick={async () => { await memberLogout(); setProfile(null); }}>Sign out</button>
+                </div>
+              )}
+              <FormRenderer key={profile?.email ?? "guest"} fields={app.fields} options={options} submitLabel={app.pipeline === "instant" ? "Register" : "Submit application"}
+                initial={profile ? profileAnswers(app.fields, profile) : undefined}
+                locked={profile ? ["firstName", "lastName", "name", "email"] : []}
+                afterEmail={profile ? undefined : answers => <AccountHint fields={app.fields} answers={answers} onSignedIn={setProfile} />}
                 onSubmit={async (answers, files) => {
                   const err = await submitApplication(app, answers, files, true);
                   if (err) return err;
@@ -230,6 +247,58 @@ export function ApplyForm() {
         </div>
       </div>
     </Frame>
+  );
+}
+
+/** The saved profile as answers for this form's profile fields */
+function profileAnswers(fields: FieldT[], p: ApplyProfile): Record<string, Answer> {
+  const value: Partial<Record<FieldT["kind"], unknown>> = {
+    firstName: p.firstName, lastName: p.lastName, name: p.name, email: p.email, phone: p.phone, linkedin: p.linkedin,
+    university: p.universities, studyProgram: p.studyPrograms, company: p.companies, researchGroup: p.researchGroups,
+    publications: p.publications, semester: p.semester, degree: p.degree,
+  };
+  const out: Record<string, Answer> = {};
+  for (const f of fields) {
+    const v = value[f.kind];
+    if (v !== undefined && v !== null && v !== "" && !(Array.isArray(v) && !v.length)) out[f.id] = v as Answer;
+  }
+  return out;
+}
+
+/** Below the email field: email + name belong to a OneAIM profile with a login → offer to sign in */
+function AccountHint({ fields, answers, onSignedIn }: { fields: FieldT[]; answers: Record<string, Answer>; onSignedIn: (p: ApplyProfile) => void }) {
+  const val = (k: FieldT["kind"]) => { const f = fields.find(x => x.kind === k); return f ? String(answers[f.id] ?? "").trim() : ""; };
+  const email = val("email");
+  const name = val("name") || [val("firstName"), val("lastName")].filter(Boolean).join(" ");
+  const [match, setMatch] = useState(false);
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  useEffect(() => {
+    setMatch(false);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || name.length < 2) return;
+    const t = setTimeout(() => hasAccount(email, name).then(setMatch), 600);
+    return () => clearTimeout(t);
+  }, [email, name]);
+  if (!match) return null;
+  const signIn = async () => {
+    setBusy(true); setMsg("");
+    try { await memberLogin(email, password); const p = await fetchApplyProfile(); if (p) onSignedIn(p); }
+    catch (e) { setMsg((e as Error).message); }
+    setBusy(false);
+  };
+  return (
+    <div class="card card--tint stack-s">
+      <strong>You already have a OneAIM profile</strong>
+      <span class="small muted">Sign in to apply with your saved details. Or just continue without signing in.</span>
+      <div class="row" style="gap:8px">
+        <input class="input" type="password" autocomplete="current-password" placeholder="Password" style="flex:1;min-width:180px" value={password}
+          onInput={e => setPassword(e.currentTarget.value)} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); signIn(); } }} />
+        <button type="button" class="btn btn--primary btn--sm" disabled={busy || !password} onClick={signIn}>{busy ? "Signing in…" : "Sign in"}</button>
+      </div>
+      <button type="button" class="link-btn small" style="align-self:flex-start" onClick={() => requestMemberLink(email).then(() => setMsg("We've sent you a link to set a new password."), e => setMsg((e as Error).message))}>Forgot password?</button>
+      {msg && <span class="small" role="status">{msg}</span>}
+    </div>
   );
 }
 
