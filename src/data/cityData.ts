@@ -79,11 +79,6 @@ export interface CityData {
    */
   showInnovate?: boolean;
   /**
-   * true = show the participation fee card in the Connect panel (amount and
-   * benefits are defined in the panel). Without the flag the card is omitted.
-   */
-  connectShowFee?: boolean;
-  /**
    * true = AIM Code is still being set up at this location: the Code panel
    * shows a "Coming soon" note instead of the recap and sign-up button.
    * Remove once the first course is fixed.
@@ -217,7 +212,6 @@ export const cityData: Record<CitySlug, CityData> = {
         ],
       },
     ],
-    connectShowFee: true,
     universities: "RWTH Aachen",
     foundedYear:  2025,
     story:

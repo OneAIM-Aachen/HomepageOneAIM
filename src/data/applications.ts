@@ -66,6 +66,8 @@ export interface Application {
   spots?: number;
   /** The city's own text about the round (team area → Applications → intro) */
   intro?: string;
+  /** Participation fee as entered in the team area, e.g. "50 EUR" */
+  fee?: string;
 
   /** Application link – required at the latest once the round is open */
   applyUrl?: string;
@@ -309,6 +311,7 @@ function fromDatabase(r: any): Application | undefined {
     schedule: r.schedule ?? [],
     spots: r.spots ?? undefined,
     intro: r.intro || undefined,
+    fee: r.fee || undefined,
     applyUrl: `${APPLY_URL}/form?a=${encodeURIComponent(r.slug)}`,
   };
 }

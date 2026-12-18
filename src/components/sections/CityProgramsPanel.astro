@@ -33,7 +33,8 @@ interface Props {
   citySlug?: CitySlug;
   contactHref?: string;
   applyHref?: string;
-  fee?: { amount: string; note: string; includes: string[] };
+  /** Text of the fee card; the amount comes from the application (team area → Setup → Spots & fee) */
+  fee?: { note: string; includes: string[] };
   codeRecap?: { term: string; text: string };
 }
 
@@ -52,7 +53,6 @@ const {
   applyHref,
 
   fee = {
-    amount: "50 €",
     note: "Participation fee, due only after a positive interview and your invitation to the batch.",
     includes: [
       "Accommodation for 2 nights in Berlin",
@@ -151,9 +151,18 @@ const connectImageAlt = citySlug ? cityData[citySlug]?.connectImageAlt : "";
 const applicationsOpen  = round ? getStatus(round) === "open" : false;
 const resolvedApplyHref = applyHref ?? round?.applyUrl ?? contactHref;
 
-// Show the participation fee card? (cityData.ts → connectShowFee)
-// Only while applications are open – it is only relevant to applicants.
-const showFee = (citySlug ? Boolean(cityData[citySlug]?.connectShowFee) : true) && applicationsOpen;
+// Participation fee card: only while applications are open (it is only relevant to applicants)
+// and only if the application has a fee (team area → Setup → Spots & fee)
+function feeLabel(f?: string): string | undefined {
+  const amount = f?.match(/\d+(?:[.,]\d{1,2})?/)?.[0]?.replace(",", ".");
+  const n = Number(amount);
+  if (!f || !amount || !n) return undefined;   // no fee or 0 (free): no card
+  const currency = f.match(/\b[A-Z]{3}\b/)?.[0];
+  try { return currency ? new Intl.NumberFormat("en-GB", { style: "currency", currency, minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(n) : f; }
+  catch { return f; }
+}
+const feeAmount = applicationsOpen ? feeLabel(round?.fee) : undefined;
+const showFee = !!feeAmount;
 
 /** Program dates as timeline rows with their partners: at their exact program date if they have one,
  *  otherwise by part of the semester (Kickoff, semester visits, Makeathon/Summit). Semester visits with
@@ -337,7 +346,7 @@ const boxView = showNext
         </div>
         {showFee && (
           <aside class="cpp__fee">
-            <p class="cpp__fee-amount">{fee.amount}</p>
+            <p class="cpp__fee-amount">{feeAmount}</p>
             <p class="cpp__fee-note">{fee.note}</p>
             <p class="cpp__fee-included">Included:</p>
             <ul>{fee.includes.map(i => <li>{i}</li>)}</ul>

@@ -609,7 +609,7 @@ function Setup({ app, hasSubs }: { app: Application; hasSubs: boolean }) {
           </div>
           <CityProgramPartners location={app.tags.location} semester={app.tags.semester} round={{
             schedule: d.schedule, opens_at: d.dates.opensAt || null, deadline: d.dates.deadline || null,
-            interviews_from: d.dates.interviewsFrom ?? null, interviews_to: d.dates.interviewsTo ?? null, decision_by: d.dates.decisionBy ?? null,
+            interviews_from: d.dates.interviewsFrom ?? null, interviews_to: d.dates.interviewsTo ?? null, decision_by: d.dates.decisionBy ?? null, fee: d.fee ?? null,
           }} />
         </section>
       )}

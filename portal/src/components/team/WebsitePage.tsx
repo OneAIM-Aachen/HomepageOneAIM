@@ -9,7 +9,7 @@ import { TextEditor } from "./TextEditor";
 import { act, confirmDialog, Field, Modal, toast } from "../ui/Ui";
 import { IconExternal, IconPlus } from "../ui/Icons";
 import { areaHref } from "../../lib/areas";
-import { fmtDate } from "../../lib/fields";
+import { fmtDate, formatFee, parseFee } from "../../lib/fields";
 import { IMAGE_ACCEPT, imageStatus, imageUrl, moveImages, removeOldImage, uploadImage } from "../../lib/images";
 import {
   deleteEntry, loadWebsite, movePartner, PARTNER_CATEGORIES, removeSignup, saveEntry, setPublished, type PartnerCategory,
@@ -672,7 +672,7 @@ function previewRows(dates: ProgramDate[], list: LiveRow[]): PreviewRow[] {
   }
   return rows;
 }
-export type Round = WebsiteData["batches"][number];
+export type Round = WebsiteData["batches"][number] & { fee?: string | null };
 const VIEWS = [
   { id: "next", label: "Upcoming", caption: "The upcoming batch", help: "From publishing until the kickoff: application steps and program dates, the partners already on board in a box below." },
   { id: "current", label: "Current", caption: "The current batch", help: "From the kickoff until the last program date (only while no newer application is published): program dates, the partners in a box below." },
@@ -691,6 +691,8 @@ function TimelinePreview({ round, term, rows }: { round?: Round; term: string; r
   // Upcoming / Current: the timeline without partners, the partners on board in a box below it; Recap: partners in the timeline
   const timeline = [...(view === "next" ? steps : []), ...previewRows(schedule, view === "past" ? rows : [])];
   const onBoard = rows.filter(x => x.name.trim());
+  // Fee card: only if the application has a fee (0 = free: no card)
+  const fee = Number(parseFee(round?.fee ?? undefined).amount) > 0 ? formatFee(round?.fee ?? undefined) : undefined;
   const v = VIEWS.find(x => x.id === view)!;
   return (
     <aside class="tl-preview card">
@@ -722,6 +724,14 @@ function TimelinePreview({ round, term, rows }: { round?: Round; term: string; r
           </div>
         ))}
       </div>
+      {view === "next" && fee && (
+        <div class="tl-fee">
+          <span class="overline">Fee card <em>(while applications are open)</em></span>
+          <strong class="tl-fee__amount">{fee}</strong>
+          <span class="small"><strong>Participation fee, due only after a positive interview and your invitation to the batch.</strong></span>
+          <span class="small">Included: accommodation for 2 nights in Berlin · all partner visits · all other material costs</span>
+        </div>
+      )}
       {view !== "past" && onBoard.length > 0 && (
         <div class="tl-board">
           <span class="overline">{view === "next" ? "Already on board for the upcoming batch" : "On board for the current batch"}</span>
