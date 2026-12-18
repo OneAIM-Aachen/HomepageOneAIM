@@ -52,9 +52,8 @@ export interface CityData {
   /**
    * Multiple university logos – one white chip each in the hero, in this
    * order. Takes precedence over `universityLogo` (single logo).
-   * large = logo with several lines of text, shown bigger.
    */
-  universityLogos?: { src: string; alt: string; large?: boolean }[];
+  universityLogos?: { src: string; alt: string }[];
   /** Full name of the university – alt text or fallback without a logo */
   university?: string;
   /** Instagram handle, e.g. "@oneaim.munich" */
@@ -303,7 +302,7 @@ export const cityData: Record<CitySlug, CityData> = {
     heroImage:    "/images/cities/heidelberg-hero.jpg",
     heroImageAlt: "Heidelberg with the castle and the Old Bridge in autumn light",
     universityLogos: [
-      { src: "/images/universities/heidelberg-uni.svg", alt: "Heidelberg University", large: true },
+      { src: "/images/universities/heidelberg-uni.svg", alt: "Heidelberg University" },
     ],
     advisor: {
       name: "Prof. Dr. med. Jakob Nikolas Kather, MSc",
