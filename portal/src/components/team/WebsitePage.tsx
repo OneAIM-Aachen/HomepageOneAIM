@@ -715,7 +715,7 @@ function TimelinePreview({ round, term, rows }: { round?: Round; term: string; r
       </div>
       <p class="muted small">{v.help} Live while you type.{round?.schedule?.length ? "" : " The application has no program dates yet, so the usual ones are shown."}</p>
       <p class="tl-preview__caption">{v.caption} ({term})</p>
-      {view === "current" && <p class="tl-running">The program is running right now. Applications for the next batch ({nextTermOf(term)}) open soon.</p>}
+      {view === "current" && <p class="tl-running">The program is running right now. Applications for the next batch ({nextTermOf(term)}) will open later.</p>}
       <div class="tl-preview__list">
         {timeline.map(r => (
           <div class="tl-row">
