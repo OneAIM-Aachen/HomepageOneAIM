@@ -629,7 +629,7 @@ const USUAL_DATES: ProgramDate[] = [
   { title: "Summit", text: "The closing event: final pitches in front of partners and guests." },
 ];
 type PreviewMini = { label?: string; session?: string; name: string; detail: string; logo: string | null; wide: boolean };
-type PreviewRow = { date: string; title: string; text: string; accent: boolean; hollow?: boolean; partners: PreviewMini[] };
+type PreviewRow = { date: string; title: string; text: string; accent: boolean; hollow?: boolean; intro?: string; partners: PreviewMini[] };
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" }).replace("Sept", "Sep");
 function previewDate(p: ProgramDate) {
   if (!p.from) return p.when || "TBA";
@@ -659,7 +659,9 @@ function previewRows(dates: ProgramDate[], list: LiveRow[], byWeek: boolean): Pr
       i = rows.findIndex(x => /visit|workshop|session/i.test(x.title));
       if (i < 0) { i = rows.length ? 1 : 0; rows.splice(i, 0, row(USUAL_DATES[1]!)); }
     }
-    rows[i]?.partners.push({ ...mini(p, rows[i]!.title), ...(byWeek ? {} : { label: undefined }) });
+    if (!rows[i]) continue;
+    rows[i]!.partners.push({ ...mini(p, rows[i]!.title), ...(byWeek ? {} : { label: undefined }) });
+    if (!byWeek && p.category === "visit") rows[i]!.intro = "Partners include, but are not limited to:";
   }
   if (weeks.size) {
     const week = [...weeks].map(([label, ps]): PreviewRow => {
@@ -707,6 +709,7 @@ function TimelinePreview({ round, term, rows }: { round?: Round; term: string; r
             <div class="tl-row__body">
               <h4>{r.title}</h4>
               {r.text && <p>{r.text}</p>}
+              {r.intro && r.partners.length > 0 && <p class="muted small" style="font-style:italic">{r.intro}</p>}
               {r.partners.map(p => (
                 <div class="tl-mini">
                   {p.logo && <span class={`tl-mini__logo ${p.wide ? "is-wide" : ""}`}><img src={imageUrl(p.logo)} alt="" /></span>}
@@ -724,6 +727,7 @@ function TimelinePreview({ round, term, rows }: { round?: Round; term: string; r
       {view === "next" && onBoard.length > 0 && (
         <div class="tl-board">
           <span class="overline">Already on board for the upcoming batch</span>
+          <span class="small">Partners include, but are not limited to, the following. More will join over the semester.</span>
           {onBoard.map(p => (
             <div class="tl-board__row">
               <span class={`tl-mini__logo ${p.wide ? "is-wide" : ""}`}>{p.logo_url && <img src={imageUrl(p.logo_url)} alt="" />}</span>
