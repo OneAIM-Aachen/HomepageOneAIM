@@ -59,10 +59,10 @@ function Detail({ acc, id, initialTab, openSub, created }: {
   const phase = appPhase(app);
   const publicUrl = areaHref("apply", `/form?a=${app.slug}`);
   const tabs: [Tab, string, number?][] = [
-    ["applicants", "Applicants", subs.length],
-    ...(app.pipeline !== "instant" ? [["decisions", "Decisions", subs.filter(x => x.plannedDecision).length || undefined] as [Tab, string, number?]] : []),
     ["setup", "Setup & dates"],
     ["form", "Application form", app.fields.length],
+    ["applicants", "Applicants", subs.length],
+    ...(app.pipeline !== "instant" ? [["decisions", "Decisions", subs.filter(x => x.plannedDecision).length || undefined] as [Tab, string, number?]] : []),
     ...(app.pipeline !== "instant" ? [["scorecards", "Scorecards", Object.keys(app.scorecards).length] as [Tab, string, number]] : []),
     ["emails", "Emails"],
     ...(app.pipeline === "interview" ? [["slots", "Interview slots", app.slots.length] as [Tab, string, number]] : []),
