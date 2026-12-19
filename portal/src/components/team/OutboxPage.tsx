@@ -5,9 +5,9 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Account, Application, InboxMessage, SentEmail, State, Submission } from "../../lib/types";
 import {
-  actorLabel, linkMessage, markRead, markUnread, renderTemplate, sendReply, syncMailboxNow, useStore,
+  actorLabel, linkMessage, loadEmailSettings, markRead, markUnread, renderTemplate, sendReply, syncMailboxNow, useStore,
 } from "../../lib/store";
-import { appTitle, TEMPLATE_LABEL } from "../../lib/fields";
+import { applicantCity, appTitle, isAllCities, TEMPLATE_LABEL } from "../../lib/fields";
 import { TeamShell, PageHead } from "./TeamShell";
 import { act, Avatar, StatusChip, useParam } from "../ui/Ui";
 import { IconFile, IconSearch } from "../ui/Icons";
@@ -26,7 +26,7 @@ interface Conversation {
   personId?: string;
   email: string;
   name: string;
-  items: Item[];          // oldest first
+  items: Item[];          // oldest first (shown newest first)
   last: string;
   unread: number;
   /** Cities of the person's applications and of the emails' applications */
@@ -42,8 +42,12 @@ function buildConversations(s: State): Conversation[] {
     if (!c) { c = { key, personId, email, name, items: [], last: "", unread: 0, cities: new Set() }; map.set(key, c); }
     return c;
   };
-  const cityOfApp = (id?: string) => s.applications.find(a => a.id === id)?.tags.location;
-  const cityOfSub = (id?: string) => cityOfApp(s.submissions.find(x => x.id === id)?.applicationId);
+  // Joint rounds for all cities: the applicant's city, not "All cities"
+  const cityOfApp = (id?: string) => { const a = s.applications.find(x => x.id === id); return a && !isAllCities(a) ? a.tags.location : undefined; };
+  const cityOfSub = (id?: string) => {
+    const sub = s.submissions.find(x => x.id === id), a = sub && s.applications.find(x => x.id === sub.applicationId);
+    return a ? applicantCity(a, sub!.answers) || undefined : undefined;
+  };
 
   for (const m of s.inbox) {
     const p = m.personId ? s.people.find(x => x.id === m.personId) : undefined;
@@ -63,14 +67,37 @@ function buildConversations(s: State): Conversation[] {
   for (const c of map.values()) {
     c.items.sort((a, b) => a.at.localeCompare(b.at));
     c.last = c.items[c.items.length - 1]!.at;
-    if (c.personId) for (const x of s.submissions) if (x.personId === c.personId) { const city = cityOfApp(x.applicationId); if (city) c.cities.add(city); }
+    if (c.personId) for (const x of s.submissions) if (x.personId === c.personId) { const city = cityOfSub(x.id); if (city) c.cities.add(city); }
   }
   return [...map.values()].sort((a, b) => b.last.localeCompare(a.last));
 }
 
 /** Stored text once sent; before that a preview from the template. */
+/** "Re: AW: Fwd: Your interview" → "your interview" */
+const plainSubject = (x: string) => x.replace(/^\s*((re|aw|fwd?|wg|antw)\s*(\[\d+\])?\s*:\s*)+/i, "").trim().toLowerCase();
+
+/**
+ * Splits one person's emails into exchanges: emails that answer each other (shared
+ * Message-IDs in the reply headers) or have the same subject apart from "Re:".
+ * Returns the exchange key of every email.
+ */
+function exchanges(s: State, items: Item[]): Map<Item, string> {
+  const parent = items.map((_, i) => i);
+  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i]!)));
+  const seen = new Map<string, number>();
+  items.forEach((it, i) => {
+    const ids = it.kind === "in" ? [it.msg.messageId, ...it.msg.references] : [it.mail.messageId, ...(it.mail.references ?? [])];
+    const subj = plainSubject(it.kind === "in" ? it.msg.subject : outContent(s, it.mail).subject);
+    for (const k of [...ids.filter(Boolean).map(id => `id:${id}`), ...(subj ? [`subject:${subj}`] : [])]) {
+      const j = seen.get(k);
+      if (j === undefined) seen.set(k, i); else parent[find(i)] = find(j);
+    }
+  });
+  return new Map(items.map((it, i) => [it, String(find(i))]));
+}
+
 function outContent(s: State, m: SentEmail): { subject: string; body: string } {
-  if (m.subject || m.type === "reply" || m.type === "event_signup" || m.type === "round_alert") return { subject: m.subject, body: m.body };
+  if (m.subject || m.type === "reply" || m.type === "event_signup" || m.type === "round_alert" || m.type === "account") return { subject: m.subject, body: m.body };
   const app = s.applications.find(a => a.id === m.applicationId);
   const sub = s.submissions.find(x => x.id === m.submissionId);
   if (!app) return { subject: "(application deleted)", body: "" };
@@ -79,7 +106,7 @@ function outContent(s: State, m: SentEmail): { subject: string; body: string } {
 }
 
 const kindLabel = (m: SentEmail) => (
-  m.type === "reply" ? "Team email" : m.type === "event_signup" ? "Event sign-up" : m.type === "round_alert" ? "City updates" : TEMPLATE_LABEL[m.type]);
+  m.type === "reply" ? "Team email" : m.type === "event_signup" ? "Event sign-up" : m.type === "round_alert" ? "City updates" : m.type === "account" ? "Account email" : TEMPLATE_LABEL[m.type]);
 
 function linkify(text: string) {
   return text.split(/(https?:\/\/\S+)/g).map((part, i) => (i % 2 ? <a href={part} target="_blank" rel="noopener">{part}</a> : part));
@@ -208,34 +235,42 @@ function appsOf(s: State, personId?: string): { sub: Submission; app: Applicatio
 
 function Thread({ acc, s, conv }: { acc: Account; s: State; conv: Conversation }) {
   const apps = appsOf(s, conv.personId);
-  const lastIn = [...conv.items].reverse().find(i => i.kind === "in") as Extract<Item, { kind: "in" }> | undefined;
-  const lastOut = [...conv.items].reverse().find(i => i.kind === "out") as Extract<Item, { kind: "out" }> | undefined;
+  // Shown: the exchange of the newest email (or the one picked below); all other emails only on request
+  const groupOf = useMemo(() => exchanges(s, conv.items), [s, conv]);
+  const newestFirst = [...conv.items].reverse();
+  const [focus, setFocus] = useState(groupOf.get(newestFirst[0]!)!);
+  const [showAll, setShowAll] = useState(false);
+  const [compose, setCompose] = useState<{ item: Item; mode: Mode } | null>(null);
+  const [ours, setOurs] = useState<string[]>([]);
+  useEffect(() => { loadEmailSettings().then(x => setOurs([x.sender_email, x.reply_to ?? ""].filter(Boolean).map(e => e.toLowerCase()))).catch(() => {}); }, []);
+  const current = newestFirst.filter(i => groupOf.get(i) === focus);
+  const others = newestFirst.filter(i => groupOf.get(i) !== focus);
+  const firstName = conv.name.split(" ")[0];
 
-  // Opening a conversation marks its incoming emails as read
+  // Marks the incoming emails of the shown exchange as read
   useEffect(() => {
-    const unread = conv.items.flatMap(i => (i.kind === "in" && !i.msg.readAt ? [i.msg.id] : []));
+    const unread = current.flatMap(i => (i.kind === "in" && !i.msg.readAt ? [i.msg.id] : []));
     if (unread.length) act(() => markRead(unread));
-  }, [conv.key]);
+  }, [conv.key, focus]);
 
-  const baseSubject = lastIn?.msg.subject ?? (lastOut ? outContent(s, lastOut.mail).subject : "");
-  const [subject, setSubject] = useState(baseSubject ? (/^(re|aw):/i.test(baseSubject) ? baseSubject : `Re: ${baseSubject}`) : "");
-  const [body, setBody] = useState("");
-  const [context, setContext] = useState<string>(lastIn?.msg.submissionId ?? (apps.length === 1 ? apps[0]!.sub.id : ""));
-  const [busy, setBusy] = useState(false);
-  const replyTo = lastIn?.msg.fromEmail ?? conv.email;
-
-  const send = async () => {
-    setBusy(true);
-    const ctx = apps.find(a => a.sub.id === context);
-    const refMsg = lastIn ? lastIn.msg.messageId : lastOut?.mail.messageId;
-    const refs = lastIn ? [...lastIn.msg.references, ...(lastIn.msg.messageId ? [lastIn.msg.messageId] : [])] : (refMsg ? [refMsg] : []);
-    const r = await act(() => sendReply({
-      toEmail: replyTo, toName: conv.name, subject, body,
-      personId: conv.personId, submissionId: ctx?.sub.id, applicationId: ctx?.app.id,
-      inReplyTo: refMsg, references: refs,
-    }, actorLabel(acc)), x => (x.skipped ? `Saved, not sent yet: ${x.skipped}` : x.failed ? "Sending failed, see the message below" : "Reply sent"));
-    if (r) setBody("");
-    setBusy(false);
+  /** One email with Reply / Reply all / Forward, and the composer below it once opened */
+  const withActions = (item: Item) => {
+    const open = compose?.item === item;
+    const canReplyAll = recipients(item, "replyAll", ours).to.length + recipients(item, "replyAll", ours).cc.length > 1;
+    return (
+      <div class="stack-s">
+        <Mail s={s} item={item} apps={apps} />
+        {!open && (
+          <div class="row" style="gap:6px">
+            <button class="btn btn--secondary btn--sm" onClick={() => setCompose({ item, mode: "reply" })}>Reply</button>
+            {canReplyAll && <button class="btn btn--secondary btn--sm" onClick={() => setCompose({ item, mode: "replyAll" })}>Reply all</button>}
+            <button class="btn btn--secondary btn--sm" onClick={() => setCompose({ item, mode: "forward" })}>Forward</button>
+          </div>
+        )}
+        {open && <Composer key={`${compose!.mode}`} acc={acc} s={s} conv={conv} apps={apps} item={item} mode={compose!.mode} ours={ours}
+          onClose={() => setCompose(null)} />}
+      </div>
+    );
   };
 
   return (
@@ -260,33 +295,124 @@ function Thread({ acc, s, conv }: { acc: Account; s: State; conv: Conversation }
               ))}
             </div>
           </div>
-        ) : <p class="muted small">This sender has no application. Emails are linked automatically when the address matches an applicant.</p>}
+        ) : null}
       </div>
 
-      {conv.items.map(item => item.kind === "in"
-        ? <Incoming msg={item.msg} apps={apps} />
-        : <Outgoing s={s} mail={item.mail} />)}
 
-      <div class="card stack">
-        <div class="row row--between">
-          <h3>Reply</h3>
-          <span class="muted small">to {replyTo}</span>
-        </div>
-        <input class="input" value={subject} onInput={e => setSubject(e.currentTarget.value)} aria-label="Subject" placeholder="Subject" />
-        <textarea class="input" style="min-height:150px" value={body} onInput={e => setBody(e.currentTarget.value)} aria-label="Message"
-          placeholder={`Hi ${conv.name.split(" ")[0]},\n\n…\n\nBest,\n${acc.name.split(" ")[0]}\nOneAIM ${acc.city}`} />
-        {apps.length > 1 && (
-          <label class="field">
-            <span class="field__label">About which application?</span>
-            <select class="input input--sm" value={context} onChange={e => setContext(e.currentTarget.value)}>
-              <option value="">Not about a specific application</option>
-              {apps.map(({ sub, app }) => <option value={sub.id}>{appTitle(app)}</option>)}
-            </select>
-          </label>
-        )}
-        <button class="btn btn--primary" style="align-self:flex-start" disabled={busy || !subject.trim() || !body.trim()} onClick={send}>
-          {busy ? "Sending…" : "Send reply"}
+
+      {/* The shown exchange, newest email first */}
+      {current.map(withActions)}
+
+      {others.length > 0 && !showAll && (
+        <button class="btn btn--secondary" style="align-self:center" onClick={() => setShowAll(true)}>
+          Show all emails with {firstName} ({conv.items.length})
         </button>
+      )}
+      {showAll && others.length > 0 && (
+        <div class="stack" style="gap:14px">
+          <div class="row row--between">
+            <h3>Other emails with {firstName}</h3>
+            <button class="btn btn--ghost btn--sm" onClick={() => setShowAll(false)}>Hide</button>
+          </div>
+          {others.map(withActions)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+type Mode = "reply" | "replyAll" | "forward";
+
+const Mail = ({ s, item, apps }: { s: State; item: Item; apps: { sub: Submission; app: Application }[] }) =>
+  item.kind === "in" ? <Incoming msg={item.msg} apps={apps} /> : <Outgoing s={s} mail={item.mail} />;
+
+/** All addresses in "Anna <a@x.de>, b@y.de" */
+const addresses = (text?: string) => [...new Set((text ?? "").match(/[^\s<>,;"']+@[^\s<>,;"']+\.[^\s<>,;"']+/g)?.map(x => x.toLowerCase()) ?? [])];
+const list = (x: string) => x.split(/[,;\s]+/).map(e => e.trim()).filter(Boolean);
+
+/** Who a reply goes to, as in a mail program (our own addresses left out) */
+function recipients(item: Item, mode: Mode, ours: string[]): { to: string[]; cc: string[] } {
+  if (mode === "forward") return { to: [], cc: [] };
+  const from = item.kind === "in" ? (item.msg.fromEmail ?? "").toLowerCase() : "";
+  const allTo = item.kind === "in" ? addresses(item.msg.to) : [item.mail.to.toLowerCase(), ...(item.mail.moreTo ?? []).map(x => x.toLowerCase())];
+  const allCc = item.kind === "in" ? addresses(item.msg.cc) : (item.mail.cc ?? []).map(x => x.toLowerCase());
+  const notOurs = (e: string) => !!e && !ours.includes(e);
+  if (mode === "reply") return { to: item.kind === "in" ? [from] : allTo.slice(0, 1), cc: [] };
+  const to = [...new Set([...(item.kind === "in" ? [from] : []), ...allTo])].filter(notOurs);
+  return { to, cc: allCc.filter(e => notOurs(e) && !to.includes(e)) };
+}
+
+/** New email for Reply / Reply all / Forward: To, Cc, subject and the quoted original */
+function Composer({ acc, s, conv, apps, item, mode, ours, onClose }: {
+  acc: Account; s: State; conv: Conversation; apps: { sub: Submission; app: Application }[];
+  item: Item; mode: Mode; ours: string[]; onClose: () => void;
+}) {
+  const orig = item.kind === "in"
+    ? { from: `${item.msg.fromName ? `${item.msg.fromName} ` : ""}<${item.msg.fromEmail}>`, to: item.msg.to ?? "", subject: item.msg.subject, body: splitQuote(item.msg.body)[0] || item.msg.body, at: item.msg.receivedAt, id: item.msg.messageId, refs: item.msg.references }
+    : { from: "OneAIM", to: [item.mail.to, ...(item.mail.moreTo ?? [])].join(", "), ...outContent(s, item.mail), at: item.mail.at, id: item.mail.messageId, refs: item.mail.references ?? [] };
+  const r = recipients(item, mode, ours);
+  const plain = orig.subject.replace(/^\s*((re|aw|fwd?|wg)\s*:\s*)+/i, "");
+  const when = dt.format(new Date(orig.at));
+  const sign = `\n\nBest,\n${acc.name.split(" ")[0]}\nOneAIM${acc.city ? ` ${acc.city}` : ""}`;
+  const quote = mode === "forward"
+    ? `\n\n---------- Forwarded message ----------\nFrom: ${orig.from}\nDate: ${when}\nSubject: ${orig.subject}\nTo: ${orig.to}\n\n${orig.body}`
+    : `\n\nOn ${when}, ${orig.from} wrote:\n${orig.body.split("\n").map(l => `> ${l}`).join("\n")}`;
+
+  const [to, setTo] = useState(r.to.join(", "));
+  const [cc, setCc] = useState(r.cc.join(", "));
+  const [showCc, setShowCc] = useState(r.cc.length > 0);
+  const [subject, setSubject] = useState(mode === "forward" ? `Fwd: ${plain}` : `Re: ${plain}`);
+  const [body, setBody] = useState(`${mode === "forward" ? "" : `Hi ${conv.name.split(" ")[0]},\n\n`}${sign}${quote}`);
+  const linkedSub = item.kind === "in" ? item.msg.submissionId : item.mail.submissionId;
+  const [context, setContext] = useState<string>(linkedSub ?? (apps.length === 1 ? apps[0]!.sub.id : ""));
+  const [busy, setBusy] = useState(false);
+
+  const send = async () => {
+    const [first, ...more] = list(to);
+    setBusy(true);
+    const ctx = apps.find(a => a.sub.id === context);
+    const reply = mode !== "forward";
+    const sent = await act(() => sendReply({
+      toEmail: first ?? "", toName: first && first.toLowerCase() === conv.email.toLowerCase() ? conv.name : first ?? "",
+      moreTo: more, cc: showCc ? list(cc) : [], subject, body,
+      personId: reply ? conv.personId : undefined, submissionId: ctx?.sub.id, applicationId: ctx?.app.id,
+      inReplyTo: reply ? orig.id : undefined, references: reply ? [...orig.refs, ...(orig.id ? [orig.id] : [])] : [],
+    }, actorLabel(acc)), x => (x.skipped ? `Saved, not sent yet: ${x.skipped}` : x.failed ? "Sending failed, see the message below" : mode === "forward" ? "Forwarded" : "Reply sent"));
+    setBusy(false);
+    if (sent) onClose();
+  };
+
+  return (
+    <div class="card stack">
+      <strong>{mode === "forward" ? "Forward" : mode === "replyAll" ? "Reply all" : "Reply"}</strong>
+      <label class="field">
+        <div class="row row--between"><span class="field__label">To</span>
+          {!showCc && <button type="button" class="btn btn--ghost btn--sm" style="padding:2px 8px" onClick={() => setShowCc(true)}>Cc</button>}</div>
+        <input class="input" value={to} onInput={e => setTo(e.currentTarget.value)} placeholder="name@example.com, …" autoFocus={mode === "forward"} />
+      </label>
+      {showCc && (
+        <label class="field"><span class="field__label">Cc</span>
+          <input class="input" value={cc} onInput={e => setCc(e.currentTarget.value)} placeholder="name@example.com, …" />
+        </label>
+      )}
+      <label class="field"><span class="field__label">Subject</span>
+        <input class="input" value={subject} onInput={e => setSubject(e.currentTarget.value)} />
+      </label>
+      <textarea class="input" style="min-height:260px" value={body} onInput={e => setBody(e.currentTarget.value)} aria-label="Message" />
+      {apps.length > 1 && mode !== "forward" && (
+        <label class="field">
+          <span class="field__label">About which application?</span>
+          <select class="input input--sm" value={context} onChange={e => setContext(e.currentTarget.value)}>
+            <option value="">Not about a specific application</option>
+            {apps.map(({ sub, app }) => <option value={sub.id}>{appTitle(app)}</option>)}
+          </select>
+        </label>
+      )}
+      <div class="row" style="gap:8px">
+        <button class="btn btn--primary" disabled={busy || !list(to).length || !subject.trim() || !body.trim()} onClick={send}>
+          {busy ? "Sending…" : "Send"}
+        </button>
+        <button class="btn btn--ghost" disabled={busy} onClick={onClose}>Discard</button>
       </div>
     </div>
   );
@@ -303,8 +429,9 @@ function Incoming({ msg, apps }: { msg: InboxMessage; apps: { sub: Submission; a
           <span><strong>{msg.fromName ?? msg.fromEmail}</strong> <span class="muted">&lt;{msg.fromEmail}&gt;</span></span>
           <span class="muted small" style="white-space:nowrap">{dt.format(new Date(msg.receivedAt))}</span>
         </div>
-        <span><span class="muted">Subject:</span> <strong>{msg.subject || "(no subject)"}</strong></span>
+        {msg.to && <span class="small"><span class="muted">To:</span> {msg.to}</span>}
         {msg.cc && <span class="small"><span class="muted">Cc:</span> {msg.cc}</span>}
+        <span><span class="muted">Subject:</span> <strong>{msg.subject || "(no subject)"}</strong></span>
         <div class="row" style="gap:6px;margin-top:4px">
           <span class="chip chip--purple">Received</span>
           {linked && (
@@ -347,9 +474,10 @@ function Outgoing({ s, mail }: { s: State; mail: SentEmail }) {
     <div class="mail mail--out">
       <div class="mail__head">
         <div class="row row--between" style="flex-wrap:nowrap">
-          <span><strong>OneAIM</strong> <span class="muted">→ {mail.to}</span></span>
+          <span><strong>OneAIM</strong> <span class="muted">→ {[mail.to, ...(mail.moreTo ?? [])].join(", ")}</span></span>
           <span class="muted small" style="white-space:nowrap">{dt.format(new Date(mail.at))}</span>
         </div>
+        {(mail.cc?.length ?? 0) > 0 && <span class="small"><span class="muted">Cc:</span> {mail.cc!.join(", ")}</span>}
         <span><span class="muted">Subject:</span> <strong>{c.subject}</strong></span>
         <div class="row" style="gap:6px;margin-top:4px">
           <span class={`chip ${mail.status === "sent" ? "chip--green" : mail.status === "failed" ? "chip--red" : "chip--amber"}`}>

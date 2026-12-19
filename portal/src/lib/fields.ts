@@ -276,7 +276,39 @@ export function programDateLabel(d: Omit<ProgramDate, "title">): string {
 }
 
 export function appTitle(app: Pick<Application, "title" | "tags">): string {
-  return app.title || `${app.tags.program} ${app.tags.location} – ${app.tags.semester}`;
+  if (app.title) return app.title;
+  return isAllCities(app) ? `${app.tags.program} – ${app.tags.semester} (all cities)` : `${app.tags.program} ${app.tags.location} – ${app.tags.semester}`;
+}
+
+// ── Joint rounds for all cities ──────────────────────────────────────────
+// Location "All cities": the round counts for every city. Applicants pick their city
+// on the form (question HOME_CITY_FIELD, kept up to date when the round is saved).
+
+export const ALL_CITIES = "All cities";
+export const HOME_CITY_FIELD = "home_city";
+export const isAllCities = (app: Pick<Application, "tags">) => app.tags.location === ALL_CITIES;
+/** Shown when filtering by `city` (empty = all): its own rounds plus the joint ones */
+export const appInCity = (app: Pick<Application, "tags">, city: string | undefined) =>
+  !city || app.tags.location === city || isAllCities(app);
+/** City of one applicant: the round's city, or what they picked in a joint round */
+export function applicantCity(app: Pick<Application, "tags">, answers: Record<string, unknown> | undefined): string {
+  if (!isAllCities(app)) return app.tags.location;
+  const a = answers?.[HOME_CITY_FIELD];
+  return typeof a === "string" ? a : "";
+}
+/** Sender name of the round's emails: "OneAIM Munich", or "OneAIM" for joint rounds */
+export const senderName = (app: Pick<Application, "tags">) => isAllCities(app) ? "OneAIM" : `OneAIM ${app.tags.location}`;
+
+/** Joint round: the required city question (the profile fields stay first); other rounds: none */
+export function withHomeCity(fields: Field[], allCities: boolean, cities: string[]): Field[] {
+  const rest = fields.filter(f => f.id !== HOME_CITY_FIELD);
+  if (!allCities) return rest;
+  const q: Field = {
+    id: HOME_CITY_FIELD, kind: "dropdown", label: "Which city are you closest to?", required: true, options: cities,
+    help: "This program runs across all OneAIM cities. We use your answer to connect you with the team near you.",
+  };
+  const at = rest.reduce((last, f, i) => (LOCKED_KINDS.includes(f.kind) ? i + 1 : last), 0);
+  return [...rest.slice(0, at), q, ...rest.slice(at)];
 }
 
 export type AppPhase = "draft" | "upcoming" | "open" | "closed";

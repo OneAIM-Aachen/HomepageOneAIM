@@ -5,7 +5,7 @@
 // Website → Events), or photos of the latest past ones while none are planned.
 
 import EventCard from "../EventCard.astro";
-import { cityData } from "../../data/cityData";
+import { cities, cityData } from "../../data/cityData";
 import { getEventDateLabel, getPastEvents, getUpcomingEvents } from "../../data/eventsData";
 
 const upcoming = getUpcomingEvents().slice(0, 3);
@@ -30,6 +30,13 @@ const past = upcoming.length ? [] : getPastEvents().filter(e => e.image).slice(0
       {upcoming.length > 0 && (
         <div class="levents__grid">
           {upcoming.map(e => <EventCard event={e} />)}
+        </div>
+      )}
+
+      {!upcoming.length && (
+        <div class="levents__none">
+          <p>No events are planned right now. Get an email as soon as there's one in your city.</p>
+          <button type="button" class="levents__notify" data-alert-cities={cities.map(c => c.slug).join(" ")}>Keep me posted</button>
         </div>
       )}
 
@@ -108,6 +115,16 @@ const past = upcoming.length ? [] : getPastEvents().filter(e => e.image).slice(0
 
   .levents__btn:hover { background: var(--color-brand-blue-dark); text-decoration: none; }
 
+  .levents__none {
+    display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap;
+    background: rgba(255, 255, 255, 0.6); border-radius: var(--radius-md, 16px); padding: var(--space-5, 20px) var(--space-6, 24px);
+  }
+  .levents__none p { margin: 0; font-weight: 600; color: var(--color-brand-blue-dark); }
+  .levents__notify {
+    border: 0; cursor: pointer; font: inherit; font-weight: 800; color: #fff; background: var(--color-brand-blue);
+    border-radius: var(--radius-pill); padding: 12px 22px; min-height: 44px;
+  }
+  .levents__notify:hover { background: var(--color-brand-blue-dark); }
   .levents__label { font-size: 14px; font-weight: 800; color: #232ACF; margin-bottom: var(--space-4); }
 
   .levents__grid {

@@ -34,7 +34,7 @@ export default function OverviewPage() {
     <TeamShell active="overview">
       {acc => (
         <div class="stack" style="gap:24px">
-          <PageHead overline="Overview" title={acc.legacy ? `Welcome back, ${acc.city} team` : `Welcome back, ${acc.name.split(" ")[0]}`}
+          <PageHead overline="Overview" title={acc.legacy ? `Hi, ${acc.city} team` : `Hi, ${acc.name.split(" ")[0]}`}
             sub="Everything that needs your attention."
             actions={<a class="btn btn--primary" href="/applications?new=1"><IconPlus width={18} />New application</a>} />
 
@@ -89,25 +89,27 @@ export default function OverviewPage() {
 
           <section class="card card--flush">
             <div class="card__head" style="padding:20px 24px 0"><h2>Latest applicants</h2><a href="/crm" class="small">Open CRM →</a></div>
-            <div class="table-wrap">
-              <table class="table">
-                <thead><tr><th>Person</th><th>Application</th><th>Status</th><th>Submitted</th></tr></thead>
-                <tbody>
-                  {recent.map(x => {
-                    const p = s.people.find(pp => pp.id === x.personId)!;
-                    const app = s.applications.find(a => a.id === x.applicationId)!;
-                    return (
-                      <tr class="is-clickable" onClick={() => (location.href = `/application?id=${app.id}&s=${x.id}`)}>
-                        <td><div class="cell-person"><Avatar name={p.name} /><div><strong>{p.name}</strong><span class="muted small">{p.universities[0] ?? p.email}</span></div></div></td>
-                        <td>{appTitle(app)} <PhaseChip phase={appPhase(app)} /></td>
-                        <td><StatusChip status={x.status} /></td>
-                        <td class="muted">{fmtShort(x.submittedAt)}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            {recent.length === 0 ? <div class="empty" style="margin:16px 24px 24px">No applicants yet.</div> : (
+              <div class="table-wrap">
+                <table class="table">
+                  <thead><tr><th>Person</th><th>Application</th><th>Status</th><th>Submitted</th></tr></thead>
+                  <tbody>
+                    {recent.map(x => {
+                      const p = s.people.find(pp => pp.id === x.personId)!;
+                      const app = s.applications.find(a => a.id === x.applicationId)!;
+                      return (
+                        <tr class="is-clickable" onClick={() => (location.href = `/application?id=${app.id}&s=${x.id}`)}>
+                          <td><div class="cell-person"><Avatar name={p.name} /><div><strong>{p.name}</strong><span class="muted small">{p.universities[0] ?? p.email}</span></div></div></td>
+                          <td>{appTitle(app)} <PhaseChip phase={appPhase(app)} /></td>
+                          <td><StatusChip status={x.status} /></td>
+                          <td class="muted">{fmtShort(x.submittedAt)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </section>
         </div>
       )}

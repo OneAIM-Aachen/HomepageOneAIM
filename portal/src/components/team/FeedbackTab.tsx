@@ -9,7 +9,7 @@ import type { Answer, Application, FeedbackForm, Field as FieldT, Submission } f
 import {
   createFeedback, deleteFeedback, feedbackLink, renderTemplate, saveFeedback, sendFeedbackNow, useStore,
 } from "../../lib/store";
-import { fmtShort, fmtSlot, nowLocal, PLACEHOLDER_ONLY, PLACEHOLDERS } from "../../lib/fields";
+import { fmtShort, fmtSlot, nowLocal, senderName, PLACEHOLDER_ONLY, PLACEHOLDERS } from "../../lib/fields";
 import { isDemoId } from "../../lib/demo";
 import { FormBuilder } from "./FormBuilder";
 import { FieldAnswers } from "./Answers";
@@ -143,6 +143,17 @@ function NewFeedback({ app, participants, onClose, onCreated }: {
   const missingLink = !body.includes("{feedback_link}");
   const valid = name.trim() && pick && fields.length > 0 && fields.every(f => f.label.trim()) && subject.trim() && !missingLink
     && (when !== "scheduled" || (sendAt && !past)) && (when !== "now" || participants > 0);
+  const missing = [
+    !name.trim() && "name",
+    !pick && "form",
+    pick && !fields.length && "at least one question",
+    fields.some(f => !f.label.trim()) && "a text for every question",
+    !subject.trim() && "email subject",
+    missingLink && "{feedback_link} in the email",
+    when === "scheduled" && !sendAt && "date and time to send (or “Send now”)",
+    when === "scheduled" && past && "a date in the future",
+    when === "now" && participants === 0 && "accepted participants",
+  ].filter(Boolean) as string[];
 
   const create = async () => {
     if (!pick) return;
@@ -229,7 +240,8 @@ function NewFeedback({ app, participants, onClose, onCreated }: {
         </div>
       </details>
       <p class="muted small">Only the accepted participants of this application get the link.</p>
-      <div class="row" style="justify-content:flex-end">
+      <div class="row" style="justify-content:flex-end;flex-wrap:wrap">
+        {!valid && missing.length > 0 && <span class="muted small" role="status">Still needed: {missing.join(", ")}</span>}
         <button class="btn btn--ghost" onClick={onClose}>Cancel</button>
         <button class="btn btn--primary" disabled={!valid || busy} onClick={create}>{when === "now" ? `Set up & send to ${participants}` : "Set up feedback"}</button>
       </div>
@@ -314,7 +326,7 @@ function Settings({ fb, subs, demo, onDeleted }: { fb: FeedbackForm; subs: Submi
 
       <section class="card stack">
         <div class="card__head"><h2>Accepted participants</h2></div>
-        <div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+        <div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">
           <div class="stat"><span class="stat__num">{r.participants.length}</span><span class="stat__label">Participants</span></div>
           <div class="stat"><span class="stat__num">{r.got.size}</span><span class="stat__label">Got the link</span></div>
           <div class="stat"><span class="stat__num">{r.answered.size}</span><span class="stat__label">Answered</span></div>
@@ -395,7 +407,7 @@ function EmailEditor({ app, fb, demo }: { app: Application; fb: FeedbackForm; de
           <span class="overline">Preview</span>
           <div class="mail">
             <div class="mail__head">
-              <span><span class="muted">From:</span> OneAIM {app.tags.location} &lt;applications@one-aim.org&gt;</span>
+              <span><span class="muted">From:</span> {senderName(app)} &lt;applications@one-aim.org&gt;</span>
               <span><span class="muted">To:</span> {sample.name} &lt;alex@example.com&gt;</span>
               <span><span class="muted">Subject:</span> <strong>{renderTemplate(t.subject, app, sample)}</strong></span>
             </div>

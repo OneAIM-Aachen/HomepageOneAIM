@@ -80,7 +80,7 @@ import { cities } from "../data/cityData";
     const open = (el: HTMLElement) => {
       const event = !!el.dataset.signupEvent;
       trigger = el;
-      const cityName = [...citySelect.options].find(o => o.value && o.value === el.dataset.alertCity)?.text;
+      const cityName = [...citySelect.options].find(o => o.value && o.value === el.dataset.alertCity)?.text ?? el.dataset.alertCityName;
       $("[data-overline]").textContent = event ? el.dataset.meta ?? "" : "Keep me posted";
       $("[data-title]").textContent = event ? el.dataset.title ?? "" : `OneAIM in ${cityName ?? "your city"}`;
       $("[data-text]").textContent = event

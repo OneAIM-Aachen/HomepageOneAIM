@@ -14,8 +14,12 @@ export const demoAvailable = (): boolean =>
 /** Shown by default (where available) until someone switches it off. */
 const DEFAULT_ON = true;
 
+/** Network site: only team members get demo data (participants never see it). */
+let allowedForUser = true;
+export function allowDemoFor(isTeam: boolean) { allowedForUser = isTeam; }
+
 export function isDemo(): boolean {
-  if (!demoAvailable() || typeof window === "undefined") return false;
+  if (!demoAvailable() || !allowedForUser || typeof window === "undefined") return false;
   const p = new URLSearchParams(location.search).get("demo");
   try {
     if (p === "1" || p === "0") localStorage.setItem(KEY, p);

@@ -44,21 +44,24 @@ function Me({ me, reload }: { me: Member; reload: () => void }) {
   };
 
   return (
-    <div class="stack" style="gap:20px;max-width:760px">
+    <div class="stack" style="gap:20px;max-width:880px">
       {welcome && (
         <div class="team-note">
           <div><span class="overline">Welcome to the OneAIM network</span>
             <p>Complete your profile, so other members can find you: add a photo, your studies and your LinkedIn.</p></div>
         </div>
       )}
-      <header class="row" style="flex-wrap:nowrap;gap:16px">
+      <header class="me-head">
         <Avatar name={me.name} src={me.photo} large />
-        <div class="stack-s" style="min-width:0">
+        <div class="stack-s me-head__text">
           <h1 style="font-size:1.7rem">{me.name}</h1>
-          <span class="muted small">{me.email} · <button type="button" class="link-btn" style="color:var(--color-brand-blue);text-decoration:underline" onClick={() => setChangeEmail(true)}>Change email</button> · <button type="button" class="link-btn" style="color:var(--color-brand-blue);text-decoration:underline" onClick={() => setChangeName(true)}>Change name</button></span>
+          <span class="muted small me-head__email">{me.email}</span>
+          <span class="small me-head__links">
+            <button type="button" class="link-btn" onClick={() => setChangeEmail(true)}>Change email</button>
+            <button type="button" class="link-btn" onClick={() => setChangeName(true)}>Change name</button>
+          </span>
         </div>
-        <span class="spacer" />
-        <button class="btn btn--secondary btn--sm" onClick={() => setPreview(true)}>See how others see me</button>
+        <button class="btn btn--secondary btn--sm me-head__preview" onClick={() => setPreview(true)}>See how others see me</button>
       </header>
 
       <section class="card stack">
@@ -69,16 +72,22 @@ function Me({ me, reload }: { me: Member; reload: () => void }) {
           </label>
           {me.photo && <button class="btn btn--ghost btn--sm" onClick={() => act(async () => { await updateMe({ photo: "" }); reload(); }, "Photo removed")}>Remove photo</button>}
         </div>
-        <div class="grid-2">
+        <div class="grid-2 me-contact">
           <Field label="Phone"><PhoneInput value={d.phone} onChange={v => setD({ ...d, phone: v })} /></Field>
           <Field label="LinkedIn"><input class="input" type="url" placeholder="https://linkedin.com/in/…" value={d.linkedin} onInput={e => setD({ ...d, linkedin: e.currentTarget.value })} /></Field>
         </div>
-        <ListPicker label="University affiliations" placeholder="Start typing your university…" minChars={2}
-          options={options.universities.map(u => ({ name: u.name, hint: u.country, terms: u.aliases }))}
-          value={d.universities} onChange={v => setD({ ...d, universities: v })} />
-        <ListPicker label="Study programs" placeholder="Search your study program…"
-          options={options.studyPrograms.map(o => ({ name: o.name, group: o.category }))}
-          value={d.studyPrograms} onChange={v => setD({ ...d, studyPrograms: v })} />
+        <div class="stack-s">
+          <span class="field__label">University affiliations</span>
+          <ListPicker label="University affiliations" placeholder="Start typing your university…" minChars={2}
+            options={options.universities.map(u => ({ name: u.name, hint: u.country, terms: u.aliases }))}
+            value={d.universities} onChange={v => setD({ ...d, universities: v })} />
+        </div>
+        <div class="stack-s">
+          <span class="field__label">Study programs</span>
+          <ListPicker label="Study programs" placeholder="Search your study program…"
+            options={options.studyPrograms.map(o => ({ name: o.name, group: o.category }))}
+            value={d.studyPrograms} onChange={v => setD({ ...d, studyPrograms: v })} />
+        </div>
         <div class="stack-s">
           <span class="field__label">Company affiliations</span>
           <span class="field__help">Internships, working student jobs, work experience: one entry per company, with your position.</span>

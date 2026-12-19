@@ -11,7 +11,7 @@ import { DecisionsTab } from "./DecisionsTab";
 import { FeedbackTab } from "./FeedbackTab";
 import { AddMember, fmtScore, MemberChips, ScorecardEditor, scorecardValid, ScoreSheetForm, STAGE_LABEL } from "./Review";
 import {
-  appPhase, appTitle, CURRENCIES, feeValue, fmtDate, parseFee, fmtShort, fmtSlot, KINDS, PIPELINES, PLACEHOLDER_ONLY, PLACEHOLDERS, STATUS_LABEL, TEMPLATE_LABEL, today, nowLocal,
+  ALL_CITIES, appPhase, appTitle, CURRENCIES, isAllCities, senderName, feeValue, fmtDate, parseFee, fmtShort, fmtSlot, KINDS, PIPELINES, PLACEHOLDER_ONLY, PLACEHOLDERS, STATUS_LABEL, TEMPLATE_LABEL, today, nowLocal,
   templatesFor, firstDate, isTba,
 } from "../../lib/fields";
 import { TeamShell, PageHead } from "./TeamShell";
@@ -281,7 +281,9 @@ function Applicants({ acc, app, subs, openSub, onOpened }: {
       </div>
 
       {subs.length === 0
-        ? <div class="empty">No applicants yet. Share the <a href={areaHref("apply", `/form?a=${app.slug}`)} target="_blank" rel="noopener">application form</a> to get started.</div>
+        ? <div class="empty">{today() > app.dates.deadline
+            ? "Nobody applied to this round."
+            : <>No applicants yet. Share the <a href={areaHref("apply", `/form?a=${app.slug}`)} target="_blank" rel="noopener">application form</a> to get started.</>}</div>
         : (
           <div class="card card--flush">
             <div class="table-wrap">
@@ -401,7 +403,7 @@ function ConfirmDecision({ acc, app, subs, decision, onClose, onDone }: {
           {send && (
             <div class="mail">
               <div class="mail__head">
-                <span><span class="muted">From:</span> OneAIM {app.tags.location} &lt;applications@one-aim.org&gt;</span>
+                <span><span class="muted">From:</span> {senderName(app)} &lt;applications@one-aim.org&gt;</span>
                 <span><span class="muted">To:</span> {first.name} &lt;{first.email}&gt;{subs.length > 1 ? ` and ${subs.length - 1} more` : ""}</span>
                 <span><span class="muted">Subject:</span> <strong>{renderTemplate(tpl.subject, app, first, subs[0])}</strong></span>
               </div>
@@ -555,7 +557,7 @@ function Setup({ app, hasSubs }: { app: Application; hasSubs: boolean }) {
         <h3>Title & tags</h3>
         <div class="grid-2">
           <Field label="Custom title" help="Leave empty for the default title.">
-            <input class="input" value={d.title ?? ""} placeholder={`${d.tags.program} ${d.tags.location} – ${d.tags.semester}`} onInput={e => setD({ ...d, title: e.currentTarget.value || undefined })} />
+            <input class="input" value={d.title ?? ""} placeholder={appTitle({ tags: d.tags })} onInput={e => setD({ ...d, title: e.currentTarget.value || undefined })} />
           </Field>
           <Field label="Pipeline" help={hasSubs ? "Locked: applicants have already submitted." : PIPELINES[d.pipeline].description}>
             <select class="input" disabled={hasSubs} value={d.pipeline} onChange={e => setD({ ...d, pipeline: e.currentTarget.value as Application["pipeline"] })}>
@@ -566,8 +568,12 @@ function Setup({ app, hasSubs }: { app: Application; hasSubs: boolean }) {
         <div class="grid-3">
           <Field label="Semester" required><select class="input" value={d.tags.semester} onChange={e => setD({ ...d, tags: { ...d.tags, semester: e.currentTarget.value } })}>{tagLists.semesters.map(t => <option>{t}</option>)}</select></Field>
           <Field label="Program" required><select class="input" value={d.tags.program} onChange={e => setD({ ...d, tags: { ...d.tags, program: e.currentTarget.value } })}>{tagLists.programs.map(t => <option>{t}</option>)}</select></Field>
-          <Field label="Location" required><select class="input" value={d.tags.location} onChange={e => setD({ ...d, tags: { ...d.tags, location: e.currentTarget.value } })}>{tagLists.locations.map(t => <option>{t}</option>)}</select></Field>
+          <Field label="Location" required><select class="input" value={d.tags.location} onChange={e => setD({ ...d, tags: { ...d.tags, location: e.currentTarget.value } })}>
+            {tagLists.locations.map(t => <option>{t}</option>)}
+            <option value={ALL_CITIES}>All cities (joint round)</option>
+          </select></Field>
         </div>
+        {isAllCities(d) && <p class="field__help">Joint round: it counts for every city and shows on every city page. The form asks applicants which city they're closest to (added automatically when you save), and emails are signed by “OneAIM”.</p>}
       </section>
 
       <section class="card stack">
@@ -608,7 +614,7 @@ function Setup({ app, hasSubs }: { app: Application; hasSubs: boolean }) {
         )}
       </section>
 
-      {d.tags.program === "AIM Connect" && (
+      {d.tags.program === "AIM Connect" && !isAllCities(app) && (
         <section class="card stack" id="partners">
           <div class="stack-s">
             <h3>Partners on the city page</h3>
@@ -765,7 +771,7 @@ function Emails({ app }: { app: Application }) {
           <span class="overline">Preview</span>
           <div class="mail">
             <div class="mail__head">
-              <span><span class="muted">From:</span> OneAIM {app.tags.location} &lt;applications@one-aim.org&gt;</span>
+              <span><span class="muted">From:</span> {senderName(app)} &lt;applications@one-aim.org&gt;</span>
               <span><span class="muted">To:</span> {sample.name} &lt;alex@example.com&gt;</span>
               <span><span class="muted">Subject:</span> <strong>{renderTemplate(t[key].subject, app, sample)}</strong></span>
             </div>
@@ -1240,7 +1246,7 @@ function PublishBar({ app }: { app: Application }) {
     if (on && missing) { toast("Fill in all dates under “Setup & dates” first (final decision, interviews)."); return; }
     if (!(await confirmDialog(on
       ? { title: "Publish this application?", confirmLabel: "Publish",
-          message: `It becomes visible on the apply site and one-aim.org from ${fmtDate(app.dates.opensAt)} (opening date) until the deadline ${fmtDate(app.dates.deadline)}. Check form, dates and emails first.${hint}` }
+          message: `It becomes visible on the apply site and one-aim.org from ${fmtDate(app.dates.opensAt)} (opening date) until the deadline ${fmtDate(app.dates.deadline)}. Check form, dates and emails first.${app.announcedAt ? "" : `\n\nEveryone who asked to be kept posted about ${isAllCities(app) ? "any city" : app.tags.location} gets an email when applications open (once per round).`}${hint}` }
       : { title: "Take it offline?", confirmLabel: "Unpublish", danger: true,
           message: "The form disappears from the apply site and one-aim.org. Applications already submitted stay." }))) return;
     setBusy(true);
@@ -1273,6 +1279,7 @@ type StepKey = "open" | "screening" | "interviews" | "final" | "finished";
 function processStep(app: Application, subs: Submission[]): { step: StepKey | "upcoming"; text: string } {
   const t = today();
   const n = (st: SubmissionStatus) => subs.filter(x => x.status === st).length;
+  if (!app.published && !subs.length) return { step: "upcoming", text: `Draft: only the team sees it. Publish it under “Setup & dates”; applications then open on ${fmtDate(app.dates.opensAt)}.` };
   if (t < app.dates.opensAt) return { step: "upcoming", text: `Applications open on ${fmtDate(app.dates.opensAt)}.` };
   if (t <= app.dates.deadline) {
     return { step: "open", text: `Applications open until ${fmtDate(app.dates.deadline)}, 23:59 · ${subs.length} so far.` };
@@ -1313,7 +1320,7 @@ function ProcessBar({ app, subs }: { app: Application; subs: Submission[] }) {
           </li>
         ))}
       </ol>
-      <span class="small"><strong>{step === "upcoming" ? "Not open yet" : steps[at]?.[1]}:</strong> {text}</span>
+      <span class="small"><strong>{step === "upcoming" ? (app.published ? "Not open yet" : "Draft") : steps[at]?.[1]}:</strong> {text}</span>
     </div>
   );
 }

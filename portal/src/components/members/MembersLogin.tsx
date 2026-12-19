@@ -10,6 +10,7 @@ export default function MembersLogin() {
   const [known] = useState(() => new URLSearchParams(location.search).get("known") === "1");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [emailError, setEmailError] = useState("");
   const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -35,7 +36,7 @@ export default function MembersLogin() {
 
   const link = async (e: Event) => {
     e.preventDefault();
-    if (!email.trim()) { setError("Enter your email first."); return; }
+    if (!email.trim()) { setEmailError("Enter your email first."); return; }
     try {
       await requestMemberLink(email);
       setInfo("If this email belongs to a member of the OneAIM network, a login link is on its way.");
@@ -59,9 +60,9 @@ export default function MembersLogin() {
             <p class="muted">OneAIM network</p>
           </div>
           {known && <div class="demo-hint">You already have a OneAIM login with this email address, so there is no new password to set. Use your existing password, or request a login link below if you don't remember it.</div>}
-          <Field label="Email">
-            <input class="input" type="email" autoComplete="username" required value={email}
-              onInput={e => { setEmail(e.currentTarget.value); setError(""); }} />
+          <Field label="Email" error={emailError}>
+            <input class={`input ${emailError ? "input--invalid" : ""}`} type="email" autoComplete="username" required value={email}
+              onInput={e => { setEmail(e.currentTarget.value); setError(""); setEmailError(""); }} />
           </Field>
           <Field label="Password" error={error}>
             <input class={`input ${error ? "input--invalid" : ""}`} type="password" autoComplete="current-password" required

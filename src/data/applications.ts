@@ -124,9 +124,21 @@ export function getTermLabel(app: Application): string {
     : `SS ${yy(app.year)}`;
 }
 
+/** Names of locations that have no city page on the website yet (added in the
+ *  team portal's settings), as the database delivers them with their rounds. */
+const extraCityNames = new Map<string, string>();
+
+/** Location of a joint round for all cities (team portal: "All cities") */
+export const ALL_CITIES = "all";
+/** Joint round: counts for every city, applicants pick their city on the form */
+export const isJointRound = (a: Application): boolean => (a.city as string) === ALL_CITIES;
+
+/** Does this location have its own page on the website? */
+export const hasCityPage = (city: string): boolean => city in cityData;
+
 /** Display name of the location. */
 export function getCityName(city: CitySlug): string {
-  return cityData[city]?.displayName ?? city;
+  return cityData[city]?.displayName ?? extraCityNames.get(city) ?? city;
 }
 
 /** Display name of the program – from programs.ts, so it lives only there. */
@@ -142,6 +154,7 @@ export function getProgramName(app: Application): string {
  * source – this only assembles them.
  */
 export function getApplicationTitle(app: Application): string {
+  if (isJointRound(app)) return `${getProgramName(app)} – ${getTermLabel(app)} (all cities)`;
   return `${getProgramName(app)} ${getCityName(app.city)} – ${getTermLabel(app)}`;
 }
 
@@ -171,7 +184,8 @@ export function getDaysLeft(app: Application, today?: Date): number {
 
 function matches(city?: CitySlug, program?: string) {
   return (a: Application) =>
-    (city ? a.city === city : true) && (program ? a.program === program : true);
+    // A city's rounds include the joint rounds for all cities
+    (city ? a.city === city || isJointRound(a) : true) && (program ? a.program === program : true);
 }
 
 /** Open rounds, nearest deadline first. Without arguments: all locations. */
@@ -267,7 +281,9 @@ export function getFeaturedApplication(city: CitySlug, today?: Date): Applicatio
 }
 
 /** What the program looks like in this city: dates, visits, partners (CityProgramsPanel). */
-export const getProgramInfoHref = (city: CitySlug, program: string): string => `/${city}#${program}-timeline`;
+export const getProgramInfoHref = (city: CitySlug, program: string): string =>
+  // A new location without its own page: the program page instead
+  hasCityPage(city) ? `/${city}#${program}-timeline` : `/programs/${program}`;
 
 /** The round for the "Coming up" line – the next one that is not yet running. */
 export function getNextUpcoming(city: CitySlug, today?: Date): Application | undefined {
@@ -295,7 +311,9 @@ const SUPABASE_KEY = env("PUBLIC_SUPABASE_ANON_KEY")?.trim();
 /* eslint-disable @typescript-eslint/no-explicit-any */
 function fromDatabase(r: any): Application | undefined {
   const term = /^(WS|SS)\s*(\d{2})/.exec(r.semester_label ?? "");
-  if (!term || !(r.location_id in cityData) || !getProgram(r.program_id)) return undefined;
+  if (!term || !r.location_id || !getProgram(r.program_id)) return undefined;
+  // Locations without a city page yet are shown with their name from the database
+  if (!hasCityPage(r.location_id)) extraCityNames.set(r.location_id, r.location_name || r.location_id);
   return {
     id: `db-${r.slug}`,
     city: r.location_id as CitySlug,

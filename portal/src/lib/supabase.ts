@@ -34,7 +34,7 @@ const MESSAGES: Record<string, string> = {
   slot_full: "This slot was just taken. Please pick another one.",
   not_allowed: "Your account is not allowed to do this.",
   no_slot_booked: "This applicant hasn't booked an interview slot yet.",
-  merge_two_logins: "Both profiles have a login. Only one login per person is possible, so they can't be merged.",
+  merge_two_logins: "Both profiles have a login that is in use (or a team profile). Only one login per person is possible, so they can't be merged.",
   merge_keep_login: "The other profile has a login: keep that one (choose it as the profile to keep).",
   merge_same_application: "Both profiles applied to the same application, so they can't be merged.",
   delete_team_member: "This person is on the team. Remove them from the team first (Team overview), then delete them here.",

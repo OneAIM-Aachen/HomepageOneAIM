@@ -48,7 +48,8 @@ export function TeamShell({ active, children }: { active: NavKey; children: (acc
     return () => { window.removeEventListener("offline", down); window.removeEventListener("online", up); };
   }, []);
   const newCount = useStore(s => s.submissions.filter(x => x.status === "new").length);
-  const unreadMail = useStore(s => s.inbox.filter(m => !m.readAt).length);
+  // Unread conversations (one per person or sender), the same count as the "Unread" filter under Emails
+  const unreadMail = useStore(s => new Set(s.inbox.filter(m => !m.readAt).map(m => m.personId ? `p:${m.personId}` : `e:${(m.fromEmail ?? "").toLowerCase()}`)).size);
   const pendingPosts = useStore(s => s.posts.filter(p => p.status === "pending").length);
   const me = useStore(s => s.team.find(m => m.id === acc?.memberId));
 
@@ -86,7 +87,7 @@ export function TeamShell({ active, children }: { active: NavKey; children: (acc
       <n.Icon />{n.label}
       {n.key === "applications" && newCount > 0 && <span class="nav__badge" title="Applicants waiting for screening">{newCount}</span>}
       {n.key === "board" && pendingPosts > 0 && <span class="nav__badge" title="Posts waiting for approval">{pendingPosts}</span>}
-      {n.key === "outbox" && unreadMail > 0 && <span class="nav__badge" title="Unread emails">{unreadMail}</span>}
+      {n.key === "outbox" && unreadMail > 0 && <span class="nav__badge" title="Unread conversations">{unreadMail}</span>}
     </a>
   );
 

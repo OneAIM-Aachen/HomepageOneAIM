@@ -38,7 +38,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
     <>
       <div class="overlay" onClick={onClose} />
       <div class={`modal ${wide ? "modal--wide" : ""}`} role="dialog" aria-modal="true" aria-label={title}>
-        <div class="row row--between">
+        <div class="row row--between modal__head">
           <h2>{title}</h2>
           <button class="icon-btn" onClick={onClose} aria-label="Close"><IconX /></button>
         </div>
@@ -79,7 +79,7 @@ export function Toaster() {
   const [text, setText] = useState<string | null>(null);
   useEffect(() => {
     let timer: number | undefined;
-    pushToast = t => { setText(t); clearTimeout(timer); timer = window.setTimeout(() => setText(null), 3200); };
+    pushToast = t => { setText(t); clearTimeout(timer); timer = window.setTimeout(() => setText(null), Math.max(3200, t.length * 60)); };
     return () => { pushToast = null; clearTimeout(timer); };
   }, []);
   return text ? <div class="toast" role="status">{text}</div> : null;
@@ -108,7 +108,7 @@ export function useParam(name: string): string | null {
 }
 
 /** Readable text for errors that never reached the server */
-function errorText(e: unknown): string {
+export function errorText(e: unknown): string {
   const msg = e instanceof Error ? e.message : String(e);
   return /Failed to fetch|NetworkError|Load failed/i.test(msg)
     ? "No connection to the server. Check your internet connection and try again."

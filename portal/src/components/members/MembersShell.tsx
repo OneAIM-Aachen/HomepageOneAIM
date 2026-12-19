@@ -5,7 +5,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { currentMember, memberLogout, type Member } from "../../lib/members";
 import { Avatar, ConfirmHost, Toaster } from "../ui/Ui";
-import { demoAvailable, isDemo, setDemo } from "../../lib/demo";
+import { allowDemoFor, demoAvailable, isDemo, setDemo } from "../../lib/demo";
 import { IconLogout } from "../ui/Icons";
 import { areaHref } from "../../lib/areas";
 
@@ -13,7 +13,7 @@ export function MembersShell({ active, children }: { active: "directory" | "boar
   const [me, setMe] = useState<Member | null | undefined>(undefined);
   const load = () => currentMember().then(m => {
     if (!m) window.location.replace(`${areaHref("network", "/login")}?next=${encodeURIComponent(location.pathname + location.search)}`);
-    else setMe(m);
+    else { allowDemoFor(m.isTeam); setMe(m); }
   });
   useEffect(() => { load(); }, []);
   if (!me) return <div class="loading" role="status" aria-label="Loading"><span /></div>;
@@ -27,11 +27,11 @@ export function MembersShell({ active, children }: { active: "directory" | "boar
           <a href={areaHref("network", "/board")} class={active === "board" ? "is-active" : ""} aria-current={active === "board" ? "page" : undefined}>Board</a>
         </nav>
         <span class="spacer" />
-        {demoAvailable() && (
+        {demoAvailable() && me.isTeam && (
           <label class="demo-switch members__demo" title="Adds made-up members and posts, only in this browser">
             <input type="checkbox" role="switch" checked={isDemo()} onChange={e => setDemo(e.currentTarget.checked)} />
             <span class="demo-switch__track" aria-hidden="true"><span /></span>
-            <span>Demo data</span>
+            <span>Demo<span class="members__demo-long"> data</span></span>
           </label>
         )}
         <a href={areaHref("network", "/me")} class={`members__me ${active === "me" ? "is-active" : ""}`} title="My profile" aria-current={active === "me" ? "page" : undefined}><Avatar name={me.name} src={me.photo} /><span>{me.name.split(" ")[0]}</span></a>

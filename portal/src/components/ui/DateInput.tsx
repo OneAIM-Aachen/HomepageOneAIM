@@ -66,6 +66,10 @@ export function DateInput({ kind = "date", value, onChange, onUnfinished, invali
   const [left, setLeft] = useState(false);
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
   const calendar = useRef<HTMLInputElement>(null);
+  // Part whose whole text was selected (on focus, or after moving on by itself): the next
+  // typed character replaces it. Fast typing can arrive before the browser applied the
+  // selection, which used to mix old and new digits (e.g. year "1202").
+  const fresh = useRef<number | null>(null);
   const { problem } = read(kind, p);
 
   // Changed from outside, e.g. "Discard"
@@ -87,7 +91,7 @@ export function DateInput({ kind = "date", value, onChange, onUnfinished, invali
     const v = read(kind, next).value;
     if (v !== told.current) { told.current = v; onChange(v); }
   };
-  const go = (i: number) => { const el = inputs.current[i]; if (el) { el.focus(); el.select(); } };
+  const go = (i: number) => { const el = inputs.current[i]; if (el) { el.focus(); el.select(); fresh.current = i; } };
   const put = (i: number, v: string) => change(now.current.map((x, j) => (j === i ? v : x)));
 
   /** Digit by digit, also when several arrive at once (dictation, autofill): a full part leads to the next one */
@@ -116,6 +120,7 @@ export function DateInput({ kind = "date", value, onChange, onUnfinished, invali
   };
   const key = (i: number, e: KeyboardEvent & { currentTarget: HTMLInputElement }) => {
     const el = e.currentTarget, start = el.selectionStart === 0, end = el.selectionEnd === el.value.length;
+    if (e.key.length > 1 && e.key !== "Tab" && e.key !== "Shift") fresh.current = null;
     if (e.key === "Backspace" && !el.value && i > 0) { e.preventDefault(); const b = inputs.current[i - 1]; b?.focus(); b?.setSelectionRange(9, 9); }
     else if (e.key === "ArrowLeft" && start && i > 0) { e.preventDefault(); go(i - 1); }
     else if (e.key === "ArrowRight" && end && i < parts.length - 1) { e.preventDefault(); go(i + 1); }
@@ -134,8 +139,13 @@ export function DateInput({ kind = "date", value, onChange, onUnfinished, invali
             {x.before && <span class="date-input__sep" aria-hidden="true">{x.before}</span>}
             <input ref={el => { inputs.current[i] = el; }} class={`date-input__part ${x.max === 4 ? "date-input__part--year" : ""}`}
               type="text" inputMode="numeric" autoComplete="off" aria-label={x.name} placeholder={x.hint} disabled={disabled} value={p[i]}
-              onFocus={e => e.currentTarget.select()} onClick={e => e.currentTarget.select()}
-              onInput={e => type(i, e.currentTarget)} onKeyDown={e => key(i, e)}
+              onFocus={e => { e.currentTarget.select(); fresh.current = i; }} onClick={e => { e.currentTarget.select(); fresh.current = i; }}
+              onInput={e => {
+                const ie = e as unknown as InputEvent;
+                if (fresh.current === i && ie.inputType === "insertText" && ie.data) e.currentTarget.value = ie.data;
+                fresh.current = null;
+                type(i, e.currentTarget);
+              }} onKeyDown={e => key(i, e)}
               onBlur={() => { const v = now.current[i]!; if (v.length === 1 && x.max === 2 && x.name !== "Minute") put(i, `0${v}`); }}
               onPaste={e => {
                 const all = parse(kind, e.clipboardData?.getData("text") ?? "");

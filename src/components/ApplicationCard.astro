@@ -15,6 +15,7 @@ import {
   getProgramName,
   getStatus,
   getTermLabel,
+  isJointRound,
 } from "../data/applications";
 
 interface Props {
@@ -54,7 +55,7 @@ const card = app
       status,
       statusLabel: status === "open" ? "Applications open" : "Applications not yet open",
       title:    getProgramName(app),
-      subtitle: `${cityName} · ${getTermLabel(app)}`,
+      subtitle: `${isJointRound(app) ? "All cities" : cityName} · ${getTermLabel(app)}`,
       rows: [
         ...(status !== "open"
           ? [{ label: "Applications open", value: dateFmt.format(new Date(app.opensAt)) }]
@@ -93,7 +94,7 @@ const card = app
     {openRounds.slice(0, MAX_ROWS).map(a => (
       <li class="appc__item">
         <div class="appc__item-text">
-          <a class="appc__name" href={getProgramInfoHref(city, a.program)}>{getProgramName(a)}</a>
+          <a class="appc__name" href={getProgramInfoHref(city, a.program)}>{getProgramName(a)}{isJointRound(a) && " (all cities)"}</a>
           <span>{roundLine(a)}</span>
         </div>
         <a class="appc__btn appc__btn--sm" href={a.applyUrl} aria-label={`Apply for ${getProgramName(a)}`}>Apply</a>

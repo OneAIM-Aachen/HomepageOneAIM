@@ -8,7 +8,7 @@
 // `class` is the page's button style.
 
 import { cities } from "../data/cityData";
-import { getApplyLink, getCityName, getOpenApplications } from "../data/applications";
+import { getApplyLink, getCityName, getOpenApplications, isJointRound } from "../data/applications";
 import { getProgram } from "../data/programs";
 
 interface Props { program: string; verb?: string; class?: string }
@@ -17,7 +17,7 @@ const { program, verb = "Apply", class: className, ...rest } = Astro.props;
 const open = getOpenApplications(undefined, program);
 // Cities that run the program and have nothing open
 const closed = cities.filter(c =>
-  !open.some(a => a.city === c.slug)
+  !open.some(a => a.city === c.slug || isJointRound(a))
   && (program !== "aim-innovate" || c.showInnovate)
   && (program !== "aim-code" || c.showCode !== false));
 const alert = {
@@ -26,7 +26,7 @@ const alert = {
 };
 ---
 
-{open.length === 1 && <a class={className} {...rest} href={open[0].applyUrl}>{verb} in {getCityName(open[0].city)}</a>}
+{open.length === 1 && <a class={className} {...rest} href={open[0].applyUrl}>{isJointRound(open[0]) ? `${verb} now` : `${verb} in ${getCityName(open[0].city)}`}</a>}
 {open.length > 1 && <a class={className} {...rest} href={getApplyLink(program)} data-open-banner>{verb} now</a>}
 {open.length === 0 && <button type="button" class={className} {...rest} {...alert}>Tell me when it opens</button>}
 {open.length > 0 && closed.length > 0 && (

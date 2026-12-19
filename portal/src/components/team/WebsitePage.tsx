@@ -928,7 +928,7 @@ export function CityProgramPartners({ location, semester, round }: { location: s
   const loaded = !!data;
   useEffect(() => { if (loaded && window.location.hash === "#partners") document.getElementById("partners")?.scrollIntoView(); }, [loaded]);
   if (error) return <div class="empty">Could not load the partners: {error}</div>;
-  if (!data) return <div class="loading" role="status" aria-label="Loading"><span /></div>;
+  if (!data) return <div class="loading loading--inline" role="status" aria-label="Loading"><span /></div>;
   const city = data.locations.find(l => l.name === location || l.id === location)?.id ?? location;
   const term = data.semesters.find(x => x.label === semester || x.id === semester)?.id ?? semester;
   return <BatchView data={data} batch={{ city, semester: term }} reload={reload} round={{ id: "", location_id: city, semester_id: term, ...round }} />;

@@ -60,10 +60,14 @@ const footerLinks = [
   .site-footer__links {
     display:   flex;
     flex-wrap: wrap;
-    gap:       var(--space-6);
+    gap:       0 var(--space-6);
   }
 
+  /* At least 44 px tall, so the links are easy to tap on a phone */
   .site-footer__links a {
+    display:     inline-flex;
+    align-items: center;
+    min-height:  44px;
     color:      var(--color-text-on-dark);
     font-size:  var(--fs-small);
     transition: color var(--transition-fast);

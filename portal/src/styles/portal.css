@@ -328,6 +328,8 @@ select.input { appearance: none; padding-right: 36px;
 .app-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lift); }
 .app-card__img { height: 112px; background: var(--p-navy) center/cover no-repeat; position: relative; }
 .app-card__img::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11,16,36,0) 30%, rgba(11,16,36,0.55)); }
+.app-card__img--none { height: 56px; background: linear-gradient(120deg, var(--p-blue-tint), #EFE6FF); }
+.app-card__img--none::after { display: none; }
 .app-card__img .chip { position: absolute; top: 12px; left: 12px; z-index: 1; }
 .app-card__body { padding: 16px 20px 18px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
 .app-card__title { font-size: 1.05rem; font-weight: 800; color: var(--color-text-heading); line-height: 1.25; }
@@ -591,6 +593,9 @@ select.input { appearance: none; padding-right: 36px;
 
 /* Loading spinner while the session and data load */
 .loading { min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+.modal__head { flex-wrap: nowrap; align-items: flex-start; }  /* long titles wrap, the × stays at the right */
+.modal__head h2 { min-width: 0; }
+.loading--inline { min-height: 120px; }  /* inside a card, not a whole page */
 .loading span {
   width: 36px; height: 36px; border-radius: 50%;
   border: 3px solid var(--p-blue-tint); border-top-color: var(--color-brand-blue);
@@ -600,8 +605,9 @@ select.input { appearance: none; padding-right: 36px;
 
 /* ── Emails: conversation list + thread ─────────────────────────────── */
 .mailbox { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 18px; align-items: start; }
-@media (max-width: 1000px) { .mailbox { grid-template-columns: 1fr; } }
 .mailbox__list { max-height: calc(100vh - 220px); overflow-y: auto; position: sticky; top: 16px; }
+/* One column: list above the conversation, scrolling with the page (sticky, it covered the conversation) */
+@media (max-width: 1000px) { .mailbox { grid-template-columns: 1fr; } .mailbox__list { position: static; max-height: 45vh; } }
 .conv {
   all: unset; box-sizing: border-box; width: 100%; cursor: pointer;
   display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px;
@@ -798,7 +804,9 @@ ol.history { list-style: none; padding: 0; margin: 0; }
 .member-card__study { color: var(--color-text-body); }
 @media (max-width: 860px) {
   .members__bar { flex-wrap: wrap; gap: 8px 12px; }
-  .members__nav { order: 3; width: 100%; overflow-x: auto; }
+  /* Second row: Members · Board on the left, the demo switch on the right */
+  .members__nav { order: 3; flex: 1 0 calc(100% - 120px); overflow-x: auto; }
+  .members__demo { order: 4; }
   .members__me span:not(.avatar) { display: none; }
 }
 @media (max-width: 640px) {
@@ -814,7 +822,20 @@ ol.history { list-style: none; padding: 0; margin: 0; }
 .board { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; align-items: start; }
 @media (max-width: 640px) { .board { grid-template-columns: 1fr; } }
 .members__demo { margin-top: 0; padding: 6px 10px; font-size: 13px; }
-@media (max-width: 860px) { .members__demo span:last-child { display: none; } }
+@media (max-width: 860px) { .members__demo-long { display: none; } }
+/* Network → My profile: header */
+.me-contact { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }  /* phone: country + number need the room */
+@media (max-width: 860px) { .me-contact { grid-template-columns: 1fr; } }
+.me-head { display: flex; align-items: center; gap: 16px; }
+.me-head__text { min-width: 0; flex: 1; }
+.me-head__email { overflow-wrap: anywhere; }
+.me-head__links { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.me-head__links .link-btn { color: var(--color-brand-blue); text-decoration: underline; }
+@media (max-width: 600px) {
+  .me-head { flex-wrap: wrap; }
+  .me-head__text { flex-basis: calc(100% - 96px); }
+  .me-head__preview { width: 100%; justify-content: center; }
+}
 .members__me.is-active span:not(.avatar) { color: var(--color-brand-blue); }
 .chip-btn__count { margin-left: 4px; opacity: .65; font-weight: 700; }
 .chip-btn.is-active .chip-btn__count { opacity: .85; }
@@ -996,7 +1017,7 @@ img.receipt { max-height: 340px; background: #fff; }
 .bug-fab {
   position: fixed; z-index: 40;
   right: calc(20px + env(safe-area-inset-right, 0px)); bottom: calc(20px + env(safe-area-inset-bottom, 0px));
-  width: 48px; height: 48px; border-radius: 50%; border: 0; cursor: pointer;
+  width: 48px; height: 48px; border-radius: 50%; border: 0; cursor: grab; touch-action: none; user-select: none;
   display: grid; place-items: center;
   background: var(--color-brand-blue); color: #fff;
   box-shadow: 0 8px 24px rgba(35, 42, 207, 0.32);
@@ -1025,7 +1046,7 @@ body:has(.bulkbar:not([style*="display:none"])) .bug-fab { bottom: calc(96px + e
 /* Email and phone fields (components/ui/ContactInputs.tsx) */
 .field__hint { font-size: 13px; color: var(--color-text-muted); }
 .field__hint .link-btn { color: var(--color-brand-blue); font-weight: 700; text-decoration: underline; }
-.phone-input { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: 8px; }
+.phone-input { display: grid; grid-template-columns: minmax(0, 12rem) minmax(8.5rem, 1fr); gap: 8px; }
 @media (max-width: 520px) { .phone-input { grid-template-columns: 1fr; } }
 
 /* Website content (components/team/WebsitePage.tsx, TextEditor.tsx) */

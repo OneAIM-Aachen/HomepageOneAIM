@@ -15,7 +15,7 @@ import type {
   Account, Answer, Application, Blueprint, Department, EventContact, FeedbackForm, FeedbackResponse, FileRef, FormOptions, InboxMessage, Person, SentEmail, Slot, State, Submission,
   SubmissionStatus, Tags, TemplateKey, Pipeline, RoleEntry, TeamMember, ReviewStage, ScoreSheet, Scorecard, PlannedDecision,
 } from "./types";
-import { appTitle, baseFields, defaultSchedule, defaultTemplates, firstDate, firstName, fmtDate, LOCKED_KINDS, nowLocal, today } from "./fields";
+import { appTitle, baseFields, isAllCities, withHomeCity, defaultSchedule, defaultTemplates, firstDate, firstName, fmtDate, LOCKED_KINDS, nowLocal, today } from "./fields";
 import { FILES_BUCKET, friendlyError, supabase } from "./supabase";
 import { isDemo, withDemo } from "./demo";
 import { fileUrl, removeFile, uploadFile } from "./files";
@@ -80,6 +80,7 @@ function mapApplication(r: any, slots: Slot[]): Application {
     tags: { semester: label(maps.semester, r.semester_id), program: label(maps.program, r.program_id), location: label(maps.location, r.location_id) },
     pipeline: r.pipeline,
     published: r.published,
+    announcedAt: r.announced_at ?? undefined,
     dates: {
       opensAt: r.opens_at, deadline: r.deadline,
       interviewsFrom: r.interviews_from ?? undefined, interviewsTo: r.interviews_to ?? undefined,
@@ -105,7 +106,7 @@ function applicationRow(a: Application) {
     slug: a.slug,
     title: a.title?.trim() || null,
     blueprint_name: a.blueprintName,
-    fields: a.fields,
+    fields: withHomeCity(a.fields, isAllCities(a), state.tagLists.locations),
     program_id: idOf(maps.program, a.tags.program),
     location_id: idOf(maps.location, a.tags.location),
     semester_id: idOf(maps.semester, a.tags.semester),
@@ -184,7 +185,7 @@ export function startLive() {
 }
 
 export async function loadAll(): Promise<void> {
-  const [programs, locations, semesters, members, departments, memberStatus, roles, netAccounts, posts, blueprints, apps, slots, people, subs, comments, history, mails, inbox, mailbox, unis, studyProgs, companyList, reviewers, scoreRows, scorecardRows, feedbackForms, feedbackRows, contacts, eventSignups, netStatus] =
+  const [programs, locations, semesters, members, departments, memberStatus, posts, netAccounts, roles, blueprints, apps, slots, people, subs, comments, history, mails, inbox, mailbox, unis, studyProgs, companyList, reviewers, scoreRows, scorecardRows, feedbackForms, feedbackRows, contacts, eventSignups, netStatus] =
     await Promise.all([
       supabase.from("programs").select("id, name").order("sort_order"),
       supabase.from("locations").select("id, name").order("sort_order"),
@@ -271,7 +272,8 @@ export async function loadAll(): Promise<void> {
     departments: (check(departments) as any[]).map(d => ({
       id: d.id, city: label(maps.location, d.location_id), name: d.name, order: d.sort_order,
     }) as Department),
-    tagLists: { programs: P.map(p => p.name), locations: L.map(l => l.name), semesters: S.map(s => s.label) },
+    // Real cities only; "All cities" (joint rounds) is offered where a round's location is picked
+    tagLists: { programs: P.map(p => p.name), locations: L.filter(l => l.id !== "all").map(l => l.name), semesters: S.map(s => s.label) },
     blueprints: (check(blueprints) as any[]).map(b => ({
       id: b.id, kind: b.kind ?? "application", name: b.name, description: b.description, fields: b.fields ?? [], updatedAt: b.updated_at,
     })),
@@ -322,6 +324,8 @@ export async function loadAll(): Promise<void> {
       status: m.status, error: m.error ?? undefined, queuedBy: m.queued_by, applicationId: m.application_id ?? undefined,
       submissionId: m.submission_id ?? undefined, feedbackId: m.feedback_id ?? undefined, at: m.created_at, personId: m.person_id ?? undefined,
       messageId: m.provider_message_id ?? undefined,
+      references: [...(m.references_ids ?? []), ...(m.in_reply_to ? [m.in_reply_to] : [])],
+      moreTo: m.more_to ?? [], cc: m.cc_emails ?? [],
     }) as SentEmail),
     inbox: (check(inbox) as any[]).map(m => ({
       id: m.id, messageId: m.message_id ?? undefined, references: m.references_ids ?? [],
@@ -575,7 +579,7 @@ export function renderTemplate(text: string, app: Application, person: Pick<Pers
     "{full_name}": person.name,
     "{application}": appTitle(app),
     "{program}": app.tags.program,
-    "{location}": app.tags.location,
+    "{location}": isAllCities(app) ? "" : app.tags.location,
     "{semester}": app.tags.semester,
     "{deadline}": fmtDate(app.dates.deadline),
     "{start_date}": app.dates.startsAt ? fmtDate(app.dates.startsAt) : "soon (date to be announced)",
@@ -583,7 +587,9 @@ export function renderTemplate(text: string, app: Application, person: Pick<Pers
     "{feedback_link}": areaUrl("apply", "/feedback?t=…"),
     ...interviewVars(app, sub),
   };
-  return text.replace(/\{[a-z_]+\}/g, m => vars[m] ?? m);
+  const out = text.replace(/\{[a-z_]+\}/g, m => vars[m] ?? m);
+  // Joint rounds: the empty {location} leaves "OneAIM  team" behind (same as the email sender)
+  return isAllCities(app) ? out.replace(/ {2,}/g, " ").replace(/ +$/gm, "") : out;
 }
 
 // ── Team decisions, scores, comments ─────────────────────────────────────
@@ -893,17 +899,23 @@ export interface ReplyInput {
   /** Message we answer (its Message-ID) and the thread's references */
   inReplyTo?: string;
   references?: string[];
+  /** Further recipients and Cc */
+  moreTo?: string[];
+  cc?: string[];
 }
 
 /** Sends a free-text email from the portal (same sender address, same thread). */
 export async function sendReply(r: ReplyInput, city: string): Promise<{ sent?: number; skipped?: string; failed?: number }> {
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.toEmail)) throw new Error("Please enter a valid recipient address.");
+  const valid = (x: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x);
+  const bad = [r.toEmail, ...(r.moreTo ?? []), ...(r.cc ?? [])].find(x => !valid(x.trim()));
+  if (bad !== undefined) throw new Error(bad.trim() ? `“${bad.trim()}” is not a valid email address.` : "Please enter a recipient.");
   if (!r.subject.trim() || !r.body.trim()) throw new Error("Subject and message can't be empty.");
   check(await supabase.from("email_log").insert({
     template: "reply", to_email: r.toEmail.trim(), to_name: r.toName.trim() || r.toEmail.trim(),
     subject: r.subject.trim(), body: r.body, person_id: r.personId ?? null,
     submission_id: r.submissionId ?? null, application_id: r.applicationId ?? null,
     in_reply_to: r.inReplyTo ?? null, references_ids: r.references ?? [], queued_by: city,
+    more_to: (r.moreTo ?? []).map(x => x.trim()), cc_emails: (r.cc ?? []).map(x => x.trim()),
   }));
   const { data } = await supabase.functions.invoke("send-emails", { body: {} });
   await loadAll();
@@ -1071,7 +1083,9 @@ export async function updatePersonName(personId: string, first: string, last: st
 
 /** Team: two profiles of the same person (different emails) become one; `keep` keeps name and email */
 export async function mergePeople(keep: string, drop: string) {
-  check(await supabase.rpc("merge_people", { p_keep: keep, p_drop: drop }));
+  // An unused network login of the removed profile (invited, password never set) is deleted
+  const login = check(await supabase.rpc("merge_people", { p_keep: keep, p_drop: drop })) as string | null;
+  if (login) await supabase.functions.invoke("team-accounts", { body: { action: "delete_login", user_id: login } }).catch(() => undefined);
   await loadAll();
 }
 

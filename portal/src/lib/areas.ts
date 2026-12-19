@@ -34,3 +34,15 @@ export function areaUrl(area: Area, path = "/"): string {
   const href = areaHref(area, path);
   return /^https?:\/\//.test(href) ? href : `${typeof location !== "undefined" ? location.origin : ""}${href}`;
 }
+
+/** Cities with their own page on one-aim.org (src/data/cityData.ts of the website).
+ *  Add a city here once its page is live. */
+const SITE_CITY_PAGES = ["munich", "aachen", "frankfurt", "heidelberg"];
+const SITE_PROGRAM_PAGES = ["aim-connect", "aim-code", "aim-innovate"];
+
+/** "More about …" on one-aim.org: the program on the city page; for a new city
+ *  without its own page the program page (or the home page). */
+export function siteProgramHref(locationId: string, programId: string): string {
+  if (SITE_CITY_PAGES.includes(locationId)) return areaHref("site", `/${locationId}#${programId}-timeline`);
+  return areaHref("site", SITE_PROGRAM_PAGES.includes(programId) ? `/programs/${programId}` : "/");
+}

@@ -1,7 +1,7 @@
 import { useState } from "preact/hooks";
 import type { Account, Pipeline } from "../../lib/types";
 import { actorLabel, createApplication, useStore } from "../../lib/store";
-import { appPhase, appTitle, fmtShort, PIPELINES, type AppPhase } from "../../lib/fields";
+import { ALL_CITIES, appInCity, appPhase, appTitle, fmtShort, PIPELINES, type AppPhase } from "../../lib/fields";
 import { TeamShell, PageHead } from "./TeamShell";
 import { act, Field, Modal, PhaseChip, useParam } from "../ui/Ui";
 import { IconPlus } from "../ui/Icons";
@@ -27,7 +27,7 @@ function Applications({ acc, startNew }: { acc: Account; startNew: boolean }) {
 
   const list = s.applications
     .filter(a => phase === "all" || appPhase(a) === phase)
-    .filter(a => !loc || a.tags.location === loc)
+    .filter(a => appInCity(a, loc))
     .filter(a => !prog || a.tags.program === prog)
     .filter(a => !sem || a.tags.semester === sem);
 
@@ -68,7 +68,7 @@ function Applications({ acc, startNew }: { acc: Account; startNew: boolean }) {
               const total = subs.length || 1;
               return (
                 <a class="app-card" href={`/application?id=${a.id}`}>
-                  <div class="app-card__img" style={a.image ? `background-image:url(${a.image})` : ""}>
+                  <div class={`app-card__img ${a.image ? "" : "app-card__img--none"}`} style={a.image ? `background-image:url(${a.image})` : ""}>
                     <PhaseChip phase={appPhase(a)} />
                     {a.id.startsWith("demo-") && <span class="chip chip--amber" title="Made up, view only">Demo</span>}
                   </div>
@@ -153,9 +153,13 @@ function NewApplicationModal({ acc, onClose }: { acc: Account; onClose: () => vo
             <select class="input" value={program} onChange={e => setProgram(e.currentTarget.value)}>{s.tagLists.programs.map(t => <option>{t}</option>)}</select>
           </Field>
           <Field label="Location" required>
-            <select class="input" value={location} onChange={e => setLocation(e.currentTarget.value)}>{s.tagLists.locations.map(t => <option>{t}</option>)}</select>
+            <select class="input" value={location} onChange={e => setLocation(e.currentTarget.value)}>
+              {s.tagLists.locations.map(t => <option>{t}</option>)}
+              <option value={ALL_CITIES}>All cities (joint round)</option>
+            </select>
           </Field>
         </div>
+        {location === ALL_CITIES && <span class="field__help">A joint round counts for every city. The form asks applicants which city they're closest to, and emails are signed by "OneAIM".</span>}
         <span class="field__help">Missing an option? Add it under <a href="/settings">Settings → Tags</a>.</span>
       </div>
 

@@ -1,7 +1,7 @@
 // Network board pieces shared by the members site and the team portal:
 // a post card and the form to write / edit a post.
 import type { ComponentChildren } from "preact";
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import { DateInput, useUnfinished } from "../ui/DateInput";
 import { fmtDate } from "../../lib/fields";
 import { Field, Modal } from "../ui/Ui";
@@ -76,6 +76,7 @@ export function PostForm({ initial, title, submitLabel, note, onSubmit, onClose 
 }) {
   const [d, setD] = useState<PostDraft>(initial ?? { kind: "job", title: "", body: "" });
   const [busy, setBusy] = useState(false);
+  const sending = useRef(false);
   const linkOk = !d.link?.trim() || /^https?:\/\/\S+$/.test(d.link.trim());
   const unfinished = useUnfinished();
   const valid = d.title.trim().length >= 3 && d.body.trim() && linkOk && !unfinished.any;
@@ -83,9 +84,9 @@ export function PostForm({ initial, title, submitLabel, note, onSubmit, onClose 
     <Modal title={title} onClose={onClose} wide>
       <form class="stack" onSubmit={async e => {
         e.preventDefault();
-        setBusy(true);
-        await onSubmit(d);
-        setBusy(false);
+        if (sending.current) return;   // no second post from a double click or Enter
+        sending.current = true; setBusy(true);
+        try { await onSubmit(d); } finally { sending.current = false; setBusy(false); }
       }}>
         {note && <p class="muted small">{note}</p>}
         <div class="row" style="gap:6px" role="group" aria-label="Type">

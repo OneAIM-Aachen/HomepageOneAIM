@@ -71,6 +71,9 @@ function render(text: string, vars: Record<string, string>) {
   return text.replace(/\{[a-z_]+\}/g, m => vars[m] ?? m);
 }
 
+/** An empty {location} (joint rounds for all cities) leaves "OneAIM  team" behind: close the gap */
+const tidy = (text: string) => text.replace(/ {2,}/g, " ").replace(/ +$/gm, "");
+
 const escapeHtml = (s: string) => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 
 function toHtml(body: string) {
@@ -131,7 +134,7 @@ Deno.serve(async req => {
     try {
       const { data: app } = mail.application_id
         ? await db.from("applications")
-            .select("title, pipeline, templates, deadline, starts_at, programs(name), locations(name), semesters(label)")
+            .select("title, pipeline, templates, deadline, starts_at, location_id, programs(name), locations(name), semesters(label)")
             .eq("id", mail.application_id).single()
         : { data: null };
       // Already written emails may have no application; all others need one
@@ -155,7 +158,9 @@ Deno.serve(async req => {
 
       // deno-lint-ignore no-explicit-any
       const a = app as any;
-      const program = a?.programs?.name ?? "", location = a?.locations?.name ?? "", semester = a?.semesters?.label ?? "";
+      // A joint round for all cities is signed by "OneAIM", not by a city team
+      const allCities = a?.location_id === "all";
+      const program = a?.programs?.name ?? "", location = allCities ? "" : a?.locations?.name ?? "", semester = a?.semesters?.label ?? "";
       const title = a ? (a.title || `${program} ${location} – ${semester}`) : "";
       const tpl: Tpl = written
         ? { subject: mail.subject ?? "", body: mail.body ?? "" }
@@ -179,10 +184,10 @@ Deno.serve(async req => {
         "{interview_place}": slot?.location || "Online",
         "{meeting_link}": slot?.meeting_link || "follows in a separate email",
       };
-      const subject = written ? tpl.subject : render(tpl.subject, vars);
-      const body = written ? tpl.body : render(tpl.body, vars);
+      const subject = written ? tpl.subject : tidy(render(tpl.subject, vars));
+      const body = written ? tpl.body : tidy(render(tpl.body, vars));
       const to = settings.test_mode ? settings.test_recipient : mail.to_email;
-      const sender = { name: render(settings.sender_name, vars).replace(/\s+$/, "") || "OneAIM", email: settings.sender_email };
+      const sender = { name: tidy(render(settings.sender_name, vars)) || "OneAIM", email: settings.sender_email };
       // Booked interview: calendar invitation with the meeting link
       const ics = mail.template === "interview_booked" && slot
         ? interviewIcs({
@@ -202,7 +207,9 @@ Deno.serve(async req => {
         body: JSON.stringify({
           sender,
           ...(Object.keys(threadHeaders).length ? { headers: threadHeaders } : {}),
-          to: [{ email: to, name: mail.to_name }],
+          // Further recipients and Cc (Reply all / Forward from the portal); test mode: only the test inbox
+          to: [{ email: to, name: mail.to_name }, ...(settings.test_mode ? [] : (mail.more_to ?? []).map((email: string) => ({ email })))],
+          ...(!settings.test_mode && mail.cc_emails?.length ? { cc: mail.cc_emails.map((email: string) => ({ email })) } : {}),
           replyTo: { email: settings.reply_to || settings.sender_email },
           subject: settings.test_mode ? `[TEST → ${mail.to_email}] ${subject}` : subject,
           textContent: body,

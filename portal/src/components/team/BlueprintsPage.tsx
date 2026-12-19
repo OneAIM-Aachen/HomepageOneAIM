@@ -132,6 +132,13 @@ function Editor({ id }: { id: string }) {
   const content = (b: Blueprint) => JSON.stringify([b.name, b.description, b.fields]);
   const dirty = content(draft) !== content(original);
   const save = () => act(() => saveBlueprint(draft), "Blueprint saved");
+  const remove = async () => {
+    const what = original.kind === "feedback" ? "feedback form" : "blueprint";
+    if (!(await confirmDialog({ title: `Delete ${what}?`, danger: true, confirmLabel: `Delete ${what}`,
+      message: `Do you really want to delete the ${what} "${original.name}"?\n\nApplications that use it keep their copy.` }))) return;
+    if (await act(async () => { await deleteBlueprint(original.id); return true; }, original.kind === "feedback" ? "Feedback form deleted" : "Blueprint deleted"))
+      window.location.href = "/blueprints";
+  };
 
   const feedback = original.kind === "feedback";
   return (
@@ -142,6 +149,7 @@ function Editor({ id }: { id: string }) {
         actions={<>
           <button class="btn btn--secondary" onClick={() => setPreview(true)}>Preview form</button>
           {!feedback && <a class="btn btn--secondary" href="/applications?new=1">Use for new application</a>}
+          <button class="btn btn--danger" onClick={remove}>Delete</button>
           <button class="btn btn--primary" disabled={!dirty} onClick={save}>{dirty ? "Save changes" : "Saved"}</button>
         </>} />
 

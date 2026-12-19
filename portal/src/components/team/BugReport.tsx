@@ -1,4 +1,5 @@
-// Bug report button (team area): a round button in the lower right corner opens a
+// Bug report button (team area): a round button in the lower right corner (can be
+// dragged elsewhere; the spot is remembered in this browser) opens a
 // window to describe a problem and optionally add a screenshot; the edge function
 // `bug-report` turns it into a GitHub issue.
 //
@@ -13,7 +14,7 @@
 //      (Edge Functions → bug-report → Delete), remove the secret BUG_REPORT_GITHUB_TOKEN
 //   3. add a migration with `drop table public.bug_reports;`
 //   4. remove PUBLIC_BUG_REPORTS from portal/netlify.toml
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { supabase } from "../../lib/supabase";
 import { Field, Modal, toast } from "../ui/Ui";
 
@@ -43,12 +44,54 @@ async function compress(file: File): Promise<string> {
   }
 }
 
+const POS_KEY = "oneaim-bug-fab";   // where the button was dragged to: { right, bottom } in px
+
+/** Saved position, kept inside the window */
+function clampPos(p: { right: number; bottom: number }) {
+  const max = (n: number) => Math.max(8, n - 56);
+  return { right: Math.min(Math.max(8, p.right), max(window.innerWidth)), bottom: Math.min(Math.max(8, p.bottom), max(window.innerHeight)) };
+}
+
 export function BugReport() {
   const [open, setOpen] = useState(false);
+  // The button can be dragged anywhere (mouse or finger); a short tap still opens the dialog
+  const [pos, setPos] = useState<{ right: number; bottom: number } | null>(() => {
+    try { const v = JSON.parse(localStorage.getItem(POS_KEY) ?? "null"); return v ? clampPos(v) : null; } catch { return null; }
+  });
+  const drag = useRef<{ x: number; y: number; right: number; bottom: number; moved: boolean } | null>(null);
+  useEffect(() => {
+    const fit = () => setPos(p => (p ? clampPos(p) : p));
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, []);
   if (!BUG_REPORTS_ON) return null;
+  const down = (e: PointerEvent) => {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    drag.current = { x: e.clientX, y: e.clientY, right: window.innerWidth - r.right, bottom: window.innerHeight - r.bottom, moved: false };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+  const move = (e: PointerEvent) => {
+    const d = drag.current;
+    if (!d) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (!d.moved && Math.hypot(dx, dy) < 6) return;
+    d.moved = true;
+    const next = clampPos({ right: d.right - dx, bottom: d.bottom - dy });
+    // Saved right away, so the spot is kept even if the drag doesn't end cleanly
+    try { localStorage.setItem(POS_KEY, JSON.stringify(next)); } catch { /* private mode: just not remembered */ }
+    setPos(next);
+  };
+  const up = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (d && !d.moved) setOpen(true);
+  };
   return (
     <>
-      <button class="bug-fab" onClick={() => setOpen(true)} title="Report a problem" aria-label="Report a problem">
+      <button class="bug-fab" title="Report a problem (drag to move)" aria-label="Report a problem"
+        style={pos ? `right:${pos.right}px;bottom:${pos.bottom}px` : undefined}
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; }}
+        onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(true); } }}>
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M8 9V7a4 4 0 0 1 8 0v2" /><rect x="6" y="9" width="12" height="11" rx="6" /><path d="M12 13v7M3 13h3M18 13h3M4 7l2.5 2.5M20 7l-2.5 2.5M4 20l2.5-2.5M20 20l-2.5-2.5" />
         </svg>

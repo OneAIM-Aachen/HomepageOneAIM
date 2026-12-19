@@ -302,7 +302,7 @@ export const cityData: Record<CitySlug, CityData> = {
     heroImage:    "/images/cities/heidelberg-hero.jpg",
     heroImageAlt: "Heidelberg with the castle and the Old Bridge in autumn light",
     universityLogos: [
-      { src: "/images/universities/heidelberg-uni.svg", alt: "Heidelberg University" },
+      { src: "/images/universities/heidelberg-uni-icon.svg", alt: "Heidelberg University" },
     ],
     advisor: {
       name: "Prof. Dr. med. Jakob Nikolas Kather, MSc",

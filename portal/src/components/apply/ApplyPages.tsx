@@ -7,13 +7,14 @@ import {
   bookSlot, cancelSignup, fetchFormOptions, fetchPublishedApplications, getBooking, getFeedback, openSignup, submitApplication, submitFeedback,
   type Booking, type PublicApplication, type PublicFeedback, type Signup,
 } from "../../lib/store";
-import { appTitle, fmtDate, fmtSlot, firstName, formatFee, isTba, programDateLabel } from "../../lib/fields";
+import { ALL_CITIES, appTitle, fmtDate, fmtSlot, firstName, formatFee, isTba, programDateLabel } from "../../lib/fields";
 import { FormRenderer } from "./FormRenderer";
 import { fetchApplyProfile, hasAccount, memberLogin, memberLogout, requestMemberLink, type ApplyProfile } from "../../lib/members";
 import type { Answer, Field as FieldT } from "../../lib/types";
 import { useParam } from "../ui/Ui";
 import { IconCalendar } from "../ui/Icons";
-import { areaHref } from "../../lib/areas";
+import { areaHref, siteProgramHref } from "../../lib/areas";
+import { supabase } from "../../lib/supabase";
 
 function Frame({ children }: { children: ComponentChildren }) {
   return (
@@ -104,9 +105,10 @@ export function ApplyHome() {
   const live = apps.filter(a => a.phase === "open" || a.phase === "upcoming");
   const eq = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
   // Only what can be applied for now or soon
-  const locations = [...new Set(live.map(a => a.tags.location))].sort();
+  // Joint rounds ("All cities") count for every city instead of being a city of their own
+  const locations = [...new Set(live.map(a => a.tags.location).filter(l => l !== ALL_CITIES))].sort();
   const programs = [...new Set(live.map(a => a.tags.program))].sort();
-  const match = (a: PublicApplication) => (!loc || eq(a.tags.location, loc)) && (!prog || eq(a.tags.program, prog));
+  const match = (a: PublicApplication) => (!loc || eq(a.tags.location, loc) || a.tags.location === ALL_CITIES) && (!prog || eq(a.tags.program, prog));
   const open = apps.filter(a => a.phase === "open" && match(a)).sort((a, b) => a.dates.deadline.localeCompare(b.dates.deadline));
   const soon = apps.filter(a => a.phase === "upcoming" && match(a)).sort((a, b) => a.dates.opensAt.localeCompare(b.dates.opensAt));
   const filtered = !!(loc || prog);
@@ -138,7 +140,8 @@ export function ApplyHome() {
         )}
         {open.length === 0 && (filtered
           ? <div class="empty">No open applications for this selection. <button class="btn btn--ghost btn--sm" onClick={() => { setLoc(""); setProg(""); }}>Show all</button></div>
-          : <div class="empty">No applications are open right now. Follow us on Instagram to hear about the next round.</div>)}
+          : <div class="empty">No applications are open right now.</div>)}
+        {open.length === 0 && !filtered && <CityUpdatesForm />}
         <div class="app-grid">
           {open.map(a => (
             <a class="app-card" href={applyHref(a)}>
@@ -190,7 +193,7 @@ export function ApplyForm() {
           <p class="muted" style="max-width:480px">
             {app.pipeline === "instant"
               ? "Your registration is confirmed. We'll send you a confirmation email."
-              : `We received your application for ${appTitle(app)}. We'll get back to you after the deadline (${fmtDate(app.dates.deadline)}).`}
+              : `We received your application for ${appTitle(app)} and are sending you a confirmation email (please check your spam folder if it doesn't arrive). We'll get back to you after the deadline (${fmtDate(app.dates.deadline)}).`}
           </p>
           <a class="btn btn--secondary" href={areaHref("apply")}>See other applications</a>
         </div>
@@ -206,7 +209,7 @@ export function ApplyForm() {
           <h1>{appTitle(app)}</h1>
           {app.intro && <p>{app.intro}</p>}
           <Facts app={app} />
-          <a class="apply-hero__more" href={areaHref("site", `/${app.locationId}#${app.programId}-timeline`)} target="_blank" rel="noopener">More about {app.tags.program} in {app.tags.location} ↗</a>
+          <a class="apply-hero__more" href={siteProgramHref(app.locationId, app.programId)} target="_blank" rel="noopener">More about {app.tags.program} in {app.tags.location} ↗</a>
           <div style="height:30px" />
         </div>
         <div class="form-card">
@@ -463,5 +466,62 @@ export function SignupPage() {
           : <button class="btn btn--secondary" disabled={busy} onClick={remove}>{event ? "Cancel my sign-up" : "Unsubscribe"}</button>}
       </div>
     </Frame>
+  );
+}
+
+const SUBSCRIBE_ERRORS: Record<string, string> = {
+  invalid_email: "Please check your email address.",
+  invalid_name: "Please enter your name (no links or special characters).",
+  too_many_submissions: "Too many sign-ups from this internet connection. Please try again in an hour.",
+};
+
+/** Nothing open: sign up for the city updates (same list as "Tell me when applications open" on the website) */
+function CityUpdatesForm() {
+  const [cities, setCities] = useState<{ id: string; name: string }[]>([]);
+  const [city, setCity] = useState("");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState("");
+  useEffect(() => {
+    supabase.rpc("public_locations").then(({ data }) => setCities((data ?? []) as { id: string; name: string }[]));
+  }, []);
+  if (done) {
+    return <div class="card stack-s"><h2 style="font-size:1.2rem">Almost done</h2><p class="muted">Please check {done}: if you're not on the list yet, we've sent you a link to confirm. After the click you're on the list.</p></div>;
+  }
+  return (
+    <form class="card stack" onSubmit={async e => {
+      e.preventDefault();
+      setBusy(true); setError("");
+      const { error: err } = await supabase.rpc("subscribe_city_updates", { p_location: city, p_name: name.trim(), p_email: email.trim() });
+      setBusy(false);
+      if (err) setError(SUBSCRIBE_ERRORS[err.message] ?? "That didn't work. Please try again in a moment.");
+      else setDone(email.trim());
+    }}>
+      <div class="stack-s">
+        <h2 style="font-size:1.2rem">Get an email when applications open</h2>
+        <p class="muted small">We'll write to you when applications open and about upcoming events in your city. You can unsubscribe at any time.</p>
+      </div>
+      <div class="grid-3">
+        <label class="field"><span class="field__label">City</span>
+          <select class="input" required value={city} onChange={e => setCity(e.currentTarget.value)}>
+            <option value="">Please choose</option>
+            {cities.map(c => <option value={c.id}>{c.name}</option>)}
+          </select>
+        </label>
+        <label class="field"><span class="field__label">Name</span>
+          <input class="input" required maxLength={120} autoComplete="name" value={name} onInput={e => setName(e.currentTarget.value)} />
+        </label>
+        <label class="field"><span class="field__label">Email</span>
+          <input class="input" type="email" required autoComplete="email" value={email} onInput={e => setEmail(e.currentTarget.value)} />
+        </label>
+      </div>
+      {error && <p class="field__error" role="alert">{error}</p>}
+      <div class="row" style="justify-content:space-between">
+        <a class="small" href="https://one-aim.org/datenschutz" target="_blank" rel="noopener">Privacy policy</a>
+        <button class="btn btn--primary" disabled={busy}>{busy ? "Sending…" : "Keep me posted"}</button>
+      </div>
+    </form>
   );
 }

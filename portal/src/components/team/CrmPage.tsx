@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Account, Application, EventContact, FileRef, Person, Submission, SubmissionStatus } from "../../lib/types";
 import { actorLabel, applicantScore, changePersonEmail, deletePerson, inviteToNetworkSite, mergePeople, updatePersonName, loadEmailSettings, personalize, removeEventContact, ROLE_LABEL, sendGroupEmail, useStore, type EmailSettings } from "../../lib/store";
-import { appTitle, DEGREE_OPTIONS, fmtDate, SEMESTER_OPTIONS, STATUS_LABEL, TEMPLATE_LABEL } from "../../lib/fields";
+import { applicantCity, appTitle, DEGREE_OPTIONS, fmtDate, SEMESTER_OPTIONS, STATUS_LABEL, TEMPLATE_LABEL } from "../../lib/fields";
 import { TeamShell, PageHead } from "./TeamShell";
-import { act, Avatar, confirmDialog, Drawer, Field, Modal, StatusChip, useParam } from "../ui/Ui";
+import { act, Avatar, confirmDialog, Drawer, errorText, Field, Modal, StatusChip, toast, useParam } from "../ui/Ui";
 import { IconDownload, IconFile, IconMail, IconSearch } from "../ui/Icons";
 import { Answers, FileCard, isFile, openFile } from "./Answers";
 import { companyPeriod, researchGroupText } from "../apply/CompanyInput";
@@ -76,8 +76,8 @@ function Crm({ acc, initial }: { acc: Account; initial: string | null }) {
     if (degree && p.degree !== degree) return false;
     if (teamOnly && !s.team.some(m => m.personId === p.id)) return false;
     // Tag filters and outcome apply to the same submission, e.g. "accepted in AIM Connect Aachen"
-    const match = subs.filter(({ app }) => (!appId || app!.id === appId) &&
-      (!program || app!.tags.program === program) && (!location || app!.tags.location === location) && (!semester || app!.tags.semester === semester));
+    const match = subs.filter(({ app, sub }) => (!appId || app!.id === appId) &&
+      (!program || app!.tags.program === program) && (!location || applicantCity(app!, sub.answers) === location) && (!semester || app!.tags.semester === semester));
     // City updates have a city, but no program or round
     const contactHere = !!contact && !program && !semester && !appId && (contact.anyCity || contact.cities.includes(location));
     if ((program || location || semester || appId) && match.length === 0 && !contactHere) return false;
@@ -404,11 +404,19 @@ function MergeDialog({ person: p, onClose, onMerged }: { person: Person; onClose
   const [keepThis, setKeepThis] = useState(true);
   const [busy, setBusy] = useState(false);
   const hits = q.trim().length < 2 ? [] : people.filter(x => x.id !== p.id && `${x.name} ${x.email}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 8);
+  const [error, setError] = useState("");
   const merge = async () => {
     if (!other) return;
     setBusy(true);
     const [keep, drop] = keepThis ? [p, other] : [other, p];
-    if (await act(async () => { await mergePeople(keep.id, drop.id); return true; }, `Merged into ${keep.name} (${keep.email})`)) { onClose(); onMerged(); }
+    setError("");
+    try {
+      await mergePeople(keep.id, drop.id);
+      toast(`Merged into ${keep.name} (${keep.email})`);
+      onClose(); onMerged();
+    } catch (e) {
+      setError(errorText(e));   // stays in the dialog (a toast would vanish while the dialog stays open)
+    }
     setBusy(false);
   };
   return (
@@ -430,6 +438,7 @@ function MergeDialog({ person: p, onClose, onMerged }: { person: Person; onClose
             <label class="check"><input type="radio" name="keep" checked={keepThis === (i === 0)} onChange={() => setKeepThis(i === 0)} /><span><strong>{x.name}</strong> · {x.email}</span></label>
           ))}
           <p class="muted small">Missing details (phone, studies …) are taken from the other profile. This can't be undone.</p>
+          {error && <p class="field__error" role="alert">{error}</p>}
         </div>
       )}
       <div class="row" style="justify-content:flex-end">
@@ -456,7 +465,7 @@ function DeleteDialog({ person: p, onClose, onDeleted }: { person: Person; onClo
   };
   return (
     <Modal title={`Delete ${p.name}?`} onClose={onClose}>
-      <p>This deletes <strong>{p.name}</strong> ({p.email}) completely: profile, all applications with answers and CVs, event sign-ups, newsletter and their network login. Emails already sent stay in the email history without the link to the person.</p>
+      <p>This deletes <strong>{p.name}</strong> ({p.email}) completely: profile, all applications with answers and CVs, event sign-ups, city updates, their network login and their email conversation (received and sent emails).</p>
       <p><strong>This can't be undone.</strong></p>
       <div class="row" style="justify-content:flex-end">
         <button class="btn btn--ghost" onClick={onClose}>Cancel</button>

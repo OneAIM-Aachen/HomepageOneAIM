@@ -127,7 +127,7 @@ function EmailSection() {
       </div>
 
       <div class="grid-2">
-        <Field label="Sender address" help="Must be a verified sender in Brevo. Later: applications@one-aim.org.">
+        <Field label="Sender address" help="Must be a verified sender in Brevo. Replies arrive in this mailbox (Emails page).">
           <input class="input" type="email" value={d.sender_email} onInput={e => set({ sender_email: e.currentTarget.value })} />
         </Field>
         <Field label="Sender name" help='e.g. "OneAIM {location}" → "OneAIM Aachen"'>
@@ -332,7 +332,7 @@ function ProfileLists() {
             {!qU.trim() && <p class="muted small" style="padding:6px 8px">{uniMatches.length ? "Universities people chose so far. Search to see all." : "Search to see the list."}</p>}
             {uniMatches.map(u => (
               <div class="list-row">
-                <span>{u.name}{(u.country || u.city) && <span class="muted small"> · {u.country ?? u.city}</span>}<span class="muted small"> · {used("university", u.name)} people</span></span>
+                <span>{u.name}{(u.country || u.city) && <span class="muted small"> · {u.country ?? u.city}</span>}<span class="muted small"> · {used("university", u.name)} {used("university", u.name) === 1 ? "person" : "people"}</span></span>
                 <button class="icon-btn" aria-label={`Remove ${u.name}`} onClick={() => remove("university", u.id, u.name)}><IconX /></button>
               </div>
             ))}
@@ -390,7 +390,7 @@ function ProfileLists() {
                 <div class="picker__group">{cat}</div>
                 {items.map(c => (
                   <div class="list-row">
-                    <span>{c.name}{c.aliases.length > 0 && <span class="muted small"> · {c.aliases.join(", ")}</span>}<span class="muted small"> · {used("company", c.name)} people</span></span>
+                    <span>{c.name}{c.aliases.length > 0 && <span class="muted small"> · {c.aliases.join(", ")}</span>}<span class="muted small"> · {used("company", c.name)} {used("company", c.name) === 1 ? "person" : "people"}</span></span>
                     <button class="icon-btn" aria-label={`Remove ${c.name}`} onClick={() => remove("company", c.id, c.name)}><IconX /></button>
                   </div>
                 ))}

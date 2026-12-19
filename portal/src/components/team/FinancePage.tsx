@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import { DateInput } from "../ui/DateInput";
 import type { Account, TeamMember } from "../../lib/types";
 import { useStore } from "../../lib/store";
-import { appTitle, fmtDate, fmtShort } from "../../lib/fields";
+import { appInCity, appTitle, fmtDate, fmtShort } from "../../lib/fields";
 import { isDemo } from "../../lib/demo";
 import {
   bankStatus, connectBank, deleteIban, disconnectBank, formatIban, ibanValid, isFinance, listBanks, loadBankData, loadMyIbans, normalizeIban,
@@ -374,7 +374,7 @@ function MyClaims({ me, memberId, city, claims, ops }: { me: string; memberId?: 
 let demoIbans: SavedIban[] | null = null;
 
 function NewClaim({ me, memberId, city, onClose, onSubmit }: { me: string; memberId?: string; city: string; onClose: () => void; onSubmit: (c: Claim) => Promise<void> | void }) {
-  const apps = useStore(s => s.applications.filter(a => a.tags.location === city).slice(0, 6));
+  const apps = useStore(s => s.applications.filter(a => appInCity(a, city)).slice(0, 6));
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState("");

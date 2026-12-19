@@ -57,7 +57,7 @@ function Team({ acc }: { acc: Account }) {
         </div>
       )}
 
-      <div class="stats" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+      <div class="stats">
         <div class="card stat"><span class="stat__num">{team.length}</span><span class="stat__label">Team members</span><span class="muted small">{s.departments.length} departments</span></div>
         <div class="card stat"><span class="stat__num">{alumni.length}</span><span class="stat__label">Alumni</span></div>
         <div class="card stat"><span class="stat__num">{noLogin}</span><span class="stat__label">Without login</span><span class="muted small">no email added yet</span></div>

@@ -145,10 +145,23 @@ async function brevo(db: SupabaseClient, to: { email: string; name: string }, su
         escapeHtml(body).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#0052E9">$1</a>').replace(/\n/g, "<br>")}</div>`,
     }),
   });
-  if (!res.ok) {
-    const out = await res.json().catch(() => ({}));
-    throw new Error(`Brevo ${res.status}: ${out.message ?? ""}`);
-  }
+  const out = await res.json().catch(() => ({}));
+  await logAccountMail(db, to, subject, body, res.ok ? null : `Brevo ${res.status}: ${out.message ?? ""}`, out.messageId);
+  if (!res.ok) throw new Error(`Brevo ${res.status}: ${out.message ?? ""}`);
+}
+
+/** Shows account emails in the portal's email history. Personal links are not stored:
+ *  every team member can read the history, and these links log someone in. */
+async function logAccountMail(db: SupabaseClient, to: { email: string; name: string }, subject: string, body: string, error: string | null, messageId?: string) {
+  try {
+    const { data: p } = await db.from("people").select("id").ilike("email", to.email.trim()).maybeSingle();
+    await db.from("email_log").insert({
+      template: "account", person_id: p?.id ?? null, to_email: to.email, to_name: to.name || to.email,
+      subject, body: body.replace(/https?:\/\/\S+/g, "[personal link, not stored]"),
+      status: error ? "failed" : "sent", error, provider_message_id: messageId ?? null,
+      queued_by: "OneAIM", sent_at: error ? null : new Date().toISOString(),
+    });
+  } catch { /* the email itself matters more than its log entry */ }
 }
 
 const EMAIL_CHANGE_VALID_MS = 24 * 3600 * 1000;
@@ -264,7 +277,14 @@ Deno.serve(async req => {
       const caller = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
         global: { headers: { Authorization: `Bearer ${jwt}` } },
       });
-      const { data: personId } = await caller.rpc("my_person_id");
+      // Who is calling: the logged-in user's network account (or team profile).
+      // (my_person_id() isn't callable by logged-in users, so look it up here.)
+      const { data: own } = await caller.auth.getUser(jwt);
+      const uid = own.user?.id;
+      if (!uid) return json({ error: "not_allowed" }, 403);
+      const { data: acc } = await db.from("network_accounts").select("person_id").eq("user_id", uid).maybeSingle();
+      const { data: tm } = acc ? { data: null } : await db.from("team_members").select("person_id").eq("user_id", uid).maybeSingle();
+      const personId = acc?.person_id ?? tm?.person_id;
       if (!personId) return json({ error: "not_allowed" }, 403);
       const email = String(input.email ?? "").trim().toLowerCase();
       if (!validEmail(email)) return json({ error: "invalid_email" }, 400);
@@ -274,7 +294,6 @@ Deno.serve(async req => {
       const { data: takenP } = await db.from("people").select("id").eq("email", email).neq("id", p.id).maybeSingle();
       const { data: takenM } = await db.from("team_members").select("id, person_id").eq("email", email).maybeSingle();
       const takenU = (await db.rpc("auth_user_id", { p_email: email })).data as string | null;
-      const { data: own } = await caller.auth.getUser(jwt);
       if (takenP || (takenM && takenM.person_id !== p.id) || (takenU && takenU !== own.user?.id)) return json({ error: "email_taken" }, 409);
       const { count } = await db.from("email_changes").select("token", { count: "exact", head: true })
         .eq("person_id", p.id).gte("created_at", new Date(Date.now() - 3600_000).toISOString());

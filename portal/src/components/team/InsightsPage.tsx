@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Application, Person, State, Submission } from "../../lib/types";
 import { useStore } from "../../lib/store";
-import { appTitle, DEGREE_OPTIONS, fmtDate, SEMESTER_OPTIONS } from "../../lib/fields";
+import { ALL_CITIES, appInCity, applicantCity, appTitle, DEGREE_OPTIONS, fmtDate, SEMESTER_OPTIONS } from "../../lib/fields";
 import { TeamShell, PageHead } from "./TeamShell";
 import { IconDownload } from "../ui/Icons";
 
@@ -19,7 +19,7 @@ const CITY_COLORS = ["#0052E9", "#eb6834", "#1baf7a", "#8D2DF1"];
 const STAGE_COLORS = ["#86b6ef", "#3987e5", "#0052E9"];
 
 type Status = "" | "accepted" | "pending" | "rejected";
-type Entry = { sub: Submission; app: Application; person: Person };
+type Entry = { sub: Submission; app: Application; person: Person; city: string };
 
 const isAccepted = (x: Submission) => x.status === "accepted" || x.status === "confirmed";
 const reachedInterview = (x: Submission) => x.status === "invited" || x.history.some(h => h.status === "invited");
@@ -45,18 +45,19 @@ function Insights() {
   const all: Entry[] = useMemo(() => s.submissions.flatMap(sub => {
     const app = s.applications.find(a => a.id === sub.applicationId);
     const person = s.people.find(p => p.id === sub.personId);
-    return app && person ? [{ sub, app, person }] : [];
+    // City: the round's, or the applicant's pick in a joint round for all cities
+    return app && person ? [{ sub, app, person, city: applicantCity(app, sub.answers) || ALL_CITIES }] : [];
   }), [s]);
 
   const entries = all.filter(e =>
     (!appId || e.app.id === appId) &&
-    (!city || e.app.tags.location === city) && (!program || e.app.tags.program === program) && (!round || e.app.tags.semester === round) &&
+    (!city || e.city === city) && (!program || e.app.tags.program === program) && (!round || e.app.tags.semester === round) &&
     (!status || (status === "accepted" ? isAccepted(e.sub) : status === "rejected" ? e.sub.status === "rejected" : e.sub.status === "new" || e.sub.status === "invited")));
   // Applications to choose from: those matching city / program / round, newest first.
   // Two rounds with the same title (e.g. two AIM Connect Munich rounds in one semester)
   // are told apart by their opening date.
   const appOptions = s.applications
-    .filter(a => (!city || a.tags.location === city) && (!program || a.tags.program === program) && (!round || a.tags.semester === round))
+    .filter(a => appInCity(a, city) && (!program || a.tags.program === program) && (!round || a.tags.semester === round))
     .filter(a => all.some(e => e.app.id === a.id))
     .sort((a, b) => b.dates.opensAt.localeCompare(a.dates.opensAt));
   const appTitleCount = new Map<string, number>();
@@ -131,14 +132,14 @@ function Insights() {
         {sel("City", city, setCity, [["", "All cities"], ...s.tagLists.locations.map(l => [l, l] as [string, string])])}
         {sel("Program", program, setProgram, [["", "All programs"], ...s.tagLists.programs.map(l => [l, l] as [string, string])])}
         {sel("Round", round, setRound, [["", "All rounds"], ...s.tagLists.semesters.map(l => [l, l] as [string, string])])}
-        {sel("Application", appId, setAppId, [["", appOptions.length ? `All applications (${appOptions.length})` : "No applications"],
+        {sel("Application", appId, setAppId, [["", appOptions.length ? `All applications (${appOptions.length})` : "All applications"],
           ...appOptions.map(a => [a.id, `${appTitle(a)}${appTitleCount.get(appTitle(a))! > 1 ? ` · opens ${fmtDate(a.dates.opensAt)}` : ""}`] as [string, string])])}
         {sel("Status", status, v => setStatus(v as Status), [["", "All applicants"], ["accepted", "Accepted / confirmed"], ["pending", "In progress"], ["rejected", "Rejected"]])}
         {(city || program || round || status || appId) && <button class="btn btn--ghost btn--sm" onClick={() => { setCity(""); setProgram(""); setRound(""); setStatus(""); setAppId(""); }}>Reset filters</button>}
       </div>
       <p class="print-only muted">{filterLabel}</p>
 
-      {entries.length === 0 ? <div class="empty">No applications match these filters.</div> : (
+      {entries.length === 0 ? <div class="empty">{all.length ? "No applicants match these filters." : "No applicants yet. The numbers fill in as soon as people apply."}</div> : (
         <>
           <div class="stats">
             <div class="card stat"><span class="stat__num">{entries.length}</span><span class="stat__label">Applications</span><span class="muted small">{people.length} people</span></div>
@@ -239,7 +240,7 @@ function Funnel({ entries }: { entries: Entry[] }) {
   if (!entries.length) return <p class="muted small">No applications in this filter.</p>;
   const groups = new Map<string, Entry[]>();
   for (const e of entries) {
-    const k = by === "program" ? e.app.tags.program : by === "location" ? e.app.tags.location : appTitle(e.app);
+    const k = by === "program" ? e.app.tags.program : by === "location" ? e.city : appTitle(e.app);
     groups.set(k, [...(groups.get(k) ?? []), e]);
   }
   const rows = [["All", entries] as [string, Entry[]], ...[...groups].sort((a, b) => b[1].length - a[1].length)];
@@ -320,9 +321,9 @@ function AcceptanceBy({ entries, key_ }: { entries: Entry[]; key_: (e: Entry) =>
 /** Grouped columns: rounds on the x axis, one column per city (fixed city colors). */
 function Trends({ s, entries, cityColor }: { s: State; entries: Entry[]; cityColor: (c: string) => string }) {
   const rounds = s.tagLists.semesters.filter(r => entries.some(e => e.app.tags.semester === r));
-  const cities = s.tagLists.locations.filter(c => entries.some(e => e.app.tags.location === c));
+  const cities = [...s.tagLists.locations, ALL_CITIES].filter(c => entries.some(e => e.city === c));
   if (!rounds.length) return <p class="muted small">No data.</p>;
-  const val = (r: string, c: string) => entries.filter(e => e.app.tags.semester === r && e.app.tags.location === c).length;
+  const val = (r: string, c: string) => entries.filter(e => e.app.tags.semester === r && e.city === c).length;
   const max = Math.max(1, ...rounds.flatMap(r => cities.map(c => val(r, c))));
   const tick = niceMax(max);
   const H = 180, colW = 18, gap = 2, groupGap = 28;
@@ -395,7 +396,7 @@ function CrossTable({ entries, categoryOf }: { entries: Entry[]; categoryOf: (n:
   const [colDim, setColDim] = useState<Dim>("location");
   const vals = (e: Entry, d: Dim): string[] => {
     switch (d) {
-      case "location": return [e.app.tags.location];
+      case "location": return [e.city];
       case "program": return [e.app.tags.program];
       case "round": return [e.app.tags.semester];
       case "university": return e.person.universities;
@@ -458,7 +459,7 @@ function Repeat({ perPerson, ids }: { perPerson: Map<string, Entry[]>; ids: Set<
   const lists = [...perPerson].filter(([id]) => ids.has(id)).map(([, l]) => l);
   const multi = lists.filter(l => l.length > 1);
   const programs = lists.filter(l => new Set(l.map(e => e.app.tags.program)).size > 1);
-  const cities = lists.filter(l => new Set(l.map(e => e.app.tags.location)).size > 1);
+  const cities = lists.filter(l => new Set(l.map(e => e.city)).size > 1);
   // Accepted once, then applied again later
   const returning = lists.filter(l => {
     const sorted = [...l].sort((a, b) => a.sub.submittedAt.localeCompare(b.sub.submittedAt));

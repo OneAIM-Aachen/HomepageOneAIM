@@ -11,8 +11,9 @@
 // the full width; with neither the bar is left out.
 
 import {
-  getApplyLink, getCityName, getOpenApplications, getProgramInfoHref, getProgramName, getUpcomingApplications,
+  getApplyLink, getCityName, getOpenApplications, getProgramInfoHref, getProgramName, getUpcomingApplications, isJointRound,
 } from "../../data/applications";
+import { cities } from "../../data/cityData";
 import { getEventCity, getEventDateLabel, getEventHref, getUpcomingEvents, signupAttributes } from "../../data/eventsData";
 
 const MAX = 5;
@@ -28,8 +29,11 @@ const programs = [
   ...getUpcomingApplications().map(r => ({
     city: getCityName(r.city), title: getProgramName(r), date: `opens ${short(r.opensAt)}`,
     info: getProgramInfoHref(r.city, r.program), action: "Tell me", attrs: {
-      href: getProgramInfoHref(r.city, r.program), "data-alert-city": r.city,
-      "data-title": `${getProgramName(r)} in ${getCityName(r.city)}`,
+      href: getProgramInfoHref(r.city, r.program),
+      // Joint round for all cities: people pick their city in the pop-up
+      ...(isJointRound(r)
+        ? { "data-alert-cities": cities.map(c => c.slug).join(" "), "data-title": `${getProgramName(r)} (all cities)` }
+        : { "data-alert-city": r.city, "data-alert-city-name": getCityName(r.city), "data-title": `${getProgramName(r)} in ${getCityName(r.city)}` }),
     },
   })),
 ];

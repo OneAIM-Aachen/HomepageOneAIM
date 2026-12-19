@@ -62,7 +62,7 @@ export interface Slot {
 
 export type TemplateKey = "confirmation" | "invite" | "interview_booked" | "rejection" | "acceptance" | "feedback";
 /** Email kinds in the log: templates plus free-text team replies */
-export type MailKind = TemplateKey | "reply" | "event_signup" | "round_alert";
+export type MailKind = TemplateKey | "reply" | "event_signup" | "round_alert" | "account";
 
 export interface EmailTemplate {
   subject: string;
@@ -97,6 +97,8 @@ export interface Application {
   tags: Tags;
   pipeline: Pipeline;
   published: boolean;
+  /** When the city's "Keep me posted" list got the "applications are open" email (read-only) */
+  announcedAt?: string;
   dates: {
     opensAt: string;
     deadline: string;
@@ -322,6 +324,11 @@ export interface SentEmail {
   personId?: string;
   /** Provider Message-ID once sent (for threading) */
   messageId?: string;
+  /** Replies: the Message-IDs of the exchange they answer (In-Reply-To + References) */
+  references?: string[];
+  /** Further recipients and Cc (Reply all / Forward) */
+  moreTo?: string[];
+  cc?: string[];
   /** Last error, or "test mode: sent to …" */
   error?: string;
   queuedBy: string;
