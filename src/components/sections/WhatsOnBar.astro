@@ -42,14 +42,14 @@ const events = getUpcomingEvents().map(e => ({
   city: getEventCity(e), title: e.title, info: getEventHref(e),
   date: e.dateLabel ?? (e.endDate && e.endDate !== e.date ? getEventDateLabel(e).replace(/ \d{4}/g, "") : short(e.date)),
   action: e.signup || e.registerUrl ? "Sign up" : "Details",
-  attrs: e.signup ? { href: `/events#signup-${e.id}`, ...signupAttributes(e) }
+  attrs: e.signup ? { href: `/#signup-${e.id}`, ...signupAttributes(e) }
     : e.registerUrl ? { href: e.registerUrl, target: "_blank", rel: "noopener noreferrer" }
     : { href: getEventHref(e) },
 }));
 
 const groups = [
   { kind: "program", one: "Program", many: "Programs", rows: programs, all: getApplyLink() ?? "/#programs" },
-  { kind: "event",   one: "Event",   many: "Events",   rows: events,   all: "/events" },
+  { kind: "event",   one: "Event",   many: "Events",   rows: events,   all: "/#events" },
 ].filter(g => g.rows.length > 0);
 ---
 

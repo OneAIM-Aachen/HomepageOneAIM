@@ -1,90 +1,149 @@
 ---
 // src/components/sections/EventsSection.astro
 // Events on the homepage: open to everyone, in contrast to the programs above
-// (by application). Shows the next three events from all cities (team area:
-// Website → Events), or photos of the latest past ones while none are planned.
+// (by application). Intro on the left, the next three events on the right
+// (team area: Website → Events) or a "Keep me posted" box while none are
+// planned. Below, all past events with photos in one row to scroll through.
 
-import EventCard from "../EventCard.astro";
-import { cities, cityData } from "../../data/cityData";
-import { getEventDateLabel, getPastEvents, getUpcomingEvents } from "../../data/eventsData";
+import { cities } from "../../data/cityData";
+import { getEventCity, getEventDateLabel, getEventWhen, getPastEvents, getUpcomingEvents, signupAttributes, type OneAimEvent } from "../../data/eventsData";
 
 const upcoming = getUpcomingEvents().slice(0, 3);
-const past = upcoming.length ? [] : getPastEvents().filter(e => e.image).slice(0, 3);
+const past = getPastEvents().filter(e => e.image);
+const one = upcoming.length === 1 ? upcoming[0] : undefined;
+
+const start = (e: OneAimEvent) => new Date(`${e.date}T00:00:00`);
+const dayNum = (e: OneAimEvent) => String(start(e).getDate()).padStart(2, "0");
+const month = (e: OneAimEvent) => start(e).toLocaleString("en-GB", { month: "short" }).toUpperCase();
+const weekday = (e: OneAimEvent) => start(e).toLocaleString("en-GB", { weekday: "short" }).toUpperCase();
+const details = (e: OneAimEvent) => [getEventWhen(e), e.location].filter(Boolean).join(" · ");
 ---
 
 <section class="levents" id="events" aria-labelledby="levents-heading">
   <div class="container">
-    <div class="levents__panel">
-      <div class="levents__head">
-        <div class="levents__copy">
-          <p class="levents__overline">Open to everyone</p>
-          <h2 id="levents-heading" class="levents__heading">Events</h2>
-          <p class="levents__lead">
-            Summits, lecture series and expert talks on Health AI and MedTech. Just
-            sign up for what interests you and come along.
-          </p>
-        </div>
-        <a class="levents__btn" href="/events">All events →</a>
+   <div class="levents__panel">
+    <div class="levents__top">
+      <div class="levents__copy">
+        <p class="levents__overline">Open to everyone</p>
+        <h2 id="levents-heading" class="levents__heading">Events</h2>
+        <p class="levents__lead">
+          Summits, lecture series and expert talks on Health AI and MedTech. Just
+          sign up for what interests you and come along.
+        </p>
       </div>
 
-      {upcoming.length > 0 && (
-        <div class="levents__grid">
-          {upcoming.map(e => <EventCard event={e} />)}
-        </div>
-      )}
+      <div>
+        {!upcoming.length && (
+          <div class="levents__none">
+            <h3 class="levents__none-title">The next events are being planned</h3>
+            <p class="levents__none-text">Get an email as soon as there's one in your city.</p>
+            <button type="button" class="levents__btn" data-alert-cities={cities.map(c => c.slug).join(" ")}>Keep me posted</button>
+          </div>
+        )}
 
-      {!upcoming.length && (
-        <div class="levents__none">
-          <p>No events are planned right now. Get an email as soon as there's one in your city.</p>
-          <button type="button" class="levents__notify" data-alert-cities={cities.map(c => c.slug).join(" ")}>Keep me posted</button>
-        </div>
-      )}
+        {one && (
+          <article class:list={["levents__one", { "has-img": one.image }]} id={`event-${one.id}`}>
+            <div class="levents__one-body">
+              <div class="levents__one-date" aria-hidden="true">
+                <span>{weekday(one)}</span><strong>{dayNum(one)}</strong><span>{month(one)}</span>
+              </div>
+              <div class="levents__one-main">
+                <p class="levents__city-label">Next event · {getEventCity(one)}</p>
+                <h3 class="levents__one-title">{one.title}</h3>
+                {one.text && <p class="levents__one-text">{one.text}</p>}
+                <p class="levents__meta">{details(one)}</p>
+                {one.signup ? (
+                  <button type="button" class="levents__btn" {...signupAttributes(one)} aria-label={`Sign up for ${one.title}`}>Sign up</button>
+                ) : one.registerUrl && (
+                  <a class="levents__btn" href={one.registerUrl} target="_blank" rel="noopener noreferrer" aria-label={`Sign up for ${one.title} (opens in a new tab)`}>Sign up ↗</a>
+                )}
+              </div>
+            </div>
+            {one.image && <img class="levents__one-img" src={one.image} alt={one.imageAlt ?? ""} loading="lazy" decoding="async" />}
+          </article>
+        )}
 
-      {past.length > 0 && (
-        <div>
-          <p class="levents__label">Past events</p>
-          <div class="levents__grid">
-            {past.map(e => (
-              <a class="levents__past" href="/events#past">
-                <img src={e.image} alt={e.imageAlt ?? ""} loading="lazy" decoding="async" />
-                <span class="levents__past-body">
-                  <span class="levents__past-meta">{e.city && `${cityData[e.city].displayName} · `}{getEventDateLabel(e)}</span>
-                  <span class="levents__past-title">{e.title}</span>
-                </span>
-              </a>
+        {upcoming.length > 1 && (
+          <ul class="levents__list">
+            {upcoming.map(e => (
+              <li class="levents__row" id={`event-${e.id}`}>
+                {e.image ? (
+                  <div class="levents__tile">
+                    <img src={e.image} alt={e.imageAlt ?? ""} loading="lazy" decoding="async" />
+                    <span class="levents__badge" aria-hidden="true"><strong>{dayNum(e)}</strong>{month(e)}</span>
+                  </div>
+                ) : (
+                  <div class="levents__tile levents__tile--date" aria-hidden="true"><strong>{dayNum(e)}</strong>{month(e)}</div>
+                )}
+                <div class="levents__row-body">
+                  <p class="levents__city-label">{getEventCity(e)}</p>
+                  <h3 class="levents__row-title">{e.title}</h3>
+                  <p class="levents__meta">{details(e)}</p>
+                </div>
+                {e.signup ? (
+                  <button type="button" class="levents__btn levents__btn--sm" {...signupAttributes(e)} aria-label={`Sign up for ${e.title}`}>Sign up</button>
+                ) : e.registerUrl && (
+                  <a class="levents__btn levents__btn--sm" href={e.registerUrl} target="_blank" rel="noopener noreferrer" aria-label={`Sign up for ${e.title} (opens in a new tab)`}>Sign up ↗</a>
+                )}
+              </li>
             ))}
+          </ul>
+        )}
+      </div>
+    </div>
+
+    {past.length > 0 && (
+      <div class="levents__past">
+        <div class="levents__past-head">
+          <p class="levents__overline">Past events</p>
+          <div class="levents__arrows" hidden>
+            <button type="button" class="levents__arrow" data-dir="-1" aria-label="Scroll to newer past events">←</button>
+            <button type="button" class="levents__arrow" data-dir="1" aria-label="Scroll to older past events">→</button>
           </div>
         </div>
-      )}
-    </div>
+        <ul class="levents__past-row" tabindex="0" aria-label="Past events, scroll sideways">
+          {past.map(e => (
+            <li>
+              <div class="levents__past-item">
+                <img src={e.image} alt={e.imageAlt ?? ""} loading="lazy" decoding="async" />
+                <span class="levents__past-date">{getEventDateLabel(e)}</span>
+                <span class="levents__past-title">{e.title}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}
+   </div>
   </div>
 </section>
 
 <style>
-  .levents { background: var(--color-bg-surface); padding-block: var(--space-6); scroll-margin-top: var(--header-height); }
+  .levents {
+    background:         var(--color-bg-surface);
+    padding-block:      var(--space-6);
+    scroll-margin-top:  var(--header-height);
+  }
 
-  /* Light blue panel (like the events page), so it reads as something
-     different from the white programs panel above */
+  /* Light blue box: same shape as the white panels of the sections around
+     it, but tinted, so the events read as their own part of the page */
   .levents__panel {
-    background:     #C9D8FF;
-    border-radius:  var(--radius-lg);
-    padding:        clamp(var(--space-8), 5vw, 72px) clamp(var(--space-6), 5vw, 72px);
-    display:        flex;
-    flex-direction: column;
-    gap:            var(--space-8);
+    background:    #EEF3FF;
+    border-radius: var(--radius-lg);
+    padding:       clamp(var(--space-8), 6vw, 96px) clamp(var(--space-6), 5vw, 72px);
   }
 
-  .levents__head {
-    display:         flex;
-    align-items:     flex-end;
-    justify-content: space-between;
-    gap:             var(--space-6);
-    flex-wrap:       wrap;
+  .levents__top {
+    display:               grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap:                   48px;
+    align-items:           center;
   }
 
-  .levents__copy { display: flex; flex-direction: column; gap: var(--space-4); max-width: 640px; }
+  .levents__copy { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); }
 
   .levents__overline {
+    margin:         0;
     font-size:      13px;
     font-weight:    var(--fw-bold);
     letter-spacing: 0.14em;
@@ -96,68 +155,149 @@ const past = upcoming.length ? [] : getPastEvents().filter(e => e.image).slice(0
     font-size:      clamp(1.9rem, 1.3rem + 2vw, 2.75rem);
     line-height:    1.1;
     letter-spacing: -0.01em;
-    color:          #232ACF;
+    color:          var(--color-text-heading);
   }
 
-  .levents__lead { font-size: var(--fs-body); line-height: var(--lh-body); color: #232ACF; max-width: 58ch; }
+  .levents__lead { margin: 0; font-size: var(--fs-body); line-height: var(--lh-body); color: var(--color-text-body); max-width: 52ch; }
 
   .levents__btn {
-    background:      var(--color-brand-blue);
-    color:           #fff;
+    display:         inline-flex;
+    align-items:     center;
+    justify-content: center;
+    border:          0;
+    cursor:          pointer;
+    font:            inherit;
     font-size:       15px;
     font-weight:     800;
-    padding:         14px 28px;
+    color:           #fff;
+    background:      var(--color-brand-blue);
     border-radius:   var(--radius-pill);
+    padding:         12px 24px;
+    min-height:      44px;
     text-decoration: none;
     white-space:     nowrap;
-    transition:      background var(--transition-fast);
   }
+  .levents__btn:hover { background: var(--color-brand-blue-dark); color: #fff; text-decoration: none; }
+  .levents__btn--sm { font-size: 14px; padding: 9px 18px; }
 
-  .levents__btn:hover { background: var(--color-brand-blue-dark); text-decoration: none; }
-
-  .levents__none {
-    display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap;
-    background: rgba(255, 255, 255, 0.6); border-radius: var(--radius-md, 16px); padding: var(--space-5, 20px) var(--space-6, 24px);
-  }
-  .levents__none p { margin: 0; font-weight: 600; color: var(--color-brand-blue-dark); }
-  .levents__notify {
-    border: 0; cursor: pointer; font: inherit; font-weight: 800; color: #fff; background: var(--color-brand-blue);
-    border-radius: var(--radius-pill); padding: 12px 22px; min-height: 44px;
-  }
-  .levents__notify:hover { background: var(--color-brand-blue-dark); }
-  .levents__label { font-size: 14px; font-weight: 800; color: #232ACF; margin-bottom: var(--space-4); }
-
-  .levents__grid {
-    display:               grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
-    gap:                   20px;
-  }
-
-  .levents__grid :global(.event-card)       { background: #fff; }
-  .levents__grid :global(.event-card__date) { background: #EDF2FF; }
-
-  /* A single event shouldn't stretch across the whole panel */
-  .levents__grid > :global(:only-child) { max-width: 640px; }
-
-  .levents__past {
-    background:      #fff;
-    border-radius:   18px;
-    overflow:        hidden;
-    text-decoration: none;
-    transition:      transform var(--transition-base);
-  }
-
-  .levents__past:hover { text-decoration: none; transform: translateY(-2px); }
-  .levents__past img   { width: 100%; height: 170px; object-fit: cover; display: block; }
-  .levents__past-body  { padding: 18px 22px 22px; display: flex; flex-direction: column; gap: 6px; }
-
-  .levents__past-meta {
+  .levents__city-label {
+    margin:         0;
     font-size:      12px;
     font-weight:    800;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
     color:          var(--color-accent-purple);
   }
+  .levents__meta { margin: 0; font-size: 14px; line-height: 1.45; color: var(--color-text-muted); }
 
-  .levents__past-title { font-size: 16px; font-weight: 800; color: #232ACF; }
+  /* No events planned */
+  .levents__none { background: #fff; border-radius: var(--radius-lg); padding: 26px 28px; }
+  .levents__none-title { font-size: 19px; font-weight: 800; color: var(--color-text-heading); }
+  .levents__none-text { margin: 6px 0 18px; font-size: 15px; color: var(--color-text-muted); }
+
+  /* Exactly one event: a bigger card, with its photo if there is one */
+  .levents__one { background: #fff; border-radius: 24px; overflow: hidden; display: grid; }
+  .levents__one.has-img { grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr); }
+  .levents__one-body { padding: 26px 26px 24px; display: flex; gap: 20px; align-items: flex-start; }
+  .levents__one-main { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+  .levents__one-date {
+    flex: none; min-width: 84px; padding: 12px 0; border-radius: 16px; background: #EDF2FF; text-align: center;
+    display: flex; flex-direction: column; color: var(--color-brand-blue); font-size: 12px; font-weight: 800; letter-spacing: 0.1em;
+  }
+  .levents__one-date span:first-child { color: var(--color-text-muted); }
+  .levents__one-date strong { font-size: 32px; line-height: 1.05; letter-spacing: 0; }
+  .levents__one-title { font-size: 22px; font-weight: 800; line-height: 1.2; color: var(--color-text-heading); overflow-wrap: anywhere; }
+  .levents__one-text { margin: 0; font-size: 15px; line-height: 1.55; color: var(--color-text-muted); }
+  .levents__one .levents__meta { margin-bottom: 10px; }
+  .levents__one-img { width: 100%; height: 100%; min-height: 220px; object-fit: cover; display: block; }
+
+  /* Several events: a list; the photo with a date badge, or a date tile */
+  .levents__list { list-style: none; margin: 0; padding: 0; border-bottom: 1px solid #D6E0FA; }
+  .levents__row {
+    display: grid; grid-template-columns: 120px minmax(0, 1fr) auto; gap: 18px; align-items: center;
+    padding: 14px 0; border-top: 1px solid #D6E0FA;
+  }
+  .levents__tile { position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: 14px; overflow: hidden; }
+  .levents__tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .levents__badge {
+    position: absolute; left: 8px; top: 8px; display: flex; flex-direction: column; align-items: center;
+    background: #fff; border-radius: 10px; padding: 4px 8px; line-height: 1; box-shadow: 0 2px 8px rgba(11, 16, 36, 0.18);
+    color: var(--color-brand-blue); font-size: 10px; font-weight: 800; letter-spacing: 0.08em;
+  }
+  .levents__badge strong { font-size: 17px; letter-spacing: 0; margin-bottom: 2px; }
+  .levents__tile--date {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: #fff; color: var(--color-brand-blue);
+    font-size: 12px; font-weight: 800; letter-spacing: 0.12em;
+  }
+  .levents__tile--date strong { font-size: 30px; line-height: 1; letter-spacing: 0; margin-bottom: 4px; }
+  .levents__row-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .levents__row-title { font-size: 18px; font-weight: 800; line-height: 1.25; color: var(--color-text-heading); overflow-wrap: anywhere; }
+
+  /* Past events: always one row */
+  .levents__past { margin-top: 40px; }
+  .levents__past-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 14px; }
+  .levents__arrows { display: flex; gap: 8px; }
+  .levents__arrows[hidden] { display: none; }
+  .levents__arrow {
+    width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid #B9C8F2; background: #fff; cursor: pointer;
+    font: inherit; font-size: 18px; font-weight: 800; color: var(--color-brand-blue); line-height: 1;
+  }
+  .levents__arrow:hover:not(:disabled) { background: #EDF2FF; }
+  .levents__arrow:disabled { opacity: 0.35; cursor: default; }
+  /* One row; 4 visible on a laptop, the rest by scrolling (arrows or swipe) */
+  .levents__past-row {
+    list-style: none; margin: 0; padding: 0 0 4px; display: grid; grid-auto-flow: column; gap: 16px;
+    grid-auto-columns: calc((100% - 3 * 16px) / 4);
+    overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none;
+  }
+  .levents__past-row::-webkit-scrollbar { display: none; }
+  .levents__past-row > li { scroll-snap-align: start; min-width: 0; }
+  .levents__past-row:focus-visible { outline: 2px solid var(--color-brand-blue); outline-offset: 4px; border-radius: 12px; }
+  .levents__past-item { display: flex; flex-direction: column; }
+  .levents__past-item img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; display: block; border-radius: 12px; }
+  .levents__past-date {
+    margin-top: 8px; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-accent-purple);
+  }
+  .levents__past-title {
+    margin-top: 2px; font-size: 14px; font-weight: 700; line-height: 1.3; color: var(--color-text-heading);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+
+  @media (max-width: 900px) {
+    .levents__top { grid-template-columns: 1fr; gap: 32px; }
+  }
+
+  @media (max-width: 760px) {
+    /* A bit more than two visible, so it's clear there is more to swipe */
+    .levents__past-row { gap: 10px; grid-auto-columns: 42%; }
+    .levents__past-title { font-size: 13px; }
+    .levents__row { grid-template-columns: 96px minmax(0, 1fr); }
+    .levents__row > .levents__btn { grid-column: 2; justify-self: start; }
+    .levents__one.has-img { grid-template-columns: 1fr; }
+    .levents__one-img { order: -1; height: auto; min-height: 0; aspect-ratio: 16 / 9; }
+    .levents__one.has-img .levents__one-date { display: none; }
+  }
+
+  @media (max-width: 420px) {
+    .levents__one-body { flex-direction: column; }
+    .levents__none { padding: 22px 20px; }
+  }
 </style>
+
+<script>
+  // Arrow buttons for the past events row: shown only when it can scroll
+  for (const row of document.querySelectorAll<HTMLElement>(".levents__past-row")) {
+    const arrows = row.parentElement?.querySelector<HTMLElement>(".levents__arrows");
+    if (!arrows) continue;
+    const [back, next] = arrows.querySelectorAll<HTMLButtonElement>("button");
+    const update = () => {
+      arrows.hidden = row.scrollWidth <= row.clientWidth + 1;
+      back.disabled = row.scrollLeft <= 1;
+      next.disabled = row.scrollLeft + row.clientWidth >= row.scrollWidth - 1;
+    };
+    for (const b of [back, next]) b.addEventListener("click", () => row.scrollBy({ left: Number(b.dataset.dir) * row.clientWidth }));
+    row.addEventListener("scroll", update, { passive: true });
+    new ResizeObserver(update).observe(row);
+  }
+</script>

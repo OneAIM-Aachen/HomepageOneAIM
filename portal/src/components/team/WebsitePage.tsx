@@ -30,8 +30,8 @@ const TABS: { table: Table; label: string; one: string; note: string; page: (slu
     note: "Partners and sponsors, in the order shown on the website." },
   { table: "website_batch_partners", label: "AIM Connect city programs", one: "partner", page: (_, city) => (city ? `/${city}#aim-connect-timeline` : "/"),
     note: "One box per AIM Connect application: city and semester. A box opens the application's “Setup & dates”, where the partners for the kickoff, the semester visits and the Makeathon / Summit are entered next to the program dates, with a preview of the city page." },
-  { table: "website_events", label: "Events", one: "event", page: () => "/events",
-    note: "All events are on the Events page. Upcoming ones also appear on the homepage (without upcoming ones it shows photos of past events). After their date they move to “Past events” by themselves." },
+  { table: "website_events", label: "Events", one: "event", page: () => "/#events",
+    note: "Events appear in the Events section of the homepage (the next three) and on their city's page. After their date they move to “Past events” on the homepage by themselves (only events with a photo are shown there)." },
 ];
 
 type Editing = { table: Table; id?: string };

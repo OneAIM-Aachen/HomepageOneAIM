@@ -58,7 +58,7 @@ export const communityItems: NavItem[] = [
 export const globalNavItems: NavItem[] = [
   { label: "Locations",    href: "",              children: locationItems },
   { label: "Programs",     href: "",              children: programNavItems },
-  { label: "Events",       href: "/events"        },
+  { label: "Events",       href: "/#events"       },
   { label: "Community",    href: "",              children: communityItems },
   { label: "News",         href: "/news"          },
   { label: "Publications", href: "/publications"  },

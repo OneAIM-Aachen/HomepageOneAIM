@@ -371,7 +371,7 @@ const resolvedNews = news ?? (cityNews.length
       {cityEvents.length > 0 && <section class="bp__news bp__events" id="events" aria-labelledby="bp-events">
         <div class="bp__news-head">
           <h2 id="bp-events">Events in {city}</h2>
-          <a class="bp__more" href="/events">All events →</a>
+          <a class="bp__more" href="/#events">All events →</a>
         </div>
         <div class="bp__events-grid">
           {cityEvents.map(e => <EventCard event={e} />)}

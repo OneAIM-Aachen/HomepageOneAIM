@@ -516,7 +516,7 @@ export function SignupPage() {
         </p>
         {error && <p class="small" style="color:var(--p-red)" role="alert">{error}</p>}
         {gone || (event && s.over)
-          ? <a class="btn btn--secondary" href={areaHref("site", event ? "/events" : "/")}>{event ? "See all events" : "To the website"}</a>
+          ? <a class="btn btn--secondary" href={areaHref("site", event ? "/#events" : "/")}>{event ? "See all events" : "To the website"}</a>
           : <button class="btn btn--secondary" disabled={busy} onClick={remove}>{event ? "Cancel my sign-up" : "Unsubscribe"}</button>}
       </div>
     </Frame>
