@@ -5,7 +5,7 @@
 import { useMemo, useState } from "preact/hooks";
 import type { Application, PlannedDecision, Submission, TemplateKey } from "../../lib/types";
 import { applicantScore, applyPlannedDecisions, inviteBlocker, planDecision, renderTemplate, useStore } from "../../lib/store";
-import { fmtShort, isAllCities, senderName, STATUS_LABEL } from "../../lib/fields";
+import { fmtShort, fmtSlot, isAllCities, nowLocal, senderName, STATUS_LABEL, today } from "../../lib/fields";
 import { isDemoId } from "../../lib/demo";
 import { act, Avatar, Modal, StatusChip } from "../ui/Ui";
 import { fmtScore } from "./Review";
@@ -84,6 +84,12 @@ export function DecisionsTab({ app, subs, onOpen }: {
   const blocker = positive === "invite" && count("invite") > 0 ? inviteBlocker(app) : null;
 
   const plan = (ids: string[], d: PlannedDecision | null) => act(() => planDecision(ids, d));
+  // Final stage: deciding before the interview took place is possible, but shown
+  const interviewNote = (x: Submission): string | undefined => {
+    const slot = app.slots.find(sl => sl.id === x.slotId);
+    if (!slot) return "No interview slot booked";
+    return slot.start > nowLocal() ? `Interview ${fmtSlot(slot.start)}, not done yet` : undefined;
+  };
   const planTop = () => {
     const n = Math.max(0, Math.floor(Number(topN)));
     if (!n) return;
@@ -136,7 +142,8 @@ export function DecisionsTab({ app, subs, onOpen }: {
 
       {view === "planner" ? (
         <BatchPlanner rows={rows} fixed={decided.filter(x => pastDecision(app, stage, x)!.positive)} decided={decided} positive={positive} person={person} score={stageScore} fieldOf={fieldOf} scoreLabel={scoreLabel} onOpen={id => onOpen(id, rows.map(r => r.id))}
-          onPlan={(ids, d) => plan(ids, d)} spots={app.spots ? Math.max(0, app.spots - alreadyAccepted) : undefined} />
+          onPlan={(ids, d) => plan(ids, d)} spots={app.spots ? Math.max(0, app.spots - alreadyAccepted) : undefined}
+          note={app.pipeline === "interview" && stage === "final" ? interviewNote : undefined} />
       ) : <>
       {takers.length > 0 && (
         <section class="card stack-s">
@@ -252,7 +259,7 @@ export function DecisionsTab({ app, subs, onOpen }: {
         </div>
       )}
 
-      {confirm && <ApplyModal app={app} planned={planned} options={options} blocker={blocker} onClose={() => setConfirm(false)} />}
+      {confirm && <ApplyModal app={app} subs={subs} planned={planned} options={options} blocker={blocker} onClose={() => setConfirm(false)} />}
     </div>
   );
 }
@@ -278,8 +285,8 @@ function Breakdown({ title, values, total }: { title: string; values: string[]; 
   );
 }
 
-function ApplyModal({ app, planned, options, blocker, onClose }: {
-  app: Application; planned: Submission[]; options: PlannedDecision[]; blocker: string | null; onClose: () => void;
+function ApplyModal({ app, subs, planned, options, blocker, onClose }: {
+  app: Application; subs: Submission[]; planned: Submission[]; options: PlannedDecision[]; blocker: string | null; onClose: () => void;
 }) {
   const [send, setSend] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -296,6 +303,23 @@ function ApplyModal({ app, planned, options, blocker, onClose }: {
   const key: Record<PlannedDecision, TemplateKey> = { invite: "invite", accept: "acceptance", reject: "rejection" };
   const tpl = sub?.plannedDecision ? app.templates[key[sub.plannedDecision]] : undefined;
 
+  // Warnings only: the team can still go ahead
+  const warnings: string[] = [];
+  const freeSpots = app.spots ? Math.max(0, app.spots - subs.filter(x => x.status === "accepted").length) : undefined;
+  if (freeSpots !== undefined && n("accept") > freeSpots)
+    warnings.push(`You're accepting ${n("accept")} people, but only ${freeSpots} of ${app.spots} spots are free.`);
+  if (n("invite") > 0) {
+    const now = nowLocal();
+    const future = app.slots.filter(sl => sl.start > now);
+    const booked = subs.filter(x => x.status === "invited" && future.some(sl => sl.id === x.slotId)).length;
+    const waiting = subs.filter(x => x.status === "invited" && !x.slotId).length;
+    const free = Math.max(0, future.reduce((t, sl) => t + sl.capacity, 0) - booked - waiting);
+    if (n("invite") > free)
+      warnings.push(`${n("invite")} invitations, but only ${free} free interview slot${free === 1 ? "" : "s"}${waiting ? ` (${waiting} already invited still have to book)` : ""}. Add slots under “Interview slots” first, otherwise some people won't find a time.`);
+  }
+  if (app.published && app.dates.deadline && today() <= app.dates.deadline.slice(0, 10))
+    warnings.push(`Applications are still open until ${fmtShort(app.dates.deadline)}. People who apply later aren't part of this decision.`);
+
   return (
     <Modal title="Apply decisions and send emails" onClose={onClose} wide>
       <div class="stack">
@@ -304,6 +328,11 @@ function ApplyModal({ app, planned, options, blocker, onClose }: {
         </ul>
         {demo > 0 && <p class="muted small">{demo} demo applicant{demo > 1 ? "s are" : " is"} left out (made up, only in this browser).</p>}
         {blocker && <p class="small field__error">Invitations are blocked: {blocker}</p>}
+        {warnings.length > 0 && (
+          <div class="card small stack-s" style="background:var(--p-amber-tint);border-color:#F3D19C" role="alert">
+            {warnings.map(w => <span><strong>Please check:</strong> {w}</span>)}
+          </div>
+        )}
         <label class="row small" style="gap:8px"><input type="checkbox" checked={send} onChange={e => setSend(e.currentTarget.checked)} />Send the emails (uses the texts under “Emails”)</label>
         {send && real > 0 && <p class="muted small">Emails are sent right away; above the daily limit the rest goes out the next day.</p>}
         {send && sub && person && tpl && (
@@ -335,7 +364,7 @@ const semGroup = (sem?: string) => !sem || !/^\d/.test(sem) ? "Not applicable / 
  * Put people into the batch (= planned invite / accept) or take them out, and
  * see live how the batch is composed compared with all applicants of the stage.
  */
-function BatchPlanner({ rows, fixed, decided, positive, person, score, scoreLabel, fieldOf, onOpen, onPlan, spots }: {
+function BatchPlanner({ rows, fixed, decided, positive, person, score, scoreLabel, fieldOf, onOpen, onPlan, spots, note }: {
   rows: Submission[];
   /** Already invited / accepted in this stage: part of the batch, can't be planned any more */
   fixed: Submission[];
@@ -345,6 +374,8 @@ function BatchPlanner({ rows, fixed, decided, positive, person, score, scoreLabe
   person: (x: Submission) => { name: string; studyPrograms: string[]; universities: string[]; degree?: string; semester?: string; companies: { company: string }[] };
   score: (x: Submission) => number | undefined; scoreLabel: string; fieldOf: (name: string) => string;
   onOpen: (id: string) => void; onPlan: (ids: string[], d: PlannedDecision | null) => Promise<unknown>; spots?: number;
+  /** Short hint per candidate, e.g. "No interview slot booked" */
+  note?: (x: Submission) => string | undefined;
 }) {
   const [q, setQ] = useState("");
   const [topN, setTopN] = useState("");
@@ -377,11 +408,13 @@ function BatchPlanner({ rows, fixed, decided, positive, person, score, scoreLabe
   const item = (x: Submission, add: boolean) => {
     const p = person(x);
     const sc = score(x);
+    const hint = note?.(x);
     return (
       <div class="planner__item">
         <button class="link-btn planner__who" onClick={() => onOpen(x.id)} title="Open profile">
           <strong>{p.name}</strong>
           <span class="muted small">{[p.studyPrograms[0], p.universities[0], p.degree].filter(Boolean).join(" · ")}</span>
+          {hint && <span class="small" style="color:var(--p-amber)">{hint}</span>}
         </button>
         <span class="score-pill" title={scoreLabel}>{sc !== undefined ? fmtScore(sc) : <small>–</small>}</span>
         {!add && x.plannedDecision === "reject" && <span class="chip chip--red">Reject</span>}

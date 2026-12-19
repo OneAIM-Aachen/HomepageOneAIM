@@ -168,7 +168,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
         {events.slice(0, MAX_EVENTS).map(e => (
           <li class="appc__item">
             <div class="appc__item-text">
-              <a class="appc__name appc__name--event" href={eventHref(e)}>{e.title}</a>
+              <a class="appc__name appc__name--event" href={eventHref(e)} title={e.title}>{e.title}</a>
               <span>{[eventDate(e), eventTime(e)?.split("–")[0]].filter(Boolean).join(" · ")}</span>
             </div>
             {e.signup
@@ -288,6 +288,8 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
   .appc__btn--event:hover        { background: #6d28d9; }
   button.appc__btn--event        { cursor: pointer; }
   .appc__name--event, .appc__more--event { color: #7c3aed; }
+  /* Long event names: at most 2 lines in the list (full name in the tooltip) */
+  .appc__name--event { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 
   /* Several things: city name on top, then one group per kind */
   .appc__city  { font-size: 22px; font-weight: var(--fw-bold); color: var(--color-brand-blue); font-family: var(--font-display); }

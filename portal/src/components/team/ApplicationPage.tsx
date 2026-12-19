@@ -308,7 +308,7 @@ function Applicants({ acc, app, subs, openSub, onOpened }: {
                     return (
                       <tr class={`is-clickable ${selected.has(x.id) ? "is-selected" : ""}`} onClick={() => setOpen(x.id)}>
                         <td onClick={e => e.stopPropagation()}><input type="checkbox" aria-label={`Select ${p.name}`} disabled={isDemoId(x.id)} checked={selected.has(x.id)} onChange={() => toggle(x.id)} /></td>
-                        <td><div class="cell-person"><Avatar name={p.name} /><strong>{p.name}</strong></div></td>
+                        <td><div class="cell-person"><Avatar name={p.name} /><div><strong>{p.name}</strong><OtherApps sub={x} compact /></div></div></td>
                         <td class="cell-study"><span style="color:var(--color-text-heading)">{p.studyPrograms.join(", ") || "–"}</span><br /><span class="muted small">{p.universities.join(", ")}{p.semester && /^\d/.test(p.semester) ? ` · ${p.semester}. sem.` : ""}{p.degree ? ` · ${p.degree}` : ""}</span></td>
                         <td><StatusChip status={x.status} />{x.plannedDecision && <div style="margin-top:4px"><span class={`chip ${x.plannedDecision === "accept" ? "chip--green" : x.plannedDecision === "reject" ? "chip--red" : "chip--purple"}`} title={`Planned by ${x.plannedBy ?? "?"}, not sent yet`}>Planned: {DECISION_TEXT[x.plannedDecision].verb}</span></div>}</td>
                         {app.pipeline !== "instant" && <>
@@ -428,6 +428,28 @@ function ConfirmDecision({ acc, app, subs, decision, onClose, onDone }: {
   );
 }
 
+/** Their other applications (earlier or in parallel), e.g. "Rejected · AIM Innovate WS 26/27" */
+function OtherApps({ sub, compact }: { sub: Submission; compact?: boolean }) {
+  const subs = useStore(s => s.submissions);
+  const apps = useStore(s => s.applications);
+  const others = subs.filter(x => x.personId === sub.personId && x.id !== sub.id && !isDemoId(x.id));
+  if (!others.length) return null;
+  const chip = (x: Submission) => {
+    const a = apps.find(y => y.id === x.applicationId);
+    const tone = x.status === "accepted" ? "chip--green" : x.status === "rejected" ? "chip--red" : "chip--gray";
+    return <span class={`chip ${tone}`} style="font-size:11.5px" title={a ? appTitle(a) : undefined}>
+      {STATUS_LABEL[x.status]} · {a ? `${a.tags.program} ${a.tags.semester}` : "other round"}</span>;
+  };
+  const shown = compact ? others.slice(0, 2) : others;
+  return (
+    <div class="row" style={`gap:4px;margin-top:${compact ? 3 : 6}px;flex-wrap:wrap`} aria-label="Other applications">
+      {!compact && <span class="muted small">Other applications:</span>}
+      {shown.map(chip)}
+      {others.length > shown.length && <span class="muted small">+{others.length - shown.length}</span>}
+    </div>
+  );
+}
+
 function ApplicantDrawer({ acc, app, sub, onClose, onDecide, onReview }: {
   acc: Account; app: Application; sub: Submission; onClose: () => void; onDecide: (d: Decision) => void; onReview: () => void;
 }) {
@@ -443,6 +465,7 @@ function ApplicantDrawer({ acc, app, sub, onClose, onDecide, onReview }: {
         <div style="min-width:0">
           <h2 style="font-size:1.25rem">{person.name}</h2>
           <div class="row" style="gap:6px;margin-top:4px"><StatusChip status={sub.status} /><span class="muted small">{person.email}</span></div>
+          <OtherApps sub={sub} />
         </div>
       </div>}
       foot={<>

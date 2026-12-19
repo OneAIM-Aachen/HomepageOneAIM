@@ -140,10 +140,14 @@ import { cities } from "../data/cityData";
           body: JSON.stringify(body),
         });
         if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message);
-        $("[data-done-title]").textContent = signupEvent ? "You're in!" : "Almost done";
-        $("[data-done-text]").textContent = signupEvent
-          ? `We're sending a confirmation to ${email}. You can also cancel there if something comes up.${newsInput.checked ? " To hear about other programs and events, please click the link in it." : ""}`
-          : `Please check ${email}: if you're not on the list yet, we've sent you a link to confirm. After the click you're on the list.`;
+        // Event: 'already' = this email was signed up before, no new confirmation
+        const already = signupEvent && (await res.json().catch(() => null)) === "already";
+        $("[data-done-title]").textContent = !signupEvent ? "Almost done" : already ? "You're already signed up" : "You're in!";
+        $("[data-done-text]").textContent = !signupEvent
+          ? `Please check ${email}: if you're not on the list yet, we've sent you a link to confirm. After the click you're on the list.`
+          : already
+            ? `${email} is already on the list for this event. Your confirmation email has the details and a link to cancel.`
+            : `We're sending a confirmation to ${email}. You can also cancel there if something comes up.${newsInput.checked ? " To hear about other programs and events, please click the link in it." : ""}`;
         form.hidden = true;
         done.hidden = false;
         done.focus();

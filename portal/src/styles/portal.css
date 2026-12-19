@@ -1065,6 +1065,9 @@ img.receipt { max-height: 340px; background: #fff; }
 .bug-fab:hover { background: var(--color-brand-blue-dark); transform: translateY(-2px); }
 /* a save/selection bar is showing at the bottom: move up so it doesn't cover its buttons */
 body:has(.bulkbar:not([style*="display:none"])) .bug-fab { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+/* …and leave room under the last row, so the moved button doesn't cover it (e.g. the last "+" in the batch planner) */
+body:has(.bulkbar) .main { padding-bottom: 16px; }
+.main .bulkbar { margin-top: 80px; }
 .bug-fab:focus-visible { outline: 3px solid #C9D8FF; outline-offset: 2px; }
 .bug-drop {
   display: grid; place-items: center; text-align: center; min-height: 90px; padding: 14px;

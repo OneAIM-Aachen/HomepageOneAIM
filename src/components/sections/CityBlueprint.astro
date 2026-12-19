@@ -370,6 +370,7 @@ const resolvedNews = news ?? (cityNews.length
         <div class="bp__events-grid">
           {cityEvents.map(e => <EventCard event={e} />)}
         </div>
+        {citySlug && <button type="button" class="bp__posted" data-alert-city={citySlug} data-title={`OneAIM in ${city}`}>Keep me posted about {city}</button>}
       </section>}
 
       <!-- ④ Team (draft 3a, City Team Options: two scroll rows) -->
@@ -697,6 +698,14 @@ const resolvedNews = news ?? (cityNews.length
     gap:             var(--space-8);
     flex-wrap:       wrap;
   }
+
+  /* City updates (SignupDialog), also while every program is open */
+  .bp__posted {
+    display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; padding: 0;
+    border: 0; background: none; cursor: pointer; font: inherit; font-size: 14px; font-weight: 700;
+    color: var(--color-brand-blue); text-decoration: underline; text-underline-offset: 3px;
+  }
+  .bp__posted:hover { color: var(--color-brand-blue-dark); }
 
   .bp__events-grid {
     display:               grid;

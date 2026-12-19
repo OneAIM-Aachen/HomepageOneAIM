@@ -398,6 +398,8 @@ export function BookSlot() {
   }, new Map<string, { key: string; starts_at: string; location: string; ids: string[]; free: string[] }>()).values()]
     .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   const bookedKey = groups.find(g => g.ids.includes(booking.slot_id ?? ""))?.key ?? null;
+  // Not booked and every time is taken: nothing to pick here
+  const allTaken = !bookedKey && groups.length > 0 && groups.every(g => !g.free.length);
 
   const book = async () => {
     const g = groups.find(x => x.key === pick);
@@ -420,13 +422,13 @@ export function BookSlot() {
       <div class="apply-narrow stack" style="gap:20px">
         <div class="stack-s">
           <p class="overline">Interview · {booking.application}</p>
-          <h1>{booked && booking.status === "invited" ? `Hi ${booking.first_name}, your interview` : `Hi ${booking.first_name}, pick your interview slot`}</h1>
-          <p class="muted">{booked && booking.status === "invited"
+          <h1>{booking.status !== "invited" ? `Hi ${booking.first_name}` : booked ? `Hi ${booking.first_name}, your interview` : `Hi ${booking.first_name}, pick your interview slot`}</h1>
+          {booking.status === "invited" && <p class="muted">{booked
             ? "About 15 minutes. All details and the calendar entry (for online interviews incl. the meeting link) are in your confirmation email. You can change your slot here until the interview."
-            : "About 15 minutes. After booking you get a confirmation email with all details and a calendar entry (for online interviews incl. the meeting link). You can change your slot here until the interview."}</p>
+            : "About 15 minutes. After booking you get a confirmation email with all details and a calendar entry (for online interviews incl. the meeting link). You can change your slot here until the interview."}</p>}
         </div>
         {booking.status !== "invited" ? (
-          <div class="empty">{booking.status === "accepted" || booking.status === "rejected" ? "The interviews for this application are finished." : "You haven't been invited to an interview for this application."}</div>
+          <div class="empty">{booking.status === "accepted" || booking.status === "rejected" ? "The interviews for this application are finished. You'll find our decision in your emails." : "You haven't been invited to an interview for this application."}</div>
         ) : (
           <div class="card stack">
             {booked && (
@@ -451,11 +453,15 @@ export function BookSlot() {
             </div>
             {booking.slots.length === 0
               ? <p class="muted">No slots available yet. We'll email you when there are.</p>
-              : <p class="muted small">None of these times work for you? Just reply to your invitation email.</p>}
-            {error && <p class="field__error">{error}</p>}
-            <button class="btn btn--gradient btn--lg" style="align-self:flex-start" disabled={busy || !pick || pick === bookedKey} onClick={book}>
-              {busy ? "Booking…" : booked ? "Change slot" : "Book this slot"}
-            </button>
+              : allTaken
+                ? <p><strong>All slots are booked right now.</strong> Please reply to your invitation email and we'll find a time with you.</p>
+                : <p class="muted small">None of these times work for you? Just reply to your invitation email.</p>}
+            {error && !allTaken && <p class="field__error">{error}</p>}
+            {!allTaken && (
+              <button class="btn btn--gradient btn--lg" style="align-self:flex-start" disabled={busy || !pick || pick === bookedKey} onClick={book}>
+                {busy ? "Booking…" : booked ? "Change slot" : "Book this slot"}
+              </button>
+            )}
           </div>
         )}
       </div>

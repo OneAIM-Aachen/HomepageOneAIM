@@ -310,7 +310,7 @@ export function FormRenderer({ fields, preview, onSubmit, submitLabel = "Submit 
               in OneAIM's <strong>internal talent network</strong>, which the OneAIM teams in all cities can access, to contact me
               about future programs, events and opportunities. <strong>If I'm accepted</strong>, I get a profile in the OneAIM
               network: other members can then see my name, contact details (email, phone, LinkedIn), studies and work experience,
-              but not my application answers or CV. I can ask for my data to be deleted at any time by email to
+              but not my application answers or CV. I can ask for my data to be deleted at any time by email to{" "}
               <span style="white-space:nowrap">contact@one-aim.org</span>. See our <a href={areaHref("site", "/datenschutz")} target="_blank" rel="noopener">privacy policy</a>.<span class="req" style="color:var(--color-accent-pink)">*</span>
             </span>
           </label>
