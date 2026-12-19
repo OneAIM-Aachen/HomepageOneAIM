@@ -664,6 +664,11 @@ export interface PublicApplication extends Application {
   phase: "upcoming" | "open" | "closed";
 }
 
+/** A team-side application as the public apply page gets it (for the team's preview) */
+export function asPublicApplication(app: Application, phase: PublicApplication["phase"]): PublicApplication {
+  return { ...app, programId: idOf(maps.program, app.tags.program), locationId: idOf(maps.location, app.tags.location), phase };
+}
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export async function fetchPublishedApplications(): Promise<PublicApplication[]> {
   const rows = check(await supabase.rpc("published_applications")) as any[];

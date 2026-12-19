@@ -17,7 +17,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function words(s: string) { return s.trim() ? s.trim().split(/\s+/).length : 0; }
 
-export function FormRenderer({ fields, preview, onSubmit, submitLabel = "Submit application", options, consent: askConsent = true, initial, locked = [], afterEmail }: {
+export function FormRenderer({ fields, preview, onSubmit, submitLabel = "Submit application", options, consent: askConsent = true, initial, locked = [], afterEmail, blockAfterEmail }: {
   fields: FieldT[];
   preview?: boolean;
   /** Data storage consent at the end (application forms); off for feedback forms */
@@ -33,6 +33,8 @@ export function FormRenderer({ fields, preview, onSubmit, submitLabel = "Submit 
   locked?: FieldT["kind"][];
   /** Shown right below the email field, e.g. "Sign in with your OneAIM profile" */
   afterEmail?: (answers: Record<string, Answer>) => ComponentChildren;
+  /** Everything below the email field is blurred and can't be used (has to sign in first) */
+  blockAfterEmail?: boolean;
 }) {
   const [answers, setAnswers] = useState<Record<string, Answer>>(initial ?? {});
   const [files, setFiles] = useState<Record<string, File>>({});
@@ -258,33 +260,44 @@ export function FormRenderer({ fields, preview, onSubmit, submitLabel = "Submit 
     )
   );
 
+  const row = (f: FieldT, i: number, list: FieldT[]) => {
+    // First and last name next to each other
+    if (f.kind === "lastName" && list[i - 1]?.kind === "firstName") return null;
+    const last = f.kind === "firstName" && list[i + 1]?.kind === "lastName" ? list[i + 1] : undefined;
+    const r = last ? <div class="grid-2 name-row">{show(f)}{show(last)}</div> : show(f);
+    return f.kind === "email" && afterEmail ? <>{r}{afterEmail(answers)}</> : r;
+  };
+  const emailAt = fields.findIndex(f => f.kind === "email");
+  const before = emailAt >= 0 ? fields.slice(0, emailAt + 1) : [];
+  const after = emailAt >= 0 ? fields.slice(emailAt + 1) : fields;
+  const blocked = !!blockAfterEmail && emailAt >= 0;
+
   return (
     <form ref={formRef} class="stack" style="gap:22px" onSubmit={submit} noValidate>
-      {fields.map((f, i) => {
-        // First and last name next to each other
-        if (f.kind === "lastName" && fields[i - 1]?.kind === "firstName") return null;
-        const last = f.kind === "firstName" && fields[i + 1]?.kind === "lastName" ? fields[i + 1] : undefined;
-        const row = last ? <div class="grid-2 name-row">{show(f)}{show(last)}</div> : show(f);
-        return f.kind === "email" && afterEmail ? <>{row}{afterEmail(answers)}</> : row;
-      })}
-      {askConsent && <div class="consent">
-        <label class="check">
-          <input type="checkbox" checked={consent} onChange={e => { setConsent(e.currentTarget.checked); setErrors(x => { const n = { ...x }; delete n.__consent; return n; }); }} />
-          <span>
-            <strong>I agree that OneAIM stores my data</strong> from this application to process my application and keeps it
-            in OneAIM's <strong>internal talent network</strong>, which the OneAIM teams in all cities can access, to contact me
-            about future programs, events and opportunities. <strong>If I'm accepted</strong>, I get a profile in the OneAIM
-            network: other members can then see my name, contact details (email, phone, LinkedIn), studies and work experience,
-            but not my application answers or CV. I can ask for my data to be deleted at any time by email to
-            contact@one-aim.org. See our <a href="https://one-aim.org/datenschutz" target="_blank" rel="noopener">privacy policy</a>.<span class="req" style="color:var(--color-accent-pink)">*</span>
-          </span>
-        </label>
-        {errors.__consent && <p class="field__error" style="margin-top:8px">{errors.__consent}</p>}
-      </div>}
-      {formError && <p class="field__error" role="alert">{formError}</p>}
-      {preview
-        ? <p class="muted small">Preview: submitting is disabled.</p>
-        : <button class="btn btn--gradient btn--lg" type="submit" disabled={busy} style="align-self:flex-start">{busy ? "Submitting…" : `${submitLabel} →`}</button>}
+      {before.map(row)}
+      {/* Until the person signs in: visible but blurred and not usable */}
+      <div class={`form-rest ${blocked ? "is-blocked" : ""}`} inert={blocked}>
+        {blocked && <div class="form-rest__lock" role="status">Sign in above to continue with your application</div>}
+        {after.map(row)}
+        {askConsent && <div class="consent">
+          <label class="check">
+            <input type="checkbox" checked={consent} onChange={e => { setConsent(e.currentTarget.checked); setErrors(x => { const n = { ...x }; delete n.__consent; return n; }); }} />
+            <span>
+              <strong>I agree that OneAIM stores my data</strong> from this application to process my application and keeps it
+              in OneAIM's <strong>internal talent network</strong>, which the OneAIM teams in all cities can access, to contact me
+              about future programs, events and opportunities. <strong>If I'm accepted</strong>, I get a profile in the OneAIM
+              network: other members can then see my name, contact details (email, phone, LinkedIn), studies and work experience,
+              but not my application answers or CV. I can ask for my data to be deleted at any time by email to
+              contact@one-aim.org. See our <a href="https://one-aim.org/datenschutz" target="_blank" rel="noopener">privacy policy</a>.<span class="req" style="color:var(--color-accent-pink)">*</span>
+            </span>
+          </label>
+          {errors.__consent && <p class="field__error" style="margin-top:8px">{errors.__consent}</p>}
+        </div>}
+        {formError && <p class="field__error" role="alert">{formError}</p>}
+        {preview
+          ? <p class="muted small">Preview: submitting is disabled.</p>
+          : <button class="btn btn--gradient btn--lg" type="submit" disabled={busy} style="align-self:flex-start">{busy ? "Submitting…" : `${submitLabel} →`}</button>}
+      </div>
     </form>
   );
 }

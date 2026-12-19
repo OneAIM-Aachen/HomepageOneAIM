@@ -5,7 +5,7 @@ import {
   addComment, addSlots, decide, deleteApplication, inviteBlocker, removeSlot, renderTemplate, saveApplication,
   sendInterviewDetails, slotComplete, slotIsPast, slotTaken, updateSlot, useStore, type Decision,
   formOptionsFromState, getState, applicantScore, planDecision, addInterviewerToSlots, clearInterviewers, removeSlots, assignReviewers, unassignReviewer, setInterviewers, saveScoreSheet,
-  deleteScoreSheet, sheetScore,
+  deleteScoreSheet, sheetScore, asPublicApplication,
 } from "../../lib/store";
 import { DecisionsTab } from "./DecisionsTab";
 import { FeedbackTab } from "./FeedbackTab";
@@ -18,7 +18,8 @@ import { TeamShell, PageHead } from "./TeamShell";
 import { FormBuilder } from "./FormBuilder";
 import { Answers } from "./Answers";
 import { act, Avatar, confirmDialog, Drawer, Field, Modal, PhaseChip, StatusChip, toast, useParam } from "../ui/Ui";
-import { FormRenderer } from "../apply/FormRenderer";
+
+import { ApplyPreview } from "../apply/ApplyPages";
 import { uploadImage } from "../../lib/images";
 import { isDemoId } from "../../lib/demo";
 import { IconCalendar, IconExternal, IconPlus, IconSearch, IconTrash, IconX } from "../ui/Icons";
@@ -136,8 +137,8 @@ function Detail({ acc, id, initialTab, openSub, created }: {
       {tab === "feedback" && <FeedbackTab app={app} subs={subs} />}
 
       {preview && (
-        <Modal title="Form preview" onClose={() => setPreview(false)} wide>
-          <FormRenderer fields={app.fields} preview options={formOptionsFromState(getState())} />
+        <Modal title="Preview: the page applicants see" onClose={() => setPreview(false)} page>
+          <ApplyPreview app={asPublicApplication(app, "open")} options={formOptionsFromState(getState())} />
         </Modal>
       )}
     </div>

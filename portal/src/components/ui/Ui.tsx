@@ -28,7 +28,8 @@ export function Avatar({ name, large, src }: { name: string; large?: boolean; sr
   return <span class={`avatar ${large ? "avatar--lg" : ""}`} aria-hidden="true">{initials(name)}</span>;
 }
 
-export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ComponentChildren; wide?: boolean }) {
+/** `page`: large and without inner padding, e.g. for previewing a whole page */
+export function Modal({ title, onClose, children, wide, page }: { title: string; onClose: () => void; children: ComponentChildren; wide?: boolean; page?: boolean }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", k);
@@ -37,7 +38,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
   return (
     <>
       <div class="overlay" onClick={onClose} />
-      <div class={`modal ${wide ? "modal--wide" : ""}`} role="dialog" aria-modal="true" aria-label={title}>
+      <div class={`modal ${wide ? "modal--wide" : ""} ${page ? "modal--page" : ""}`} role="dialog" aria-modal="true" aria-label={title}>
         <div class="row row--between modal__head">
           <h2>{title}</h2>
           <button class="icon-btn" onClick={onClose} aria-label="Close"><IconX /></button>

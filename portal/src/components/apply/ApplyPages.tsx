@@ -7,7 +7,7 @@ import {
   bookSlot, cancelSignup, fetchFormOptions, fetchPublishedApplications, getBooking, getFeedback, openSignup, submitApplication, submitFeedback,
   type Booking, type PublicApplication, type PublicFeedback, type Signup,
 } from "../../lib/store";
-import { ALL_CITIES, appTitle, fmtDate, fmtSlot, firstName, formatFee, isTba, programDateLabel } from "../../lib/fields";
+import { ALL_CITIES, appTitle, fmtDate, fmtSlot, firstName, formatFee, isTba } from "../../lib/fields";
 import { FormRenderer } from "./FormRenderer";
 import { fetchApplyProfile, hasAccount, memberLogin, memberLogout, requestMemberLink, type ApplyProfile } from "../../lib/members";
 import type { Answer, Field as FieldT } from "../../lib/types";
@@ -16,19 +16,67 @@ import { IconCalendar } from "../ui/Icons";
 import { areaHref, siteProgramHref } from "../../lib/areas";
 import { supabase } from "../../lib/supabase";
 
-function Frame({ children }: { children: ComponentChildren }) {
+function Frame({ children, preview }: { children: ComponentChildren; preview?: boolean }) {
+  // In the team's preview the links lead nowhere, so clicking around stays in the portal
+  const href = (h: string) => (preview ? undefined : h);
   return (
     <>
       <header class="apply-top">
         <div class="apply-top__inner">
-          <a href={areaHref("apply")}><img src="/logo.png" alt="OneAIM" /></a>
+          <a href={href(areaHref("apply"))}><img src="/logo.png" alt="OneAIM" /></a>
           <span>Apply</span>
           <span class="spacer" style="background:none" />
-          <a class="small" href={areaHref("site")} style="font-weight:700">one-aim.org →</a>
+          <a class="small" href={href(areaHref("site"))} style="font-weight:700">one-aim.org →</a>
         </div>
       </header>
       <main class="apply-wrap">{children}</main>
     </>
+  );
+}
+
+/** Title area, dates and the white card; the form (or a note) goes in `children` */
+function ApplyPage({ app, preview, children }: { app: PublicApplication; preview?: boolean; children: ComponentChildren }) {
+  return (
+    <div class="apply-narrow">
+      <div class="apply-hero" style={app.image ? `background-image:url(${app.image})` : ""}>
+        <p class="overline">{app.tags.location} · {app.tags.semester}</p>
+        <h1>{appTitle(app)}</h1>
+        {app.intro && <p>{app.intro}</p>}
+        <Steps app={app} />
+        <a class="apply-hero__more" href={siteProgramHref(app.locationId, app.programId)} target="_blank" rel="noopener"
+          onClick={preview ? e => e.preventDefault() : undefined}>More about {app.tags.program} in {app.tags.location} ↗</a>
+        <div style="height:30px" />
+      </div>
+      <div class="form-card">
+        <ProgramLine app={app} />
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function FormHead({ app }: { app: PublicApplication }) {
+  return (
+    <div class="stack-s">
+      <h2>{app.pipeline === "instant" ? "Register" : "Your application"}</h2>
+      <p class="muted small">
+        Fields marked <span style="color:var(--color-accent-pink)">*</span> are required.
+      </p>
+    </div>
+  );
+}
+
+/** The team's preview: the whole page an applicant sees, with the form open (nothing is sent) */
+export function ApplyPreview({ app, options }: { app: PublicApplication; options: FormOptions }) {
+  return (
+    <div class="apply-preview">
+      <Frame preview>
+        <ApplyPage app={app} preview>
+          <FormHead app={app} />
+          <FormRenderer fields={app.fields} preview options={options} submitLabel={app.pipeline === "instant" ? "Register" : "Submit application"} />
+        </ApplyPage>
+      </Frame>
+    </div>
   );
 }
 
@@ -43,39 +91,56 @@ function usePublished() {
   return { apps, error };
 }
 
-/** When everything takes place, before people start filling in the form */
-function SaveTheDates({ app }: { app: PublicApplication }) {
-  if (!app.schedule.length) return null;
+const dayMonth = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
+/** "22 Sep", "25–27 Sep", "28 Sep – 2 Oct"; the year only when it isn't the deadline's year. No times. */
+function shortDate(from: string, to: string | undefined, year: string): string {
+  // Non-breaking spaces: a long date may wrap at " – ", never between day, month and year
+  const d = (iso: string) => dayMonth.format(new Date(`${iso}T12:00:00`)).replace("Sept", "Sep").replace(" ", "\u00a0");
+  const y = (iso: string) => (iso.slice(0, 4) === year ? "" : `\u00a0${iso.slice(0, 4)}`);
+  if (!to || to === from) return d(from) + y(from);
+  if (from.slice(0, 7) === to.slice(0, 7)) return `${from.slice(8).replace(/^0/, "")}–${d(to)}${y(to)}`;
+  return `${d(from)}${from.slice(0, 4) === to.slice(0, 4) ? "" : y(from)} – ${d(to)}${y(to)}`;
+}
+
+/** The application steps in the header: apply by, interviews, decision (dates only, no times) */
+function Steps({ app }: { app: PublicApplication }) {
+  const year = app.dates.deadline.slice(0, 4);
   const { interviewsFrom: from, interviewsTo: to, decisionBy } = app.dates;
-  const rows = [
-    ...(app.pipeline === "interview" && from ? [{ title: "Interviews", when: programDateLabel({ from, to }), text: "If you're invited, you pick a time slot." }] : []),
-    ...(app.pipeline !== "instant" && decisionBy ? [{ title: "You hear back from us", when: `by ${programDateLabel({ from: decisionBy })}`, text: undefined }] : []),
-    ...app.schedule.map(d => ({ title: d.title, when: programDateLabel(d), text: d.text })),
+  const steps = [
+    ...(app.phase === "upcoming" ? [{ label: "Opens", value: shortDate(app.dates.opensAt, undefined, year) }] : []),
+    { label: app.pipeline === "instant" ? "Register by" : "Apply by", value: shortDate(app.dates.deadline, undefined, year) },
+    ...(app.pipeline === "interview" && from ? [{ label: "Interviews", value: shortDate(from, to, year) }] : []),
+    ...(app.pipeline !== "instant" && decisionBy ? [{ label: "Decision", value: `by\u00a0${shortDate(decisionBy, undefined, year)}` }] : []),
   ];
   return (
-    <section class="save-dates" aria-labelledby="save-dates">
-      <h2 id="save-dates">Save the dates</h2>
-      <dl>
-        {rows.map(r => (
-          <div>
-            <dt>{r.when}</dt>
-            <dd><strong>{r.title}</strong>{r.text && <span class="muted small">{r.text}</span>}</dd>
-          </div>
-        ))}
-      </dl>
-      {app.schedule.some(isTba) && <p class="muted small">TBA: to be announced, we'll let you know as soon as it's fixed.</p>}
-    </section>
+    <div class="stack-s">
+      <ol class="apply-steps">
+        {steps.map((x, i) => <li class={i === 0 ? "is-first" : ""}><span>{x.label}</span><strong>{x.value}</strong></li>)}
+      </ol>
+      {(app.spots || app.fee) && (
+        <div class="facts">
+          {app.spots && <div class="fact">Spots<strong>{app.spots}</strong></div>}
+          {app.fee && <div class="fact">Participation fee<strong>{formatFee(app.fee)}</strong></div>}
+        </div>
+      )}
+    </div>
   );
 }
 
-function Facts({ app }: { app: PublicApplication }) {
+/** The program dates in one line: date and name, details on the city page */
+function ProgramLine({ app }: { app: PublicApplication }) {
+  if (!app.schedule.length) return null;
+  const year = app.dates.deadline.slice(0, 4);
   return (
-    <div class="facts">
-      <div class="fact">Deadline<strong>{fmtDate(app.dates.deadline)}, 23:59</strong></div>
-      {app.dates.startsAt && <div class="fact">{app.pipeline === "instant" ? "Date" : "Program start"}<strong>{fmtDate(app.dates.startsAt)}</strong></div>}
-      {app.spots && <div class="fact">Spots<strong>{app.spots}</strong></div>}
-      {app.fee && <div class="fact">Participation fee<strong>{formatFee(app.fee)}</strong></div>}
-    </div>
+    <section class="program-line" aria-labelledby="program-line">
+      <h2 id="program-line">Save the dates</h2>
+      <ol>
+        {app.schedule.map(d => (
+          <li><strong>{d.from ? shortDate(d.from, d.to, year) : d.when?.trim() || "TBA"}</strong><span>{d.title}</span></li>
+        ))}
+      </ol>
+      {app.schedule.some(isTba) && <p class="muted small">TBA: to be announced, we'll let you know as soon as it's fixed.</p>}
+    </section>
   );
 }
 
@@ -174,6 +239,8 @@ export function ApplyForm() {
   // Signed in with the OneAIM profile: answers prefilled, name and email fixed
   const [profile, setProfile] = useState<ApplyProfile | null>(null);
   useEffect(() => { fetchApplyProfile().then(setProfile).catch(() => undefined); }, []);
+  // Email and name belong to an existing profile: the rest of the form waits for the sign-in
+  const [needsSignIn, setNeedsSignIn] = useState(false);
 
   if (error) return <Frame><div class="empty">Could not load this application. Please try again later.</div></Frame>;
   if (!apps) return <Frame><Loading /></Frame>;
@@ -203,52 +270,37 @@ export function ApplyForm() {
 
   return (
     <Frame>
-      <div class="apply-narrow">
-        <div class="apply-hero" style={app.image ? `background-image:url(${app.image})` : ""}>
-          <p class="overline">{app.tags.location} · {app.tags.semester}</p>
-          <h1>{appTitle(app)}</h1>
-          {app.intro && <p>{app.intro}</p>}
-          <Facts app={app} />
-          <a class="apply-hero__more" href={siteProgramHref(app.locationId, app.programId)} target="_blank" rel="noopener">More about {app.tags.program} in {app.tags.location} ↗</a>
-          <div style="height:30px" />
-        </div>
-        <div class="form-card">
-          <SaveTheDates app={app} />
-          {app.phase === "open" ? (
-            <>
-              <div class="stack-s">
-                <h2>{app.pipeline === "instant" ? "Register" : "Your application"}</h2>
-                <p class="muted small">
-                  Fields marked <span style="color:var(--color-accent-pink)">*</span> are required.
-                </p>
-              </div>
-              {profile && (
-                <div class="team-note">
-                  <div style="flex:1;min-width:0">
-                    <span class="overline">Signed in as {profile.name}</span>
-                    <p class="small">Your saved details are filled in. Please check them and update anything that changed; this also updates your profile.</p>
-                  </div>
-                  <button type="button" class="btn btn--ghost btn--sm" onClick={async () => { await memberLogout(); setProfile(null); }}>Sign out</button>
+      <ApplyPage app={app}>
+        {app.phase === "open" ? (
+          <>
+            <FormHead app={app} />
+            {profile && (
+              <div class="team-note">
+                <div style="flex:1;min-width:0">
+                  <span class="overline">Signed in as {profile.name}</span>
+                  <p class="small">Your saved details are filled in. Please check them and update anything that changed; this also updates your profile.</p>
                 </div>
-              )}
-              <FormRenderer key={profile?.email ?? "guest"} fields={app.fields} options={options} submitLabel={app.pipeline === "instant" ? "Register" : "Submit application"}
-                initial={profile ? profileAnswers(app.fields, profile) : undefined}
-                locked={profile ? ["firstName", "lastName", "name", "email"] : []}
-                afterEmail={profile ? undefined : answers => <AccountHint fields={app.fields} answers={answers} onSignedIn={setProfile} />}
-                onSubmit={async (answers, files) => {
-                  const err = await submitApplication(app, answers, files, true);
-                  if (err) return err;
-                  setDone(firstName(String((nameField && answers[nameField.id]) ?? ""), firstField ? String(answers[firstField.id] ?? "") : undefined));
-                  window.scrollTo({ top: 0, behavior: "smooth" });
-                }} />
-            </>
-          ) : (
-            <div class="empty">
-              {app.phase === "upcoming" ? `Applications open on ${fmtDate(app.dates.opensAt)}.` : "Applications for this round are closed."}
-            </div>
-          )}
-        </div>
-      </div>
+                <button type="button" class="btn btn--ghost btn--sm" onClick={async () => { await memberLogout(); setProfile(null); }}>Sign out</button>
+              </div>
+            )}
+            <FormRenderer key={profile?.email ?? "guest"} fields={app.fields} options={options} submitLabel={app.pipeline === "instant" ? "Register" : "Submit application"}
+              initial={profile ? profileAnswers(app.fields, profile) : undefined}
+              locked={profile ? ["firstName", "lastName", "name", "email"] : []}
+              afterEmail={profile ? undefined : answers => <AccountHint fields={app.fields} answers={answers} onSignedIn={setProfile} onMatch={setNeedsSignIn} />}
+              blockAfterEmail={!profile && needsSignIn}
+              onSubmit={async (answers, files) => {
+                const err = await submitApplication(app, answers, files, true);
+                if (err) return err;
+                setDone(firstName(String((nameField && answers[nameField.id]) ?? ""), firstField ? String(answers[firstField.id] ?? "") : undefined));
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }} />
+          </>
+        ) : (
+          <div class="empty">
+            {app.phase === "upcoming" ? `Applications open on ${fmtDate(app.dates.opensAt)}.` : "Applications for this round are closed."}
+          </div>
+        )}
+      </ApplyPage>
     </Frame>
   );
 }
@@ -269,7 +321,7 @@ function profileAnswers(fields: FieldT[], p: ApplyProfile): Record<string, Answe
 }
 
 /** Below the email field: email + name belong to a OneAIM profile with a login → offer to sign in */
-function AccountHint({ fields, answers, onSignedIn }: { fields: FieldT[]; answers: Record<string, Answer>; onSignedIn: (p: ApplyProfile) => void }) {
+function AccountHint({ fields, answers, onSignedIn, onMatch }: { fields: FieldT[]; answers: Record<string, Answer>; onSignedIn: (p: ApplyProfile) => void; onMatch: (m: boolean) => void }) {
   const val = (k: FieldT["kind"]) => { const f = fields.find(x => x.kind === k); return f ? String(answers[f.id] ?? "").trim() : ""; };
   const email = val("email");
   const name = val("name") || [val("firstName"), val("lastName")].filter(Boolean).join(" ");
@@ -277,6 +329,8 @@ function AccountHint({ fields, answers, onSignedIn }: { fields: FieldT[]; answer
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  useEffect(() => onMatch(match), [match]);
+  useEffect(() => () => onMatch(false), []);
   useEffect(() => {
     setMatch(false);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || name.length < 2) return;
@@ -293,7 +347,7 @@ function AccountHint({ fields, answers, onSignedIn }: { fields: FieldT[]; answer
   return (
     <div class="card card--tint stack-s">
       <strong>You already have a OneAIM profile</strong>
-      <span class="small muted">Please sign in to apply. Your saved details are then filled in.</span>
+      <span class="small muted">Please sign in to continue. Your saved details are then filled in.</span>
       <div class="row" style="gap:8px">
         <input class="input" type="password" autocomplete="current-password" placeholder="Password" style="flex:1;min-width:180px" value={password}
           onInput={e => setPassword(e.currentTarget.value)} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); signIn(); } }} />
