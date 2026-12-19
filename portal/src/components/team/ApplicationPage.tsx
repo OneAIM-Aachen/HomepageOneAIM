@@ -22,7 +22,8 @@ import { act, Avatar, confirmDialog, Drawer, Field, Modal, PhaseChip, StatusChip
 import { ApplyPreview } from "../apply/ApplyPages";
 import { uploadImage } from "../../lib/images";
 import { isDemoId } from "../../lib/demo";
-import { IconCalendar, IconExternal, IconPlus, IconSearch, IconTrash, IconX } from "../ui/Icons";
+import { IconCalendar, IconDownload, IconExternal, IconPlus, IconSearch, IconTrash, IconX } from "../ui/Icons";
+import { exportContacts, exportCsv } from "./exportApplicants";
 import { areaHref, areaUrl } from "../../lib/areas";
 import { CityProgramPartners } from "./WebsitePage";
 import { same } from "../../lib/same";
@@ -344,6 +345,8 @@ function Applicants({ acc, app, subs, openSub, onOpened }: {
             <AddMember dropUp label="Add reviewer…" exclude={[]} city={app.tags.location}
               onAdd={id => act(() => assignReviewers([...selected], [id]), `Reviewer assigned to ${selected.size} applicant${selected.size > 1 ? "s" : ""}`)} />
           )}
+          <button class="btn btn--sm btn--secondary" onClick={() => exportContacts(app, selSubs.map(x => ({ sub: x, person: person(x) })))}><IconDownload width={16} />Contacts file</button>
+          <button class="btn btn--sm btn--secondary" onClick={() => exportCsv(app, selSubs.map(x => ({ sub: x, person: person(x) })))}><IconDownload width={16} />CSV</button>
           <button class="btn btn--ghost btn--sm" onClick={() => setSelected(new Set())}>Clear</button>
         </div>
       )}

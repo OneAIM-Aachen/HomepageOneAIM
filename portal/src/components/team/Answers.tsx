@@ -11,7 +11,7 @@ export function isFile(v: Answer): v is FileRef {
   return !!v && typeof v === "object" && !Array.isArray(v) && "fileName" in v;
 }
 
-function answerText(v: Answer): string {
+export function answerText(v: Answer): string {
   if (v === undefined || v === null || v === "") return "–";
   if (typeof v === "boolean") return v ? "Yes" : "No";
   if (v === NO_COMPANY) return "No company yet";
