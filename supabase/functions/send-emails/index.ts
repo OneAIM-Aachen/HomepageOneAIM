@@ -9,6 +9,7 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { base64, interviewIcs } from "./ics.ts";
+import { emailHtml, type Layout } from "../_shared/email-html.ts";
 
 const BREVO_URL = "https://api.brevo.com/v3/smtp/email";
 const MAX_ATTEMPTS = 5;
@@ -73,13 +74,6 @@ function render(text: string, vars: Record<string, string>) {
 
 /** An empty {location} (joint rounds for all cities) leaves "OneAIM  team" behind: close the gap */
 const tidy = (text: string) => text.replace(/ {2,}/g, " ").replace(/ +$/gm, "");
-
-const escapeHtml = (s: string) => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
-
-function toHtml(body: string) {
-  const linked = escapeHtml(body).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#0052E9">$1</a>');
-  return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#111">${linked.replace(/\n/g, "<br>")}</div>`;
-}
 
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -201,6 +195,24 @@ Deno.serve(async req => {
       if (mail.in_reply_to) threadHeaders["In-Reply-To"] = mail.in_reply_to;
       if (mail.references_ids?.length) threadHeaders["References"] = mail.references_ids.join(" ");
 
+      // Design: replies look like a normal email, city updates and group emails like a newsletter
+      const layout: Layout = mail.layout ?? (mail.template === "reply" ? "reply" : "personal");
+      let unsubscribeUrl: string | undefined;
+      if (layout === "newsletter") {
+        let token = mail.unsubscribe_token as string | null;
+        if (!token && mail.person_id) {
+          const { data: c } = await db.from("city_subscriptions").select("token").eq("person_id", mail.person_id)
+            .not("confirmed_at", "is", null).limit(1).maybeSingle();
+          token = c?.token ?? null;
+        }
+        if (token) {
+          unsubscribeUrl = areaLink(settings, "apply", `/unsubscribe?t=${token}`);
+          // One-click unsubscribe button of Gmail, Apple Mail and others (RFC 8058)
+          threadHeaders["List-Unsubscribe"] = `<${Deno.env.get("SUPABASE_URL")}/functions/v1/unsubscribe?t=${token}>`;
+          threadHeaders["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click";
+        }
+      }
+
       const res = await fetch(BREVO_URL, {
         method: "POST",
         headers: { "api-key": apiKey, "Content-Type": "application/json", Accept: "application/json" },
@@ -213,7 +225,7 @@ Deno.serve(async req => {
           replyTo: { email: settings.reply_to || settings.sender_email },
           subject: settings.test_mode ? `[TEST → ${mail.to_email}] ${subject}` : subject,
           textContent: body,
-          htmlContent: toHtml(body),
+          htmlContent: emailHtml(body, { layout, header: mail.header, unsubscribeUrl }),
           ...(ics ? { attachment: [{ name: "invite.ics", content: base64(ics) }] } : {}),
         }),
       });

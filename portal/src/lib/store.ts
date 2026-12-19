@@ -744,6 +744,17 @@ export async function cancelSignup(token: string): Promise<void> {
   check(await supabase.rpc("cancel_signup", { p_token: token }));
 }
 
+/** Unsubscribe link in city updates and group emails. Returns the cities they were signed up for, null if the link is invalid. */
+export async function unsubscribeUpdates(token: string): Promise<string[] | null> {
+  const { data, error } = await supabase.rpc("unsubscribe_updates", { p_token: token });
+  if (error) throw new Error(friendlyError(error));
+  return data ? (data as { cities: string[] }).cities : null;
+}
+
+export async function undoUnsubscribe(token: string): Promise<void> {
+  check(await supabase.rpc("undo_unsubscribe", { p_token: token }));
+}
+
 export async function getBooking(token: string): Promise<Booking | null> {
   const { data, error } = await supabase.rpc("get_booking", { p_token: token });
   if (error) return null;
@@ -936,11 +947,13 @@ export function personalize(text: string, p: Pick<Person, "name"> & { firstName?
  * Group email from the CRM: one personal email per person, through the same
  * queue as all other emails (daily limit: the rest goes out the next days).
  */
-export async function sendGroupEmail(people: (Pick<Person, "email" | "name"> & { id?: string; unsubscribeUrl?: string })[], subject: string, body: string, by: string): Promise<{ queued: number }> {
+export async function sendGroupEmail(people: (Pick<Person, "email" | "name"> & { id?: string; unsubscribeUrl?: string })[], subject: string, body: string, by: string, city: string): Promise<{ queued: number }> {
   if (!subject.trim() || !body.trim()) throw new Error("Subject and message can't be empty.");
   const rows = people.map(p => ({
     template: "reply", to_email: p.email, to_name: p.name, subject: personalize(subject.trim(), p),
     body: personalize(body, p),
+    // Sent like a newsletter: dark header, unsubscribe link (if they're on the city updates)
+    layout: "newsletter", header: { city, kicker: "News", title: personalize(subject.trim(), p) },
     person_id: p.id ?? null, queued_by: by,
   }));
   for (let i = 0; i < rows.length; i += 500) check(await supabase.from("email_log").insert(rows.slice(i, i + 500)));

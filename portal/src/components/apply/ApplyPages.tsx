@@ -4,7 +4,7 @@ import type { ComponentChildren } from "preact";
 import type { FormOptions } from "../../lib/types";
 import { useEffect, useState } from "preact/hooks";
 import {
-  bookSlot, cancelSignup, fetchFormOptions, fetchPublishedApplications, getBooking, getFeedback, openSignup, submitApplication, submitFeedback,
+  bookSlot, cancelSignup, undoUnsubscribe, unsubscribeUpdates, fetchFormOptions, fetchPublishedApplications, getBooking, getFeedback, openSignup, submitApplication, submitFeedback,
   type Booking, type PublicApplication, type PublicFeedback, type Signup,
 } from "../../lib/store";
 import { ALL_CITIES, appTitle, fmtDate, fmtSlot, firstName, formatFee, isTba } from "../../lib/fields";
@@ -518,6 +518,43 @@ export function SignupPage() {
         {gone || (event && s.over)
           ? <a class="btn btn--secondary" href={areaHref("site", event ? "/events" : "/")}>{event ? "See all events" : "To the website"}</a>
           : <button class="btn btn--secondary" disabled={busy} onClick={remove}>{event ? "Cancel my sign-up" : "Unsubscribe"}</button>}
+      </div>
+    </Frame>
+  );
+}
+
+/** Link in the footer of city updates and group emails: unsubscribes right away, with "Undo" */
+export function UnsubscribePage() {
+  const token = useParam("t");
+  const [cities, setCities] = useState<string[] | null | undefined>(undefined);
+  const [undone, setUndone] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => { (token ? unsubscribeUpdates(token) : Promise.resolve(null)).then(setCities).catch(() => setCities(null)); }, []);
+
+  if (cities === undefined) return <Frame><Loading /></Frame>;
+  if (!cities || !token) return <Frame><div class="empty">This link is not valid (any more). To stop our emails, write to contact@one-aim.org.</div></Frame>;
+  const from = cities.length === 1 && cities[0] !== "All cities" ? `OneAIM ${cities[0]}` : "OneAIM";
+  const undo = async () => {
+    setBusy(true); setError("");
+    try { await undoUnsubscribe(token); setUndone(true); }
+    catch { setError("That didn't work. Please try again."); }
+    setBusy(false);
+  };
+  return (
+    <Frame>
+      <div class="apply-narrow card stack" style="align-items:center;text-align:center;padding:48px 28px;gap:14px">
+        <div class="success-icon">✓</div>
+        <h1>{undone ? "You're back on the list" : "You're unsubscribed"}</h1>
+        <p class="muted" style="max-width:480px">
+          {undone
+            ? <>We'll keep you posted about applications and events from {from}.</>
+            : <>You won't get updates from {from} anymore. Emails about your own applications still reach you.</>}
+        </p>
+        {error && <p class="small" style="color:var(--p-red)" role="alert">{error}</p>}
+        {undone
+          ? <a class="btn btn--secondary" href={areaHref("site")}>To the website</a>
+          : <button class="btn btn--secondary" disabled={busy} onClick={undo}>Undo, keep me on the list</button>}
       </div>
     </Frame>
   );

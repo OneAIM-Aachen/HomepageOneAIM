@@ -395,6 +395,10 @@ verify_jwt = false
 [functions.team-accounts]
 verify_jwt = false
 
+[functions.unsubscribe]
+# Mail programs call it without a login (one-click unsubscribe)
+verify_jwt = false
+
 [functions.send-emails]
 enabled = true
 verify_jwt = false

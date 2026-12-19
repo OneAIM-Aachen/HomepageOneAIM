@@ -528,7 +528,7 @@ function GroupEmailModal({ people, needsCity, unsubscribed, acc, onClose }: {
       message: `Everyone gets their own email (they don't see each other).${days > 1 ? ` Because of the daily limit (${settings!.daily_limit}), sending takes about ${days} days.` : ""}${settings?.test_mode ? `\n\nTest mode is on: all emails go to ${settings.test_recipient ?? "nobody"}.` : ""}`,
     }))) return;
     setBusy(true);
-    const r = await act(() => sendGroupEmail(real, subject, body, actorLabel(acc)), x => `${x.queued} emails queued. You'll find them under Emails.`);
+    const r = await act(() => sendGroupEmail(real, subject, body, actorLabel(acc), acc.city), x => `${x.queued} emails queued. You'll find them under Emails.`);
     setBusy(false);
     if (r) onClose();
   };

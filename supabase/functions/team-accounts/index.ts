@@ -33,6 +33,7 @@
 // does not apply (these emails are for the team itself).
 
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
+import { emailHtml } from "../_shared/email-html.ts";
 
 const BREVO_URL = "https://api.brevo.com/v3/smtp/email";
 const RESET_PAUSE_MS = 2 * 60 * 1000;
@@ -46,7 +47,6 @@ const cors = {
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
-const escapeHtml = (s: string) => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 
 /** Link into an area of the website: its own address if set (email_settings.*_url), else a path on apply_base_url */
@@ -141,8 +141,7 @@ async function brevo(db: SupabaseClient, to: { email: string; name: string }, su
       replyTo: { email: s.reply_to || s.sender_email },
       subject,
       textContent: body,
-      htmlContent: `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#111">${
-        escapeHtml(body).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#0052E9">$1</a>').replace(/\n/g, "<br>")}</div>`,
+      htmlContent: emailHtml(body),
     }),
   });
   const out = await res.json().catch(() => ({}));
