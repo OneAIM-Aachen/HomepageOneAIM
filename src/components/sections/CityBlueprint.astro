@@ -271,13 +271,7 @@ const resolvedNews = news ?? (cityNews.length
           </div>
 
           {citySlug ? (
-            <ApplicationCard city={citySlug} cityName={city}>
-              {resolvedUpcoming && (
-                <div class="bp__upcoming">
-                  <span><strong>Coming up:</strong> {resolvedUpcoming.text}</span>
-                </div>
-              )}
-            </ApplicationCard>
+            <ApplicationCard city={citySlug} cityName={city} events={cityEvents} />
           ) : (
           <div class="bp__app">
             <div class={`bp__status bp__status--${resolvedApplication.status}`}>

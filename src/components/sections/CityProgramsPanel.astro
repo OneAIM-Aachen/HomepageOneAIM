@@ -274,10 +274,18 @@ const pastNote  = examples.length
   : undefined;
 
 // Current batch: like the upcoming batch – the timeline without partners, the partners in the box below
-// The semester after the running batch: WS 26/27 → SS 27, SS 27 → WS 27/28
-const nextTerm = running && (running.semester === "WS"
-  ? `SS ${String((running.year + 1) % 100).padStart(2, "0")}`
-  : `WS ${String(running.year % 100).padStart(2, "0")}/${String((running.year + 1) % 100).padStart(2, "0")}`);
+// The semester after a batch: WS 26/27 → SS 27, SS 27 → WS 27/28
+const termAfter = (r: Application) => r.semester === "WS"
+  ? `SS ${String((r.year + 1) % 100).padStart(2, "0")}`
+  : `WS ${String(r.year % 100).padStart(2, "0")}/${String((r.year + 1) % 100).padStart(2, "0")}`;
+const nextTerm = running && termAfter(running);
+// Keeps "SS 27" on one line in the status box
+const nbsp = (t: string) => t.replace(/ /g, "\u00a0");
+// The city's last batch is over but its semester isn't yet (e.g. Summit in December,
+// semester until March): "The program just finished."
+const lastDone = finished[0];
+const semesterEnd = (r: Application) => r.semester === "WS" ? `${r.year + 1}-03-31` : `${r.year}-09-30`;
+const justFinished = !running && lastDone && new Date().toISOString().slice(0, 10) <= semesterEnd(lastDone);
 const currentView = running && { caption: `The current batch (${getTermLabel(running)})`, rows: withPartners(running.schedule ?? [], []) };
 const tabs = [
   ...(showNext ? [{ key: "next", label: "Upcoming batch", short: "Upcoming" }] : []),
@@ -361,6 +369,23 @@ const boxViews = [
       </div>
     </div>
 
+    {/* Where the program stands, with the sign-up right under it (not while applications are
+        open: then the Apply button below the upcoming batch is the action) */}
+    {citySlug && !applicationsOpen && (running || !showNext) && (
+      <div class="cpp__running">
+        <p>{running
+          ? <>The program is running right now. {showNext
+              ? `Applications for the next batch (${nbsp(getTermLabel(round!))}): see “Upcoming batch”.`
+              : `Applications for the next batch (${nbsp(nextTerm || "")}) will open later.`}</>
+          : justFinished
+          ? `The program just finished. Applications for the next batch (${nbsp(termAfter(lastDone))}) will open later.`
+          : `Applications for the next batch in ${city} aren't open yet.`}</p>
+        {!showNext && (
+          <button type="button" class="cpp__btn" data-alert-city={citySlug} data-title={`AIM Connect in ${city}`}>Keep me posted</button>
+        )}
+      </div>
+    )}
+
     <div class="cpp__tl-head">
       <p class="cpp__label">Semester timeline</p>
       {/* Also with only one view: the tab says which batch the dates belong to */}
@@ -377,11 +402,6 @@ const boxViews = [
     {boxViews.map(boxView => (
     <div data-tlview={boxView.key} hidden={firstTab !== boxView.key}>
       <p class="cpp__tl-caption">{boxView.caption}</p>
-      {boxView.key === "current" && (
-        <p class="cpp__running">The program is running right now. {showNext
-          ? `Applications for the next batch (${getTermLabel(round!)}): see “Upcoming batch”.`
-          : `Applications for the next batch (${nextTerm}) will open later.`}</p>
-      )}
       <div class="cpp__next">
         <div class="cpp__tl">
           {boxView.rows.map(row => <BatchRow row={row} />)}
@@ -450,9 +470,9 @@ const boxViews = [
           href={resolvedApplyHref}
         >Apply for AIM Connect →</a>
       )}
-      {!applicationsOpen && citySlug && (
+      {!applicationsOpen && citySlug && boxView.key === "next" && (
         <div class="cpp__notify cpp__notify--below">
-          <p>{boxView.key === "next" ? "Applications for this batch aren't open yet." : "Want to know when applications for the next batch open?"}</p>
+          <p>Applications for this batch aren't open yet.</p>
           <button type="button" class="cpp__btn" data-alert-city={citySlug} data-title={`AIM Connect in ${city}`}>Keep me posted</button>
         </div>
       )}
@@ -464,12 +484,6 @@ const boxViews = [
     {pastViews.length > 0 && (
     <div data-tlview="past" hidden={firstTab !== "past"}>
       {pastNote && <p class="cpp__past-note">{pastNote}</p>}
-      {!showNext && !currentView && citySlug && (
-        <div class="cpp__notify">
-          <p>Applications for the next batch in {city} aren't open yet.</p>
-          <button type="button" class="cpp__btn" data-alert-city={citySlug} data-title={`AIM Connect in ${city}`}>Keep me posted</button>
-        </div>
-      )}
       {pastViews.length > 1 && (
         <div class="cpp__toggle cpp__toggle--excity" role="group" aria-label="Semester">
           {pastViews.map((v, i) => (
@@ -1055,16 +1069,19 @@ const boxViews = [
   }
 
   /* Full gradient apply across the whole width */
+  /* Status line and its sign-up together in one light blue box */
   .cpp__running {
-    width:         fit-content;
-    margin:        calc(-1 * var(--space-2, 8px)) 0 var(--space-5, 20px);
-    padding:       8px 14px;
-    border-radius: 12px;
-    background:    #EDF2FF;
-    color:         var(--color-brand-blue-dark);
-    font-size:     14px;
-    font-weight:   600;
+    display:         flex;
+    flex-wrap:       wrap;
+    align-items:     center;
+    justify-content: space-between;
+    gap:             14px 24px;
+    padding:         18px 22px;
+    margin-bottom:   var(--space-8, 32px);
+    border-radius:   16px;
+    background:      #EDF2FF;
   }
+  .cpp__running p { margin: 0; font-size: 15px; font-weight: 600; color: var(--color-brand-blue-dark); }
 
   .cpp__apply {
     scroll-margin-bottom: var(--space-6);

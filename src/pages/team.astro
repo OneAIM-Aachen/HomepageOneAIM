@@ -55,13 +55,13 @@ const hasMembers = tiles.length > 0;
     <div class="container">
       <div class="team-page__panel">
 
-        <!-- Header: heading on the left, counter on the right -->
+        <!-- Header: "Our team" on the left, counter on the right -->
         <div class="team-page__head">
           <div class="team-page__heading">
             <p class="team-page__overline">Our team</p>
-            <h1 class="team-page__title">One team, {cities.length} cities</h1>
+            <h1 class="team-page__title">The people behind OneAIM</h1>
           </div>
-          <p class="team-page__count" data-count>
+          <p class="team-page__count" data-count aria-live="polite">
             {hasMembers ? `${tiles.length} members` : "[N] members"}
           </p>
         </div>
@@ -210,11 +210,12 @@ const hasMembers = tiles.length > 0;
     color:       var(--color-text-body);
   }
 
+
   /* ── Filter row ───────────────────────────────────────────── */
   .team-page__toolbar {
     display:         flex;
     justify-content: space-between;
-    align-items:     center;
+    align-items:     flex-end;
     gap:             var(--space-6);
     flex-wrap:       wrap;
   }

@@ -1,19 +1,23 @@
 ---
 // src/components/ApplicationCard.astro
 //
-// Card at the top right of the city pages (CityBlueprint): the city's open round with
-// its dates, or a list while several are open; the button opens the form. Announced
-// or none: "Keep me posted" (SignupDialog). Data: applications.ts.
+// Card at the top right of the city pages (CityBlueprint): everything people can act on
+// right now – open application rounds (Apply) and upcoming events (sign up / details).
+//   nothing        → "Nothing open right now" + Keep me posted (SignupDialog)
+//   one round      → the round with its dates and Apply now
+//   one event      → the event with date, time, place and Sign me up
+//   several things → grouped: applications first, then events, one line each
+// Announced rounds that aren't open yet are not shown here. Data: applications.ts, eventsData.ts.
 
 import type { CitySlug } from "../data/cityData";
 import type { Application } from "../data/applications";
+import type { OneAimEvent } from "../data/eventsData";
+import { getEventDateLabel, signupAttributes } from "../data/eventsData";
 import {
   getDeadlineLabel,
-  getFeaturedApplication,
   getOpenApplications,
   getProgramInfoHref,
   getProgramName,
-  getStatus,
   getTermLabel,
   isJointRound,
 } from "../data/applications";
@@ -22,115 +26,162 @@ interface Props {
   city: CitySlug;
   /** Display name, e.g. "Munich" */
   cityName: string;
+  /** Upcoming events in this city, earliest first */
+  events?: OneAimEvent[];
 }
 
-const { city, cityName } = Astro.props;
+const { city, cityName, events = [] } = Astro.props;
 
-// Short form without the year ("1 Sep") – the semester is in the card
-// title; en-GB abbreviates September as "Sept", so normalize to 3 letters.
+// Short form without the year ("1 Sep"); en-GB abbreviates September as "Sept"
 const shortDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 const dateFmt = { format: (x: Date) => shortDate.format(x).replace("Sept", "Sep") };
+const nb = (t: string) => t.replace(/ /g, "\u00A0");
 
-const app    = getFeaturedApplication(city);
-const status = app ? getStatus(app) : undefined;
-
-// Open round with a deadline time ("12:00"): instead of the
-// "Application deadline" row the card says "Application open until 6 November 12:00".
-const untilLine = Boolean(app && status === "open" && app.deadline && app.deadlineTime);
-
-// SEVERAL open rounds: instead of the single card a compact
-// list, one line per round with its own button (at most 3, the rest in the
-// program panel below). With one open round the card stays as it is.
 const openRounds = getOpenApplications(city);
-const multi = openRounds.length > 1;
-const MAX_ROWS = 3;
+const mode = openRounds.length + events.length === 0 ? "none"
+  : openRounds.length === 1 && events.length === 0 ? "round"
+  : openRounds.length === 0 && events.length === 1 ? "event"
+  : "multi";
+
+// ── One round ──
+const app = mode === "round" ? openRounds[0] : undefined;
+const untilLine = Boolean(app?.deadline && app?.deadlineTime);
+const roundRows = app ? [
+  ...(untilLine ? [] : [{ label: "Application deadline", value: getDeadlineLabel(app) }]),
+  ...(app.startsAt ? [{ label: "Program start", value: dateFmt.format(new Date(app.startsAt)) }] : []),
+  ...(app.spots    ? [{ label: "Spots", value: String(app.spots) }] : []),
+] : [];
+
+// ── Events ──
+const eventDate = (e: OneAimEvent) => e.dateLabel || e.endDate
+  ? getEventDateLabel(e)
+  : dateFmt.format(new Date(`${e.date}T12:00:00`));
+const eventTime = (e: OneAimEvent) => e.startTime ? `${e.startTime}${e.endTime ? `–${e.endTime}` : ""}` : undefined;
+const eventHref = (e: OneAimEvent) => `#event-${e.id}`;
+const ev = mode === "event" ? events[0] : undefined;
+const weekday = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+const evRows = ev ? [
+  ...(eventTime(ev) ? [{ label: "Time", value: eventTime(ev)! }] : []),
+  ...(ev.location ? [{ label: "Where", value: ev.location }] : ev.online ? [{ label: "Where", value: "Online" }] : []),
+] : [];
+
+// ── Several things ──
+const MAX_ROUNDS = 3, MAX_EVENTS = 2;
 const sameTerm = openRounds.every(a => getTermLabel(a) === getTermLabel(openRounds[0]!));
 const roundLine = (a: Application) => [
   sameTerm ? undefined : getTermLabel(a),
   a.deadline ? `until ${getDeadlineLabel(a)}` : "deadline to be announced",
 ].filter(Boolean).join(" · ");
-
-const card = app
-  ? {
-      status,
-      statusLabel: status === "open" ? "Applications open" : "Applications not yet open",
-      title:    getProgramName(app),
-      subtitle: `${isJointRound(app) ? "All cities" : cityName} · ${getTermLabel(app)}`,
-      rows: [
-        ...(status !== "open"
-          ? [{ label: "Applications open", value: dateFmt.format(new Date(app.opensAt)) }]
-          : []),
-        ...(untilLine ? [] : [{ label: "Application deadline", value: getDeadlineLabel(app) }]),
-        ...(app.startsAt ? [{ label: "Program start", value: dateFmt.format(new Date(app.startsAt)) }] : []),
-        ...(app.spots    ? [{ label: "Spots", value: String(app.spots) }] : []),
-      ],
-      note:     undefined,
-      deadlineLine: untilLine
-          // non-breaking spaces: "6 November 12:00" never splits across lines
-          ? `Application open until ${getDeadlineLabel(app).replace(/ /g, "\u00A0")}`
-          : undefined,
-      ctaHref: status === "open" ? app.applyUrl : undefined,
-    }
-  : {
-      status: "upcoming" as const,
-      statusLabel: "No open applications",
-      title: "New applications opening soon",
-      subtitle: cityName,
-      rows: [],
-      note: "The dates of the next round are not set yet.",
-      deadlineLine: undefined,
-      ctaHref: undefined,
-    };
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 ---
 
-{multi ? (
+{mode === "none" && (
+<div class="appc">
+  <div class="appc__status appc__status--upcoming">
+    <span class="appc__dot" aria-hidden="true"></span>
+    <span>Nothing open right now</span>
+  </div>
+  <h3 class="appc__title">No open applications or upcoming events</h3>
+  <p class="appc__subtitle">{cityName}</p>
+  <p class="appc__note">We'll email you as soon as applications open or a new event is planned.</p>
+  <button type="button" class="appc__btn appc__btn--alert" data-alert-city={city}
+          data-title={`OneAIM in ${cityName}`}>Keep me posted</button>
+  <slot />
+</div>
+)}
+
+{mode === "round" && app && (
 <div class="appc">
   <div class="appc__status appc__status--open">
     <span class="appc__dot" aria-hidden="true"></span>
-    <span>{openRounds.length} applications open</span>
+    <span>Applications open</span>
   </div>
-  <p class="appc__subtitle appc__subtitle--multi">{cityName}{sameTerm ? ` · ${getTermLabel(openRounds[0]!)}` : ""}</p>
-  <ul class="appc__list">
-    {openRounds.slice(0, MAX_ROWS).map(a => (
-      <li class="appc__item">
-        <div class="appc__item-text">
-          <a class="appc__name" href={getProgramInfoHref(city, a.program)}>{getProgramName(a)}{isJointRound(a) && " (all cities)"}</a>
-          <span>{roundLine(a)}</span>
-        </div>
-        <a class="appc__btn appc__btn--sm" href={a.applyUrl} aria-label={`Apply for ${getProgramName(a)}`}>Apply</a>
-      </li>
-    ))}
-  </ul>
-  {openRounds.length > MAX_ROWS && (
-    <a class="appc__more" href="#programs">+{openRounds.length - MAX_ROWS} more below</a>
-  )}
-  <slot />
-</div>
-) : (
-<div class="appc">
-  <div class={`appc__status appc__status--${card.status}`}>
-    <span class="appc__dot" aria-hidden="true"></span>
-    <span>{card.statusLabel}</span>
-  </div>
-  <h3 class="appc__title">{card.title}</h3>
-  {card.subtitle && <p class="appc__subtitle">{card.subtitle}</p>}
-  {card.rows.length > 0 && (
+  <h3 class="appc__title">{getProgramName(app)}</h3>
+  <p class="appc__subtitle">{isJointRound(app) ? "All cities" : cityName} · {getTermLabel(app)}</p>
+  {roundRows.length > 0 && (
     <dl class="appc__rows">
-      {card.rows.map(r => (
-        <div class="appc__row">
-          <dt>{r.label}</dt>
-          <dd>{r.value}</dd>
-        </div>
-      ))}
+      {roundRows.map(r => <div class="appc__row"><dt>{r.label}</dt><dd>{r.value}</dd></div>)}
     </dl>
   )}
-  {card.note && <p class="appc__note">{card.note}</p>}
-  {card.deadlineLine && <p class="appc__deadline">{card.deadlineLine}</p>}
-  {card.ctaHref
-    ? <a class="appc__btn" href={card.ctaHref}>Apply now</a>
-    : <button type="button" class="appc__btn appc__btn--alert" data-alert-city={city}
-              data-title={`${app ? getProgramName(app) : "OneAIM programs"} in ${cityName}`}>Keep me posted</button>}
-  {app && <a class="appc__more" href={getProgramInfoHref(city, app.program)}>Dates and details</a>}
+  {untilLine && <p class="appc__deadline">Application open until {nb(getDeadlineLabel(app))}</p>}
+  <a class="appc__btn" href={app.applyUrl}>Apply now</a>
+  <a class="appc__more" href={getProgramInfoHref(city, app.program)}>Dates and details</a>
+  <slot />
+</div>
+)}
+
+{mode === "event" && ev && (
+<div class="appc">
+  <div class="appc__status appc__status--event">
+    <span class="appc__dot" aria-hidden="true"></span>
+    <span>Upcoming event</span>
+  </div>
+  <h3 class="appc__title">{ev.title}</h3>
+  <p class="appc__subtitle">{cityName} · {ev.dateLabel || ev.endDate ? getEventDateLabel(ev) : weekday.format(new Date(`${ev.date}T12:00:00`)).replace("Sept", "Sep")}</p>
+  {evRows.length > 0 && (
+    <dl class="appc__rows">
+      {evRows.map(r => <div class="appc__row"><dt>{r.label}</dt><dd>{r.value}</dd></div>)}
+    </dl>
+  )}
+  {ev.signup
+    ? <button type="button" class="appc__btn appc__btn--event" {...signupAttributes(ev)}>Sign me up</button>
+    : ev.registerUrl
+    ? <a class="appc__btn appc__btn--event" href={ev.registerUrl} target="_blank" rel="noopener noreferrer">Sign me up ↗</a>
+    : <a class="appc__btn appc__btn--event" href={eventHref(ev)}>Event details</a>}
+  {(ev.signup || ev.registerUrl) && <a class="appc__more appc__more--event" href={eventHref(ev)}>Event details</a>}
+  <slot />
+</div>
+)}
+
+{mode === "multi" && (
+<div class="appc">
+  <p class="appc__city">{cityName}</p>
+
+  {openRounds.length > 0 && (
+    <div class="appc__group">
+      <div class="appc__status appc__status--open">
+        <span class="appc__dot" aria-hidden="true"></span>
+        <span>{plural(openRounds.length, "application open", "applications open")}</span>
+      </div>
+      <ul class="appc__list">
+        {openRounds.slice(0, MAX_ROUNDS).map(a => (
+          <li class="appc__item">
+            <div class="appc__item-text">
+              <a class="appc__name" href={getProgramInfoHref(city, a.program)}>{getProgramName(a)}{isJointRound(a) && " (all cities)"}</a>
+              <span>{roundLine(a)}</span>
+            </div>
+            <a class="appc__btn appc__btn--sm" href={a.applyUrl} aria-label={`Apply for ${getProgramName(a)}`}>Apply</a>
+          </li>
+        ))}
+      </ul>
+      {openRounds.length > MAX_ROUNDS && <a class="appc__more" href="#programs">+{openRounds.length - MAX_ROUNDS} more below</a>}
+    </div>
+  )}
+
+  {events.length > 0 && (
+    <div class="appc__group">
+      <div class="appc__status appc__status--event">
+        <span class="appc__dot" aria-hidden="true"></span>
+        <span>{plural(events.length, "upcoming event", "upcoming events")}</span>
+      </div>
+      <ul class="appc__list">
+        {events.slice(0, MAX_EVENTS).map(e => (
+          <li class="appc__item">
+            <div class="appc__item-text">
+              <a class="appc__name appc__name--event" href={eventHref(e)}>{e.title}</a>
+              <span>{[eventDate(e), eventTime(e)?.split("–")[0]].filter(Boolean).join(" · ")}</span>
+            </div>
+            {e.signup
+              ? <button type="button" class="appc__btn appc__btn--sm appc__btn--event" {...signupAttributes(e)} aria-label={`Sign up for ${e.title}`}>Sign up</button>
+              : e.registerUrl
+              ? <a class="appc__btn appc__btn--sm appc__btn--event" href={e.registerUrl} target="_blank" rel="noopener noreferrer" aria-label={`Sign up for ${e.title} (opens in a new tab)`}>Sign up ↗</a>
+              : <a class="appc__btn appc__btn--sm appc__btn--event" href={eventHref(e)}>Details</a>}
+          </li>
+        ))}
+      </ul>
+      {events.length > MAX_EVENTS && <a class="appc__more appc__more--event" href="#events">+{events.length - MAX_EVENTS} more below</a>}
+    </div>
+  )}
   <slot />
 </div>
 )}
@@ -229,4 +280,18 @@ const card = app
   .appc__item-text span { font-size: 13px; color: var(--color-text-muted); }
   .appc__btn--sm { margin-top: 0; flex-shrink: 0; font-size: 14px; padding: 8px 18px; }
   .appc__more { font-size: 13px; font-weight: 700; color: var(--color-brand-blue); }
+
+  /* Events in purple */
+  .appc__status--event           { color: #7c3aed; }
+  .appc__status--event .appc__dot { background: #7c3aed; box-shadow: 0 0 0 4px rgba(124, 58, 237, 0.18); }
+  .appc__btn--event              { background: #7c3aed; }
+  .appc__btn--event:hover        { background: #6d28d9; }
+  button.appc__btn--event        { cursor: pointer; }
+  .appc__name--event, .appc__more--event { color: #7c3aed; }
+
+  /* Several things: city name on top, then one group per kind */
+  .appc__city  { font-size: 22px; font-weight: var(--fw-bold); color: var(--color-brand-blue); font-family: var(--font-display); }
+  .appc__group { display: flex; flex-direction: column; gap: 6px; }
+  .appc__group + .appc__group { margin-top: 8px; }
+  .appc__group .appc__item:first-child { border-top: 0; padding-top: 6px; }
 </style>
