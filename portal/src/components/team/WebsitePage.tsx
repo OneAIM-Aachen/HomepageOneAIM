@@ -13,7 +13,7 @@ import { areaHref } from "../../lib/areas";
 import { fmtDate, formatFee, parseFee } from "../../lib/fields";
 import { IMAGE_ACCEPT, imageStatus, imageUrl, moveImages, removeOldImage, uploadImage } from "../../lib/images";
 import {
-  deleteEntry, loadWebsite, movePartner, PARTNER_CATEGORIES, removeSignup, saveEntry, setPublished, type PartnerCategory,
+  cityListCount, deleteEntry, loadWebsite, movePartner, PARTNER_CATEGORIES, removeSignup, saveEntry, setPublished, type PartnerCategory,
   type BatchPartnerRow, type Draft, type EventRow, type EventSignup, type NewsRow, type PartnerRow, type PublicationRow, type Table, type WebsiteData,
 } from "../../lib/website";
 
@@ -82,7 +82,7 @@ function Website() {
   return (
     <div class="stack">
       <PageHead overline="Website" title="Write and edit the website"
-        sub="News, publications, events and partners on one-aim.org. Changes show on the website within about 5 minutes."
+        sub="News, publications, events and partners on one-aim.org (the team list is edited in the team overview). The website keeps its pages for 5 minutes, so changes show there within about 5 minutes."
         actions={<>
           <a class="btn btn--secondary" href={areaHref("site", tab.page("").replace(/\/$/, ""))} target="_blank" rel="noopener">View on website</a>
           {!choosing && !batch && <button class="btn btn--primary" onClick={() => setEditing({ table })}><IconPlus width={18} />{tab.table === "website_news" ? "Write news" : batch ? "Add partner" : `New ${tab.one}`}</button>}
@@ -96,7 +96,7 @@ function Website() {
           </button>
         ))}
       </div>
-      <p class="muted small">{tab.note} The team list is edited in the <a href="/team">team overview</a>.</p>
+      <p class="muted small">{tab.note}</p>
       {choosing && <BatchBoxes data={data} label={batchLabel} onOpen={b => {
         // Partners are edited in the application (Setup & dates); without an application right here
         const app = data.batches.find(x => x.location_id === b.city && x.semester_id === b.semester);
@@ -132,7 +132,7 @@ function rowsFor(data: WebsiteData, table: Table, city: (id: string) => string, 
   switch (table) {
     case "website_news": return data.website_news.map(n => ({ id: n.id, title: n.title, image: n.image_url, published: n.published, meta: [fmtDate(n.date), ...n.cities.map(city), ...n.programs.map(program)] }));
     case "website_publications": return data.website_publications.map(p => ({ id: p.id, title: p.title, image: p.image_url, published: p.published, meta: [String(p.year), p.kind ?? "", p.authors.join(", ")] }));
-    case "website_events": return data.website_events.map(e => ({ id: e.id, title: e.title, image: e.image_url, published: e.published, meta: [e.date_label ?? fmtDate(e.date), e.city ? city(e.city) : e.online ? "All cities / online" : "All cities / in person", e.signup ? `${data.signups.filter(x => x.event_id === e.id).length} signed up` : ""] }));
+    case "website_events": return data.website_events.map(e => ({ id: e.id, title: e.title, image: e.image_url, published: e.published, meta: [e.date_label ?? fmtDate(e.date), [e.city && e.city !== "all" ? city(e.city) : "All cities", e.online ? "online" : ""].filter(Boolean).join(" · "), e.signup ? `${data.signups.filter(x => x.event_id === e.id).length} signed up` : ""] }));
     case "website_partners": return data.website_partners.map((p, i) => ({ id: p.id, title: p.name, image: p.logo_url, published: p.published, meta: [`${i + 1}.`, p.type === "sponsor" ? "Sponsor" : "Partner", p.on_landing ? "On the home page" : ""] }));
     case "website_batch_partners": return data.website_batch_partners.map(p => ({ id: p.id, title: p.name, image: p.logo_url, published: p.published, meta: [data.semesters.find(x => x.id === p.semester_id)?.label ?? "", city(p.city), PARTNER_CATEGORIES.find(c => c.id === p.category)?.label ?? "", p.text] }));
   }
@@ -176,6 +176,8 @@ const linkProblem = (v: string | null) => (v?.trim() && !/^https?:\/\/[^\s]+\.[^
 /** Everything the forms share: image upload on saving, publish / save / delete, leaving with unsaved changes */
 function useEntry<T extends Table>(table: T, p: FormProps<{ id: string; slug: string; published: boolean }>, empty: Draft<T>, opts: {
   image: "image_url" | "logo_url"; folder: (d: Draft<T>) => string; name: (d: Draft<T>) => string; after?: (id: string) => Promise<void>; changed?: boolean;
+  /** Asked before publishing; false = don't publish */
+  beforePublish?: (d: Draft<T>, hasImage: boolean) => Promise<boolean>;
 }) {
   const [initial] = useState<Draft<T>>(() => (p.row ? { ...p.row } as unknown as Draft<T> : empty));
   const [d, setD] = useState<Draft<T>>(initial);
@@ -192,6 +194,7 @@ function useEntry<T extends Table>(table: T, p: FormProps<{ id: string; slug: st
   const img = (x: Draft<T>) => (x as Record<string, unknown>)[opts.image] as string | null;
 
   const save = async (published: boolean) => {
+    if (published && opts.beforePublish && !(await opts.beforePublish(d, !!file || !!img(d)))) return;
     setBusy(true);
     const done = await act(async () => {
       const next = { ...d, published };
@@ -313,10 +316,18 @@ function ListInput({ value, onChange, placeholder }: { value: string[]; onChange
 
 const today = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date());
 
+const NO_PHOTO = "No photo yet. If you have one, please add it; otherwise the OneAIM logo is shown.";
+
 function NewsForm(p: FormProps<NewsRow>) {
   const e = useEntry("website_news", p, {
     title: "", date: today(), excerpt: "", body: "", image_url: null, image_alt: null, cities: [], programs: [], tags: [],
-  }, { image: "image_url", folder: d => `news/${d.date.slice(0, 4)}`, name: d => d.title });
+  }, {
+    image: "image_url", folder: d => `news/${d.date.slice(0, 4)}`, name: d => d.title,
+    // A photo is optional, but a post without one shows the OneAIM logo instead
+    beforePublish: async (_, hasImage) => hasImage || !!p.row?.published || confirmDialog({
+      title: "Publish without a photo?", message: `${NO_PHOTO}\n\nIt can be added later.`, confirmLabel: "Publish without photo",
+    }),
+  });
   const { d, set } = e;
   const missing = [d.title.trim().length < 3 && "title", !d.date && "date", !d.excerpt.trim() && "short summary"].filter((x): x is string => !!x);
   return (
@@ -327,7 +338,7 @@ function NewsForm(p: FormProps<NewsRow>) {
         <TextEditor label="Text" value={d.body} onChange={body => set({ body })} />
       </section>
       <section class="card stack">
-        <ImageField label="Photo" help="Landscape format works best." url={d.image_url} file={e.file} onFile={e.setFile} onRemove={() => set({ image_url: null })} />
+        <ImageField label="Photo" help={d.image_url || e.file ? "Landscape format works best." : `${NO_PHOTO} Landscape format works best.`} url={d.image_url} file={e.file} onFile={e.setFile} onRemove={() => set({ image_url: null })} />
         <Field label="What is on the photo?" help="Read aloud to people who can't see it."><input class="input" maxLength={300} value={d.image_alt ?? ""} placeholder="e.g. The Aachen batch at the summit" onInput={x => set({ image_alt: x.currentTarget.value })} /></Field>
       </section>
       <section class="card stack">
@@ -379,17 +390,32 @@ function EventForm(p: FormProps<EventRow>) {
   const e = useEntry("website_events", p, {
     title: "", date: "", end_date: null, date_label: null, start_time: null, end_time: null, city: null, online: false, venue: null, text: null,
     image_url: null, image_alt: null, register_url: null, signup: true,
-  }, { image: "image_url", folder: d => `events/${d.date.slice(0, 4)}`, name: d => d.title });
+  }, {
+    image: "image_url", folder: d => `events/${d.date.slice(0, 4)}`, name: d => d.title,
+    // On its first publication, an upcoming event is emailed to the city's subscribers (send_city_updates, every 5 minutes)
+    beforePublish: async d => {
+      if (p.row?.published || p.row?.announced_at || (d.end_date ?? d.date) < today()) return true;
+      const n = await cityListCount(d.city).catch(() => null);   // null: count unknown, still ask
+      if (n === 0) return true;
+      const where = d.city && d.city !== "all" ? p.data.locations.find(l => l.id === d.city)?.name ?? d.city : "any city";
+      return confirmDialog({
+        title: "Publish this event?",
+        message: `It appears on the website, and everyone who asked to be kept posted about ${where} gets an email about it within about 5 minutes${n === null ? "" : `: ${n} ${n === 1 ? "person" : "people"}`} (once per event).`,
+        confirmLabel: "Publish and notify",
+      });
+    },
+  });
   const { d, set } = e;
   // How people sign up: on our website, through a link (e.g. a partner's event), or not at all
   const [how, setHow] = useState<"site" | "link" | "none">(d.signup ? "site" : d.register_url ? "link" : "none");
   const choose = (h: typeof how) => { setHow(h); set({ signup: h === "site", ...(h !== "link" && { register_url: null }) }); };
   const register = how === "link" && !d.register_url?.trim() ? "Please enter the link." : linkProblem(d.register_url);
   const signups = p.row ? p.data.signups.filter(x => x.event_id === p.row!.id) : [];
+  const [cityChosen, setCityChosen] = useState(!!p.row);
   const unfinished = useUnfinished();
   const endBad = !!d.end_date && d.end_date < d.date;
   const timeBad = !!d.end_time && (!d.start_time ? "Enter the start too" : (!d.end_date || d.end_date === d.date) && d.end_time <= d.start_time && "Before the start");
-  const missing = [d.title.trim().length < 3 && "title", !d.date && "date", endBad && "a valid end date", timeBad && "a valid time", unfinished.any && "a complete date or time", register && "a valid link"].filter((x): x is string => !!x);
+  const missing = [d.title.trim().length < 3 && "title", !d.date && "date", !cityChosen && "city", endBad && "a valid end date", timeBad && "a valid time", unfinished.any && "a complete date or time", register && "a valid link"].filter((x): x is string => !!x);
   return (
     <Frame e={e} row={p.row} tab="website_events" missing={missing}>
       <section class="card stack">
@@ -397,17 +423,22 @@ function EventForm(p: FormProps<EventRow>) {
         <div class="grid-3">
           <Field label="Date" required><DateInput value={d.date} onChange={date => set({ date })} /></Field>
           <Field label="Last day" error={endBad ? "Before the first day" : undefined}><DateInput value={d.end_date} min={d.date} onChange={v => set({ end_date: v || null })} onUnfinished={unfinished.report} /></Field>
-          <Field label="City">
-            <select class="input" value={d.city ?? (d.online ? "online" : "")} onChange={x => { const v = x.currentTarget.value; set({ online: v === "online", city: v && v !== "online" ? v : null }); }}>
-              <option value="">All cities / in person</option>
-              <option value="online">All cities / online</option>
-              {p.data.locations.map(l => <option value={l.id}>{l.name}</option>)}
+          <Field label="City" required>
+            {/* No city (null) = all cities; a new event has no choice made yet */}
+            <select class="input" value={!cityChosen ? "" : d.city && d.city !== "all" ? d.city : "all"} onChange={x => { setCityChosen(true); set({ city: x.currentTarget.value === "all" ? null : x.currentTarget.value }); }}>
+              {!cityChosen && <option value="" disabled>Choose…</option>}
+              {p.data.locations.filter(l => l.id !== "all").map(l => <option value={l.id}>{l.name}</option>)}
+              <option value="all">All cities</option>
             </select>
           </Field>
         </div>
         <div class="grid-3">
           <Field label="Starts at"><DateInput kind="time" value={d.start_time?.slice(0, 5)} onChange={v => set({ start_time: v || null })} onUnfinished={unfinished.report} /></Field>
           <Field label="Ends at" error={timeBad || undefined}><DateInput kind="time" value={d.end_time?.slice(0, 5)} onChange={v => set({ end_time: v || null })} onUnfinished={unfinished.report} /></Field>
+          <div class="field">
+            <span class="field__label">Online</span>
+            <label class="check"><input type="checkbox" checked={d.online} onChange={x => set({ online: x.currentTarget.checked })} />Takes place online</label>
+          </div>
         </div>
         <div class="grid-2">
           <Field label="Place"><input class="input" maxLength={160} placeholder={d.online ? "e.g. Zoom" : "e.g. LMU Klinikum, Großhadern"} value={d.venue ?? ""} onInput={x => set({ venue: x.currentTarget.value })} /></Field>

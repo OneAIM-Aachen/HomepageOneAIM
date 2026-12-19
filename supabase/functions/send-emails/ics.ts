@@ -1,3 +1,6 @@
+// Calendar files: invitation for a booked interview (interviewIcs), and an entry for
+// a website event someone signed up for (eventIcs).
+//
 // Calendar invitation for a booked interview, attached to the confirmation email.
 // Mail programs show it with Yes / No, or add it to the calendar by themselves;
 // everyone else can open it like any calendar file. Replies go to the organizer
@@ -47,6 +50,50 @@ export function interviewIcs(i: Interview, now = new Date()): string {
     ...(i.link ? [`URL:${i.link}`] : []),
     "STATUS:CONFIRMED", "TRANSP:OPAQUE",
     "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Interview", "TRIGGER:-PT15M", "END:VALARM",
+    "END:VEVENT", "END:VCALENDAR", "",
+  ].map(fold).join("\r\n");
+}
+
+export interface Event {
+  uid: string; title: string;
+  /** YYYY-MM-DD (Berlin), times HH:MM[:SS] or null for an all-day entry */
+  date: string; endDate?: string | null; startTime?: string | null; endTime?: string | null;
+  place: string; text?: string | null; cancelLink?: string;
+}
+
+/** Berlin wall-clock time as UTC (event times are stored without time zone) */
+function berlin(date: string, time: string): Date {
+  const guess = new Date(`${date}T${time.slice(0, 5)}:00Z`);
+  const local = new Date(guess.toLocaleString("en-US", { timeZone: "Europe/Berlin" }));
+  const asUtc = new Date(guess.toLocaleString("en-US", { timeZone: "UTC" }));
+  return new Date(guess.getTime() - (local.getTime() - asUtc.getTime()));
+}
+
+const day = (iso: string) => iso.replace(/-/g, "");
+
+/** Calendar entry for a website event someone signed up for ("You're in" email); just added, no Yes/No */
+export function eventIcs(e: Event, now = new Date()): string {
+  let when: string[];
+  if (e.startTime) {
+    const start = berlin(e.date, e.startTime);
+    const end = e.endTime ? berlin(e.endDate ?? e.date, e.endTime) : new Date(start.getTime() + 2 * 3600_000);
+    when = [`DTSTART:${utc(start)}`, `DTEND:${utc(end > start ? end : new Date(start.getTime() + 2 * 3600_000))}`];
+  } else {
+    const after = new Date(`${e.endDate ?? e.date}T12:00:00Z`);
+    after.setUTCDate(after.getUTCDate() + 1);
+    when = [`DTSTART;VALUE=DATE:${day(e.date)}`, `DTEND;VALUE=DATE:${day(after.toISOString().slice(0, 10))}`];
+  }
+  const details = [e.text, e.cancelLink && `Can't make it? Please cancel here: ${e.cancelLink}`].filter(Boolean).join("\n\n");
+  return [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//OneAIM//Events//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+    "BEGIN:VEVENT",
+    `UID:${e.uid}@one-aim.org`,
+    `DTSTAMP:${utc(now)}`,
+    ...when,
+    `SUMMARY:${text(e.title)}`,
+    ...(e.place ? [`LOCATION:${text(e.place)}`] : []),
+    ...(details ? [`DESCRIPTION:${text(details)}`] : []),
+    "STATUS:CONFIRMED", "TRANSP:OPAQUE",
     "END:VEVENT", "END:VCALENDAR", "",
   ].map(fold).join("\r\n");
 }

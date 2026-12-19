@@ -37,7 +37,7 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
   <div class="container site-header__inner">
 
     <!-- Logo -->
-    <a href="/" class="site-header__logo" aria-label="OneAIM – Startseite">
+    <a href="/" class="site-header__logo" aria-label="OneAIM – Home">
       <img
         src="/logo.png"
         alt="OneAIM Logo"
@@ -48,7 +48,7 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
     </a>
 
     <!-- Desktop navigation -->
-    <nav class="site-header__nav" aria-label="Hauptnavigation">
+    <nav class="site-header__nav" aria-label="Main navigation">
       <ul class="site-header__nav-list">
         {navItems.map(item => item.children ? (
           <li class="site-header__dropdown">
@@ -110,7 +110,7 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
         class="site-header__icon-link"
         target="_blank"
         rel="noopener noreferrer"
-        aria-label="OneAIM auf LinkedIn (öffnet in neuem Tab)"
+        aria-label="OneAIM on LinkedIn (opens in a new tab)"
       >
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
           <path fill="currentColor"
@@ -126,11 +126,15 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
         class="site-header__menu-toggle"
         aria-expanded="false"
         aria-controls="mobile-nav"
-        aria-label="Menü öffnen"
+        aria-label="Open menu"
         id="menu-toggle"
       >
-        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
+        <svg class="site-header__menu-icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
           <path fill="currentColor" d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z"/>
+        </svg>
+        {/* ✕ while the menu is open (swapped by aria-expanded, see the styles) */}
+        <svg class="site-header__close-icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
+          <path fill="currentColor" d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4z"/>
         </svg>
       </button>
     </div>
@@ -193,7 +197,7 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
   <nav
     id="mobile-nav"
     class="site-header__mobile-nav"
-    aria-label="Mobile Hauptnavigation"
+    aria-label="Mobile navigation"
     hidden
   >
     <ul class="site-header__mobile-list">
@@ -457,6 +461,10 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
     cursor:        pointer;
   }
 
+  .site-header__close-icon,
+  .site-header__menu-toggle[aria-expanded="true"] .site-header__menu-icon { display: none; }
+  .site-header__menu-toggle[aria-expanded="true"] .site-header__close-icon { display: block; }
+
   /* ── Mobile menu ──────────────────────────────────────────── */
   .site-header__mobile-nav {
     /* Full-screen overlay below the header bar, scrollable within itself.
@@ -538,9 +546,9 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
 
   // ── Locations dropdown ─────────────────────────────────────
   //
-  // Hover and keyboard focus are handled by CSS. Only the click path is
+  // Hover and keyboard focus are handled by CSS. The click path is
   // added here: touch devices have no hover, so the menu would otherwise
-  // be unreachable there.
+  // be unreachable there. Plus: only one dropdown open at a time.
 
   const dropdowns = Array.from(
     document.querySelectorAll<HTMLElement>(".site-header__dropdown")
@@ -562,6 +570,16 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
       const isOpen = dropdown.classList.toggle("is-open");
       trigger.setAttribute("aria-expanded", String(isOpen));
       closeDropdowns(dropdown);
+    });
+
+    // Only one menu at a time: pointing at another group closes the one
+    // opened by a click (and takes the focus from its button, which would
+    // otherwise keep it open through :focus-within).
+    dropdown.addEventListener("mouseenter", () => {
+      closeDropdowns(dropdown);
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && !dropdown.contains(active)
+          && dropdowns.some(d => d.contains(active))) active.blur();
     });
 
     // If focus leaves the group via Tab, it closes again.
@@ -718,14 +736,14 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
     setPanel(false, true);
     mobileNav?.removeAttribute("hidden");
     toggle?.setAttribute("aria-expanded", "true");
-    toggle?.setAttribute("aria-label", "Menü schließen");
+    toggle?.setAttribute("aria-label", "Close menu");
     document.body.classList.add("menu-open");
   }
 
   function closeMenu() {
     mobileNav?.setAttribute("hidden", "");
     toggle?.setAttribute("aria-expanded", "false");
-    toggle?.setAttribute("aria-label", "Menü öffnen");
+    toggle?.setAttribute("aria-label", "Open menu");
     document.body.classList.remove("menu-open");
   }
 

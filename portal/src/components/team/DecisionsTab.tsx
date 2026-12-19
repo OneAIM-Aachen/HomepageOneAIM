@@ -3,12 +3,13 @@
 // reject per applicant, check the composition of who you'd take, and then
 // apply all planned decisions at once – the emails go out together.
 import { useMemo, useState } from "preact/hooks";
-import type { Application, PlannedDecision, Submission } from "../../lib/types";
-import { applicantScore, applyPlannedDecisions, inviteBlocker, planDecision, useStore } from "../../lib/store";
-import { fmtShort, STATUS_LABEL } from "../../lib/fields";
+import type { Application, PlannedDecision, Submission, TemplateKey } from "../../lib/types";
+import { applicantScore, applyPlannedDecisions, inviteBlocker, planDecision, renderTemplate, useStore } from "../../lib/store";
+import { fmtShort, isAllCities, senderName, STATUS_LABEL } from "../../lib/fields";
 import { isDemoId } from "../../lib/demo";
 import { act, Avatar, Modal, StatusChip } from "../ui/Ui";
 import { fmtScore } from "./Review";
+import { EmailPreview } from "./EmailPreview";
 
 type Stage = "screening" | "final";
 
@@ -286,9 +287,17 @@ function ApplyModal({ app, planned, options, blocker, onClose }: {
   const real = planned.length - demo;
   const n = (d: PlannedDecision) => planned.filter(x => x.plannedDecision === d && !isDemoId(x.id)).length;
   const mail: Record<PlannedDecision, string> = { invite: "interview invitation", accept: "acceptance email", reject: "rejection email" };
+  // Preview: the email each recipient gets, one at a time
+  const people = useStore(s => s.people);
+  const recipients = planned.filter(x => !isDemoId(x.id) && x.plannedDecision);
+  const [shown, setShown] = useState(0);
+  const sub = recipients[shown] ?? recipients[0];
+  const person = sub && people.find(p => p.id === sub.personId);
+  const key: Record<PlannedDecision, TemplateKey> = { invite: "invite", accept: "acceptance", reject: "rejection" };
+  const tpl = sub?.plannedDecision ? app.templates[key[sub.plannedDecision]] : undefined;
 
   return (
-    <Modal title="Apply decisions and send emails" onClose={onClose}>
+    <Modal title="Apply decisions and send emails" onClose={onClose} wide>
       <div class="stack">
         <ul class="stack-s" style="margin:0;padding-left:18px">
           {options.filter(d => n(d)).map(d => <li><strong>{n(d)}</strong> × {STATUS_LABEL[d === "invite" ? "invited" : d === "accept" ? "accepted" : "rejected"]}{send ? ` – ${mail[d]}` : ""}</li>)}
@@ -297,12 +306,17 @@ function ApplyModal({ app, planned, options, blocker, onClose }: {
         {blocker && <p class="small field__error">Invitations are blocked: {blocker}</p>}
         <label class="row small" style="gap:8px"><input type="checkbox" checked={send} onChange={e => setSend(e.currentTarget.checked)} />Send the emails (uses the texts under “Emails”)</label>
         {send && real > 0 && <p class="muted small">Emails are sent right away; above the daily limit the rest goes out the next day.</p>}
+        {send && sub && person && tpl && (
+          <EmailPreview from={`${senderName(app)} <applications@one-aim.org>`} location={isAllCities(app) ? "" : app.tags.location}
+            to={`${person.name} <${person.email}> · ${mail[sub.plannedDecision!]}`} nav={{ index: shown, count: recipients.length, go: setShown }}
+            subject={renderTemplate(tpl.subject, app, person, sub)} body={renderTemplate(tpl.body, app, person, sub)} />
+        )}
         <div class="row" style="justify-content:flex-end">
           <button class="btn btn--ghost" onClick={onClose}>Cancel</button>
           <button class="btn btn--primary" disabled={busy || !real || !!blocker} onClick={async () => {
             setBusy(true);
             const r = await act(() => applyPlannedDecisions(planned, send),
-              x => `${x.applied} decision${x.applied === 1 ? "" : "s"} applied${send ? (x.skipped ? ` · emails not sent yet: ${x.skipped}` : ` · ${x.sent ?? 0} emails sent${x.failed ? `, ${x.failed} failed` : ""}`) : ""}`);
+              x => `${x.applied} decision${x.applied === 1 ? "" : "s"} applied${send && x.applied ? (x.skipped ? ` · emails not sent yet: ${x.skipped}` : ` · ${x.applied} email${x.applied === 1 ? "" : "s"} on ${x.applied === 1 ? "its" : "their"} way${x.failed ? `, ${x.failed} failed (see Emails)` : ""}`) : ""}`);
             setBusy(false);
             if (r) onClose();
           }}>{busy ? "Applying…" : `Apply ${real} decision${real === 1 ? "" : "s"}`}</button>

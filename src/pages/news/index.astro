@@ -13,7 +13,7 @@
 // Posts are written in the team area (Website → News).
 
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import { getSortedNews, getNewsYears } from "../../data/newsData";
+import { getSortedNews, getNewsYears, NEWS_FALLBACK_IMAGE } from "../../data/newsData";
 import { liveContent } from "../../data/liveContent";
 import { locationItems } from "../../components/navigation/navData";
 import { programs } from "../../data/programs";
@@ -68,10 +68,13 @@ const dateShort = new Intl.DateTimeFormat("en-GB", {
 
       <!-- ② Feature -->
       {featured && (
-        <a class="news__featured" href={`/news/${featured.id}`}>
-          {featured.image && (
+        <a class:list={["news__featured", { "news__featured--logo": !featured.image }]} href={`/news/${featured.id}`}>
+          {featured.image ? (
             <img class="news__featured-bg" src={featured.image}
                  alt={featured.imageAlt ?? ""} loading="eager" decoding="async" />
+          ) : (
+            /* No photo: the white OneAIM logo on the brand gradient, above the text */
+            <img class="news__featured-bg" src="/logo-white.png" alt="" loading="eager" decoding="async" />
           )}
           <span class="news__featured-scrim" aria-hidden="true"></span>
           <span class="news__featured-body">
@@ -99,7 +102,7 @@ const dateShort = new Intl.DateTimeFormat("en-GB", {
                 <span class="news__card-media">
                   {item.image
                     ? <img src={item.image} alt={item.imageAlt ?? ""} loading="lazy" decoding="async" />
-                    : <span class="news__card-placeholder" aria-hidden="true"></span>}
+                    : <img class="news__card-logo" src={NEWS_FALLBACK_IMAGE} alt="" loading="lazy" decoding="async" />}
                 </span>
                 <span class="news__card-body">
                   <span class="news__chips">
@@ -247,6 +250,14 @@ const dateShort = new Intl.DateTimeFormat("en-GB", {
     object-position: center 60%;
   }
 
+  .news__featured--logo { background: linear-gradient(135deg, var(--color-brand-blue), var(--color-accent-purple)); }
+  .news__featured--logo .news__featured-bg {
+    inset:     clamp(28px, 5vw, 56px) auto auto 50%;
+    width:     min(50%, 360px);
+    height:    auto;
+    transform: translateX(-50%);
+  }
+
   .news__featured-scrim {
     position: absolute;
     inset:    0;
@@ -346,9 +357,10 @@ const dateShort = new Intl.DateTimeFormat("en-GB", {
     object-fit: cover;
   }
 
-  .news__card-placeholder {
-    display:    block;
-    height:     100%;
+  /* No photo: the OneAIM logo on light blue */
+  .news__card-media .news__card-logo {
+    object-fit: contain;
+    padding:    32px 25%;
     background: linear-gradient(135deg, #EEF3FF, #C9D8FF);
   }
 
@@ -390,6 +402,11 @@ const dateShort = new Intl.DateTimeFormat("en-GB", {
     background:    transparent;
     border:        none;
     cursor:        pointer;
+  }
+
+  /* Phones: at least 44 px tap height */
+  @media (max-width: 560px) {
+    .news__year select { min-height: 44px; padding-inline: 8px; }
   }
 
   .news__row {

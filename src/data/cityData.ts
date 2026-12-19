@@ -67,12 +67,6 @@ export interface CityData {
   connectImage?: string;
   connectImageAlt?: string;
   /**
-   * Until the city has a past batch of its own: the past batches of these
-   * cities as an example, e.g. ["munich", "aachen"], with a note above.
-   */
-  connectExampleFrom?: CitySlug[];
-  connectExampleNote?: string;
-  /**
    * true = show the AIM Innovate tab in the program panel (locations that
    * offer the program – currently Munich).
    */
@@ -91,7 +85,8 @@ export interface CityData {
    * (shown smaller, without a number).
    */
   codeSchedule?: CodeScheduleDay[];
-  /** Heading above the schedule (default: "Course schedule") */
+  /** Heading above the schedule (default: "Course schedule"). While a new AIM Code
+   *  round is open or announced it reads "Last course (<WS/SS term in this title>)". */
   codeScheduleTitle?: string;
 
   /**
@@ -247,12 +242,6 @@ export const cityData: Record<CitySlug, CityData> = {
       "Frankfurt. By bringing medicine, technology and capital together, the " +
       "chapter builds the stack needed to turn MedTech ideas into solutions that " +
       "reach patients.",
-    connectExampleNote:
-      "This will be the first AIM Connect batch in Frankfurt, so there is no past " +
-      "batch to look back on yet. The timeline below shows the program of other " +
-      "cities as an example: it is representative of the general structure of " +
-      "AIM Connect, but Frankfurt will run its sessions with local partners.",
-    connectExampleFrom: ["munich", "aachen"],
     displayName: "Frankfurt",
     coords:      { lon: 8.6821, lat: 50.1109 },
     uniShort:    "Goethe Uni",
@@ -288,12 +277,6 @@ export const cityData: Record<CitySlug, CityData> = {
       "Institute for Medical AI (IMAI). Biotech startups grow right next door, and the " +
       "MedTech and diagnostics industry around Mannheim, with companies like Roche, " +
       "is only a short train ride away.",
-    connectExampleNote:
-      "This will be the first AIM Connect batch in Heidelberg, so there is no past " +
-      "batch to look back on yet. The timeline below shows the program of other " +
-      "cities as an example: it is representative of the general structure of " +
-      "AIM Connect, but Heidelberg will run its sessions with local partners.",
-    connectExampleFrom: ["munich", "aachen"],
     displayName: "Heidelberg",
     coords:      { lon: 8.6724, lat: 49.3988 },
     uniShort:    "Heidelberg Uni",

@@ -10,6 +10,8 @@ import { companyPeriod, researchGroupText } from "../apply/CompanyInput";
 import { publicationText } from "./Answers";
 import { FilterSearch, matchesFilter } from "../apply/ListPicker";
 import { ChangeEmailDialog } from "../ui/ChangeEmail";
+import { EmailPreview } from "./EmailPreview";
+import { formatPhone } from "../../lib/contact";
 
 // CRM: everyone who ever applied, one profile per email address, plus event
 // contacts: people who signed up for an event and asked to be kept posted
@@ -235,7 +237,7 @@ function ContactNote({ contact: c, onRemoved }: { contact: EventContact; onRemov
 
 export function PersonDrawer({ person: p, subs, contact, onClose }: { person: Person; subs: Entry[]; contact?: EventContact; onClose: () => void }) {
   const info: [string, string | undefined, "link" | "mail" | undefined][] = [
-    ["Email", p.email, "mail"], ["Phone", p.phone, undefined], ["LinkedIn", p.linkedin, "link"],
+    ["Email", p.email, "mail"], ["Phone", formatPhone(p.phone), undefined], ["LinkedIn", p.linkedin, "link"],
     ["University affiliations", p.universities.join(", ") || undefined, undefined], ["Study programs", p.studyPrograms.join(", ") || undefined, undefined],
     ["Semester", p.semester, undefined], ["Degree level", p.degree, undefined],
     ["Company affiliations", p.companies.map(c => `${c.company}: ${c.position} (${companyPeriod(c)})`).join("\n") || undefined, undefined],
@@ -553,10 +555,8 @@ function GroupEmailModal({ people, needsCity, unsubscribed, acc, onClose }: {
           <textarea class="input" rows={9} value={body} onInput={e => setBody(e.currentTarget.value)} />
         </Field>
         {sample && subject.trim() && (
-          <div class="stack-s">
-            <span class="overline">Preview for {sample.name}</span>
-            <div class="card" style="padding:14px;white-space:pre-wrap;font-size:14px"><strong>{personalize(subject, sample)}</strong>{"\n\n"}{personalize(body, sample)}</div>
-          </div>
+          <EmailPreview who={sample.name} subject={personalize(subject, sample)} body={personalize(body, sample)} location={acc.city}
+            layout="newsletter" header={{ city: acc.city, kicker: "News", title: personalize(subject.trim(), sample) }} />
         )}
         <div class="row" style="justify-content:flex-end">
           <button class="btn btn--ghost" onClick={onClose}>Cancel</button>

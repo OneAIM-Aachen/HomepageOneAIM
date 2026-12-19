@@ -3,7 +3,8 @@
 // Events on the homepage: open to everyone, in contrast to the programs above
 // (by application). Intro on the left, the next three events on the right
 // (team area: Website → Events) or a "Keep me posted" box while none are
-// planned. Below, all past events with photos in one row to scroll through.
+// planned (with events: a small "Keep me posted" link below them, same pop-up).
+// Below, all past events with photos in one row to scroll through.
 
 import { cities } from "../../data/cityData";
 import { getEventCity, getEventDateLabel, getEventWhen, getPastEvents, getUpcomingEvents, signupAttributes, type OneAimEvent } from "../../data/eventsData";
@@ -17,6 +18,8 @@ const dayNum = (e: OneAimEvent) => String(start(e).getDate()).padStart(2, "0");
 const month = (e: OneAimEvent) => start(e).toLocaleString("en-GB", { month: "short" }).toUpperCase();
 const weekday = (e: OneAimEvent) => start(e).toLocaleString("en-GB", { weekday: "short" }).toUpperCase();
 const details = (e: OneAimEvent) => [getEventWhen(e), e.location].filter(Boolean).join(" · ");
+// City-updates pop-up (SignupDialog), people choose their city in it
+const alertCities = cities.map(c => c.slug).join(" ");
 ---
 
 <section class="levents" id="events" aria-labelledby="levents-heading">
@@ -37,7 +40,7 @@ const details = (e: OneAimEvent) => [getEventWhen(e), e.location].filter(Boolean
           <div class="levents__none">
             <h3 class="levents__none-title">The next events are being planned</h3>
             <p class="levents__none-text">Get an email as soon as there's one in your city.</p>
-            <button type="button" class="levents__btn" data-alert-cities={cities.map(c => c.slug).join(" ")}>Keep me posted</button>
+            <button type="button" class="levents__btn" data-alert-cities={alertCities}>Keep me posted</button>
           </div>
         )}
 
@@ -88,6 +91,10 @@ const details = (e: OneAimEvent) => [getEventWhen(e), e.location].filter(Boolean
               </li>
             ))}
           </ul>
+        )}
+
+        {upcoming.length > 0 && (
+          <button type="button" class="levents__posted" data-alert-cities={alertCities}>Keep me posted about events in my city</button>
         )}
       </div>
     </div>
@@ -194,6 +201,14 @@ const details = (e: OneAimEvent) => [getEventWhen(e), e.location].filter(Boolean
   .levents__none { background: #fff; border-radius: var(--radius-lg); padding: 26px 28px; }
   .levents__none-title { font-size: 19px; font-weight: 800; color: var(--color-text-heading); }
   .levents__none-text { margin: 6px 0 18px; font-size: 15px; color: var(--color-text-muted); }
+
+  /* Below the events: link-style button to the same pop-up (44 px tap height) */
+  .levents__posted {
+    display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; padding: 0;
+    border: 0; background: none; cursor: pointer; font: inherit; font-size: 14px; font-weight: 700;
+    color: var(--color-brand-blue); text-decoration: underline; text-underline-offset: 3px;
+  }
+  .levents__posted:hover { color: var(--color-brand-blue-dark); }
 
   /* Exactly one event: a bigger card, with its photo if there is one */
   .levents__one { background: #fff; border-radius: 24px; overflow: hidden; display: grid; }

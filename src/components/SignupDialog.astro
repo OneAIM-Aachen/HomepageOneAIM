@@ -6,7 +6,7 @@
 //     With an optional box to hear about other programs and events in the city
 //     (data-news-city on the button); it counts after a click in the email.
 //   • "Keep me posted about OneAIM in <city>" (name, email): any button with
-//     data-alert-city="aachen" (e.g. "Tell me when applications open"). With
+//     data-alert-city="aachen" (the "Keep me posted" buttons). With
 //     data-alert-cities="aachen munich" instead, people choose the city in the pop-up.
 //     One list per city: emails when applications open and about new events.
 // data-title / data-meta / data-text on the button fill the event pop-up.
@@ -96,7 +96,7 @@ import { cities } from "../data/cityData";
       submit.textContent = event ? "Sign me up" : "Keep me posted";
       $("[data-note]").textContent = event
         ? "Free to cancel anytime. Without the box ticked, we won't email you about other programs or events."
-        : "First we send you a link to confirm your address. To unsubscribe, just write to contact@one-aim.org.";
+        : "First we send you a link to confirm your address. You can unsubscribe with one click in every email.";
       error.hidden = done.hidden = true;
       form.hidden = false;
       if (!dialog.open) dialog.showModal();

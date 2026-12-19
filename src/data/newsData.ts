@@ -25,6 +25,9 @@ export interface NewsItem {
 /** Filled by liveContent() */
 export const newsItems: NewsItem[] = [];
 
+/** Shown instead of the photo where a post has none (news cards; the big story on /news uses the white logo) */
+export const NEWS_FALLBACK_IMAGE = "/logo.png";
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Helper functions
 // ─────────────────────────────────────────────────────────────────────────────

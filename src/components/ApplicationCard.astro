@@ -3,7 +3,7 @@
 //
 // Card at the top right of the city pages (CityBlueprint): the city's open round with
 // its dates, or a list while several are open; the button opens the form. Announced
-// or none: "Tell me when it opens" (SignupDialog). Data: applications.ts.
+// or none: "Keep me posted" (SignupDialog). Data: applications.ts.
 
 import type { CitySlug } from "../data/cityData";
 import type { Application } from "../data/applications";
@@ -129,7 +129,7 @@ const card = app
   {card.ctaHref
     ? <a class="appc__btn" href={card.ctaHref}>Apply now</a>
     : <button type="button" class="appc__btn appc__btn--alert" data-alert-city={city}
-              data-title={`${app ? getProgramName(app) : "OneAIM programs"} in ${cityName}`}>Tell me when it opens</button>}
+              data-title={`${app ? getProgramName(app) : "OneAIM programs"} in ${cityName}`}>Keep me posted</button>}
   {app && <a class="appc__more" href={getProgramInfoHref(city, app.program)}>Dates and details</a>}
   <slot />
 </div>

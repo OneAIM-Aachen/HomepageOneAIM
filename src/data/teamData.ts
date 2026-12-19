@@ -32,9 +32,9 @@ export function roleLine(m: TeamMember): string {
   return m.department ?? "Member";
 }
 
-/** presidents → founders → team leads → everyone else → alumni */
+/** presidents → founders → team leads → everyone else → alumni (always last, founders included) */
 const rank = (m: TeamMember): number =>
-  isPresident(m) ? (m.role === "president" ? 0 : 1) : isFounder(m) ? 2 : m.alumni ? 5 : m.role === "lead" ? 3 : 4;
+  m.alumni ? 5 : isPresident(m) ? (m.role === "president" ? 0 : 1) : isFounder(m) ? 2 : m.role === "lead" ? 3 : 4;
 
 /** Everyone shown on the website, in display order. */
 export function getVisibleMembers(): TeamMember[] {

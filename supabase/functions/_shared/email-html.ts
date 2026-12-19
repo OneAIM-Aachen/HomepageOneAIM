@@ -6,6 +6,7 @@
 // Inside the text: a link alone on its line becomes a button, and
 // "When: / Where: / Meeting link:" lines become a small fact box.
 // Tables and inline styles only, so Gmail, Outlook and Apple Mail show it alike.
+// The team portal imports this file too, for the email previews.
 
 export type Layout = "personal" | "reply" | "newsletter";
 export type Header = { city?: string; kicker?: string; title?: string };
@@ -14,9 +15,12 @@ const BLUE = "#0052E9", NAVY = "#0B1024", BG = "#F5F7FC", LINE = "#E3E8F2", MUTE
 const FONT = "'Helvetica Neue',Helvetica,Arial,sans-serif";
 const LINKEDIN = "https://www.linkedin.com/company/oneaimmunich";
 
+/** Supabase address for the logos: the function's environment, or given by the portal (preview) */
+let supabaseUrl = (globalThis as { Deno?: { env: { get(k: string): string | undefined } } }).Deno?.env.get("SUPABASE_URL") ?? "";
+
 /** Logos in the public image storage (stable address, independent of the website) */
 const logo = (white = false) =>
-  `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/public-images/email/${white ? "logo-white" : "logo"}.png`;
+  `${supabaseUrl}/storage/v1/object/public/public-images/email/${white ? "logo-white" : "logo"}.png`;
 
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 const linkify = (s: string) => esc(s).replace(/(https?:\/\/[^\s<]+)/g, `<a href="$1" style="color:${BLUE}">$1</a>`);
@@ -113,15 +117,17 @@ const page = (inner: string, bg = BG) =>
   `<body style="margin:0;padding:0;background:${bg}">${inner}</body></html>`;
 
 /** The complete HTML of an email */
-export function emailHtml(text: string, opts: { layout?: Layout; header?: Header | null; unsubscribeUrl?: string } = {}): string {
+export function emailHtml(
+  text: string,
+  opts: { layout?: Layout; header?: Header | null; unsubscribeUrl?: string; supabaseUrl?: string } = {},
+): string {
+  if (opts.supabaseUrl) supabaseUrl = opts.supabaseUrl;
   const layout = opts.layout ?? "personal";
 
   if (layout === "reply") {
-    // Signature right after the text, before a quoted earlier message
+    // Logo and links at the very end, below a quoted earlier message
     const body = bodyHtml(text, false);
-    const q = body.indexOf(`<div style="margin:22px 0 0;padding:0 0 0 12px`);
-    const withSig = q < 0 ? body + signature() : body.slice(0, q) + signature() + body.slice(q);
-    return page(`<div style="padding:22px 24px 30px;max-width:640px">${withSig}</div>`, "#ffffff");
+    return page(`<div style="padding:22px 24px 30px;max-width:640px">${body}${signature(body.endsWith("</div>"))}</div>`, "#ffffff");
   }
 
   const outer = (rows: string) =>
@@ -148,9 +154,9 @@ export function emailHtml(text: string, opts: { layout?: Layout; header?: Header
   ));
 }
 
-/** Logo and links below a reply, like an email signature */
-function signature() {
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 0;border-top:1px solid ${LINE}"><tr><td style="padding:14px 0 0">` +
+/** Logo and links at the end of a reply, like an email signature */
+function signature(afterQuote = false) {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:${afterQuote ? 22 : 4}px 0 0;border-top:1px solid ${LINE}"><tr><td style="padding:14px 0 0">` +
     `<img src="${logo()}" width="96" alt="OneAIM" style="display:block;border:0;height:auto"></td></tr>` +
     `<tr><td style="padding:6px 0 0;font-family:${FONT};font-size:12px;color:${MUTED}">${links}</td></tr></table>`;
 }

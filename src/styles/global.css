@@ -96,6 +96,12 @@ a:hover {
   text-decoration: underline;
 }
 
+/* Email addresses never break inside (e.g. at the hyphen of "one-aim.org") */
+a[href^="mailto:"],
+.email {
+  white-space: nowrap;
+}
+
 img, svg {
   display: block;
   max-width: 100%;

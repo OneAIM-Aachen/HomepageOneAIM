@@ -20,6 +20,9 @@ const LISTS: { key: TagListKey; label: string; help: string; placeholder: string
   { key: "locations", label: "Locations", help: "Cities with a OneAIM chapter.", placeholder: "e.g. Berlin" },
 ];
 
+/** Room above a section the jump menu scrolls to */
+const JUMP = "scroll-margin-top:16px";
+
 function Settings({ acc }: { acc: Account }) {
   const s = useStore(x => x);
   const [drafts, setDrafts] = useState<Record<TagListKey, string>>({ semesters: "", programs: "", locations: "" });
@@ -32,16 +35,21 @@ function Settings({ acc }: { acc: Account }) {
   return (
     <div class="stack" style="gap:22px">
       <PageHead overline="Settings" title="Lists, emails & accounts" sub="Tag lists, university and study program lists, emails and city accounts." />
+      <nav class="row" style="gap:6px;margin-top:-8px" aria-label="Jump to">
+        {[["lists", "Lists"], ["emails", "Emails"], ["tags", "Tags"], ...LISTS.map(l => [l.key, l.label]), ["account", "Your account"]].map(([id, label]) => (
+          <a class="chip-btn" style="text-decoration:none;color:inherit" href={`#${id}`}>{label}</a>
+        ))}
+      </nav>
 
       <ProfileLists />
 
       <EmailSection />
 
-      <section class="stack">
+      <section class="stack" id="tags" style={JUMP}>
         <h2>Tags</h2>
         <div class="grid-3" style="align-items:start">
           {LISTS.map(l => (
-            <div class="card stack-s">
+            <div class="card stack-s" id={l.key} style={JUMP}>
               <h3>{l.label}</h3>
               <p class="muted small">{l.help}</p>
               <div class="row" style="gap:6px;margin:6px 0">
@@ -66,7 +74,7 @@ function Settings({ acc }: { acc: Account }) {
         </div>
       </section>
 
-      <section class="grid-2" style="align-items:start">
+      <section class="grid-2" style={`align-items:start;${JUMP}`} id="account">
         <div class="card stack-s">
           <h2>Your account</h2>
           <p class="muted small">Every team member has their own login. All members have the same rights: everyone sees all cities and can invite or remove team members.</p>
@@ -107,7 +115,7 @@ function EmailSection() {
   const save = () => act(async () => { await saveEmailSettings(d); setSaved(d); }, "Email settings saved");
 
   return (
-    <section class="card stack">
+    <section class="card stack" id="emails" style={JUMP}>
       <div class="row row--between">
         <div class="stack-s">
           <h2>Emails</h2>
@@ -319,7 +327,7 @@ function ProfileLists() {
   };
 
   return (
-    <section class="stack">
+    <section class="stack" id="lists" style={JUMP}>
       <div class="stack-s">
         <h2>Universities, study programs & companies</h2>
         <p class="muted small">The choices for “University affiliations”, “Study program(s)”, and “Company affiliations” in forms (research groups are free text with a university from this list). Applicants can pick several, or “Other (please specify)”; those entries appear below: make a new list entry from them, merge them into an existing one, or deny them.</p>

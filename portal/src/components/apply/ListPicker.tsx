@@ -108,10 +108,18 @@ export function ListPicker({ options, value, onChange, invalid, placeholder, lab
       const cs = getComputedStyle(el);
       if (cs.transform !== "none" || cs.filter !== "none") { setPos(null); return; }
     }
+    // Little room below the field: scroll the page up a bit (if it can) so the list opens downwards
+    // instead of covering the fields above
+    if (!dropUp) {
+      const below = window.innerHeight - field.current.getBoundingClientRect().bottom - 12;
+      const rest = document.documentElement.scrollHeight - window.scrollY - window.innerHeight;
+      const by = Math.min(220 - below, rest);
+      if (below < 220 && by > 0) window.scrollBy({ top: by, behavior: "instant" as ScrollBehavior });
+    }
     const place = () => {
       const r = field.current!.getBoundingClientRect();
       const below = window.innerHeight - r.bottom - 12, above = r.top - 12;
-      const up = dropUp || (below < 220 && above > below);
+      const up = dropUp || (below < 160 && above > below);
       const maxH = Math.max(120, Math.min(280, up ? above : below));
       setPos(up ? { left: r.left, width: r.width, bottom: window.innerHeight - r.top + 4, maxH } : { left: r.left, width: r.width, top: r.bottom + 4, maxH });
     };

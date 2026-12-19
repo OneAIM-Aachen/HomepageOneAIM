@@ -4,11 +4,14 @@
 // • Called by the portal right after a submission or team decision, and
 //   every few minutes by pg_cron (retries, emails held back by the limit).
 // • Safe to call by anyone: it only sends what the database already queued.
+// • {action: "test", subject, body, layout?, header?, location?}  (team only)
+//   "Send a test to me" in the portal: sends that text in the email design
+//   only to the signed-in team member's own address; nothing is queued or logged.
 // • Settings (sender, test mode, daily limit) come from email_settings,
 //   the Brevo key from the function secret BREVO_API_KEY.
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { base64, interviewIcs } from "./ics.ts";
+import { base64, eventIcs, interviewIcs } from "./ics.ts";
 import { emailHtml, type Layout } from "../_shared/email-html.ts";
 
 const BREVO_URL = "https://api.brevo.com/v3/smtp/email";
@@ -35,7 +38,7 @@ function defaults(pipeline: string): Record<TemplateKey, Tpl> {
         },
     invite: {
       subject: "Interview invitation – {application}",
-      body: "Hi {first_name},\n\nwe enjoyed reading your application and would love to get to know you in a short interview (about 15 minutes).\n\nPlease pick a time slot here:\n{booking_link}\n\nBest,\nYour OneAIM {location} team",
+      body: "Hi {first_name},\n\nwe enjoyed reading your application and would love to get to know you in a short interview (about 15 minutes).\n\nInterviews take place {interview_dates}. Please pick a time slot by {book_by}:\n{booking_link}\n\nIf none of the times work for you, just reply to this email.\n\nBest,\nYour OneAIM {location} team",
     },
     interview_booked: {
       subject: "Interview confirmed – {application}",
@@ -69,7 +72,33 @@ function areaLink(s: Urls, area: "team" | "apply" | "network", path: string): st
 }
 
 function render(text: string, vars: Record<string, string>) {
-  return text.replace(/\{[a-z_]+\}/g, m => vars[m] ?? m);
+  return text.replace(/\{[a-z_]+\}/g, m => vars[m] ?? m).replace(/\bby as soon as possible\b/g, "as soon as possible");
+}
+
+/** "12–16 Jan 2027", "28 Jan – 3 Feb 2027", "12 Jan 2027" (same as the portal, fields.ts dateRange) */
+function dateRange(from?: string | null, to?: string | null): string {
+  if (!from) return "";
+  if (!to || to === from) return fmt(from);
+  if (from.slice(0, 7) === to.slice(0, 7)) return `${Number(from.slice(8, 10))}–${fmt(to)}`;
+  return `${from.slice(0, 4) === to.slice(0, 4) ? fmt(from).replace(/ \d{4}$/, "") : fmt(from)} – ${fmt(to)}`;
+}
+
+const berlinDate = (d: Date) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(d);
+
+/** {interview_dates} and {book_by} (the day before the first interview, information only:
+ *  booking stays open until each slot starts) */
+// deno-lint-ignore no-explicit-any
+async function interviewDates(db: any, a: any): Promise<{ dates: string; bookBy: string }> {
+  const { data: slots } = await db.from("interview_slots").select("starts_at").eq("application_id", a.id).order("starts_at");
+  const days: string[] = (slots ?? []).map((s: { starts_at: string }) => berlinDate(new Date(s.starts_at)));
+  const dates = a.interviews_label?.trim() || dateRange(a.interviews_from, a.interviews_to)
+    || dateRange(days[0], days[days.length - 1]) || "in the coming weeks";
+  const first = days[0] ?? a.interviews_from;
+  if (!first) return { dates, bookBy: "as soon as possible" };
+  const before = new Date(`${first}T12:00:00Z`);
+  before.setUTCDate(before.getUTCDate() - 1);
+  const day = before.toISOString().slice(0, 10);
+  return { dates, bookBy: day < berlinDate(new Date()) ? "as soon as possible" : fmt(day) };
 }
 
 /** An empty {location} (joint rounds for all cities) leaves "OneAIM  team" behind: close the gap */
@@ -93,6 +122,9 @@ Deno.serve(async req => {
 
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const apiKey = Deno.env.get("BREVO_API_KEY");
+  // deno-lint-ignore no-explicit-any
+  const input: any = await req.json().catch(() => ({}));
+  if (input?.action === "test") return sendTest(req, db, apiKey, input);
   if (!apiKey) return json({ sent: 0, skipped: "BREVO_API_KEY is not set" });
 
   const { data: settings, error: sErr } = await db.from("email_settings").select("*").single();
@@ -128,7 +160,7 @@ Deno.serve(async req => {
     try {
       const { data: app } = mail.application_id
         ? await db.from("applications")
-            .select("title, pipeline, templates, deadline, starts_at, location_id, programs(name), locations(name), semesters(label)")
+            .select("id, title, pipeline, templates, deadline, starts_at, location_id, interviews_from, interviews_to, interviews_label, programs(name), locations(name), semesters(label)")
             .eq("id", mail.application_id).single()
         : { data: null };
       // Already written emails may have no application; all others need one
@@ -161,6 +193,7 @@ Deno.serve(async req => {
         : fb
         ? { subject: fb.subject || defaults(a.pipeline).feedback.subject, body: fb.body || defaults(a.pipeline).feedback.body }
         : { ...defaults(a.pipeline)[mail.template as TemplateKey], ...(a.templates?.[mail.template] ?? {}) };
+      const iv = !written && /\{(interview_dates|book_by)\}/.test(tpl.subject + tpl.body) ? await interviewDates(db, a) : null;
       // First name(s) as stored in the profile ("Anna Lena"); else the first word of the name
       const { data: who } = await db.from("people").select("first_name").eq("email", String(mail.to_email).toLowerCase()).maybeSingle();
       const vars: Record<string, string> = {
@@ -172,6 +205,8 @@ Deno.serve(async req => {
         "{semester}": semester,
         "{deadline}": fmt(a?.deadline),
         "{start_date}": a?.starts_at ? fmt(a.starts_at) : "soon (date to be announced)",
+        "{interview_dates}": iv?.dates ?? "",
+        "{book_by}": iv?.bookBy ?? "",
         "{booking_link}": sub ? areaLink(settings, "apply", `/book?t=${sub.booking_token}`) : "",
         "{feedback_link}": sub ? areaLink(settings, "apply", `/feedback?t=${sub.feedback_token}${fb ? `&f=${fb.id}` : ""}`) : "",
         "{interview_time}": slot ? `${slotFmt.format(new Date(slot.starts_at))} (${slot.duration_min} min, German time)` : "",
@@ -190,6 +225,25 @@ Deno.serve(async req => {
             organizer: sender, guest: { name: mail.to_name, email: to },
           })
         : null;
+      // Event sign-up ("You're in"): calendar entry of the event
+      let eventFile: string | null = null;
+      if (mail.template === "event_signup" && mail.event_id) {
+        const { data: e } = await db.from("website_events")
+          .select("id, title, date, end_date, start_time, end_time, venue, online, text, locations:city(name)").eq("id", mail.event_id).maybeSingle();
+        const { data: signup } = e && mail.person_id
+          ? await db.from("event_signups").select("token").eq("event_id", e.id).eq("person_id", mail.person_id).maybeSingle()
+          : { data: null };
+        // deno-lint-ignore no-explicit-any
+        const ev = e as any;
+        if (ev) {
+          eventFile = eventIcs({
+            uid: `event-${ev.id}-${mail.person_id ?? mail.id}`, title: ev.title, date: ev.date, endDate: ev.end_date,
+            startTime: ev.start_time, endTime: ev.end_time, text: ev.text,
+            place: [ev.venue, ev.online ? "Online" : null, ev.locations?.name].filter(Boolean).join(", "),
+            cancelLink: signup ? areaLink(settings, "apply", `/signup?t=${signup.token}`) : undefined,
+          });
+        }
+      }
       // Keep replies in the same conversation in the recipient's mail program
       const threadHeaders: Record<string, string> = {};
       if (mail.in_reply_to) threadHeaders["In-Reply-To"] = mail.in_reply_to;
@@ -227,6 +281,7 @@ Deno.serve(async req => {
           textContent: body,
           htmlContent: emailHtml(body, { layout, header: mail.header, unsubscribeUrl }),
           ...(ics ? { attachment: [{ name: "invite.ics", content: base64(ics) }] } : {}),
+          ...(eventFile ? { attachment: [{ name: "event.ics", content: base64(eventFile) }] } : {}),
         }),
       });
       const out = await res.json().catch(() => ({}));
@@ -248,6 +303,40 @@ Deno.serve(async req => {
 
   return json({ sent, failed, testMode: settings.test_mode });
 });
+
+/** "Send a test to me": the given text in the email design, only to the caller's own address */
+// deno-lint-ignore no-explicit-any
+async function sendTest(req: Request, db: any, apiKey: string | undefined, input: any): Promise<Response> {
+  const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  const caller = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+    global: { headers: { Authorization: `Bearer ${jwt}` } },
+  });
+  const { data: who } = await caller.auth.getUser(jwt);
+  const { data: isTeam } = await caller.rpc("is_team");
+  const to = who.user?.email;
+  if (!to || isTeam !== true) return json({ error: "not_allowed" }, 403);
+  if (!apiKey) return json({ error: "BREVO_API_KEY is not set" }, 500);
+  const subject = String(input.subject ?? "").slice(0, 300), body = String(input.body ?? "").slice(0, 50_000);
+  if (!body.trim()) return json({ error: "empty" }, 400);
+  const layout: Layout = ["personal", "reply", "newsletter"].includes(input.layout) ? input.layout : "personal";
+  const { data: settings } = await db.from("email_settings").select("sender_name, sender_email, reply_to").single();
+  if (!settings) return json({ error: "email_settings missing" }, 500);
+  const sender = { name: tidy(render(settings.sender_name, { "{location}": String(input.location ?? "") })) || "OneAIM", email: settings.sender_email };
+  const res = await fetch(BREVO_URL, {
+    method: "POST",
+    headers: { "api-key": apiKey, "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({
+      sender, to: [{ email: to }], replyTo: { email: settings.reply_to || settings.sender_email },
+      subject: `[Test] ${subject}`, textContent: body,
+      htmlContent: emailHtml(body, { layout, header: input.header ?? null, unsubscribeUrl: layout === "newsletter" ? "#" : undefined }),
+    }),
+  });
+  if (!res.ok) {
+    const out = await res.json().catch(() => ({}));
+    return json({ error: `Brevo ${res.status}: ${out.message ?? ""}` }, 502);
+  }
+  return json({ ok: true, to });
+}
 
 /** Minutes Europe/Berlin is ahead of UTC at the given moment (60 or 120). */
 function offsetMinutes(d: Date): number {

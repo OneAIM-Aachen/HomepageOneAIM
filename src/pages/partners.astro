@@ -354,10 +354,12 @@ const groups = [
 
   /* ── Grid ─────────────────────────────────────────────────────
      auto-fill: the column count is derived from the width so that
-     new partners simply join without any layout adjustment.      */
+     new partners simply join without any layout adjustment.
+     min(…, 100%) and minmax(0, …): a column never gets wider than the
+     window, so small phones don't scroll sideways.               */
   .partners-page__grid {
     display:               grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
     gap:                   var(--space-6);
   }
 
@@ -415,7 +417,7 @@ const groups = [
   /* Without a toggle: desktop shows the grid, mobile automatically the list */
   @media (max-width: 760px) {
     .partners-page__grid {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       gap:                   var(--space-3);
     }
 
@@ -436,8 +438,10 @@ const groups = [
     .partners-page__logo img { max-height: 44px; }
 
     .partners-page__name {
-      text-align: left;
-      font-size:  var(--fs-body);
+      min-width:     0;
+      text-align:    left;
+      font-size:     var(--fs-body);
+      overflow-wrap: anywhere;
     }
   }
 </style>

@@ -26,7 +26,7 @@ interface Props {
 const { headline, subtext, applicationData = null, showLogo = false } = Astro.props;
 ---
 
-<section class="hero" aria-label="Hero-Bereich">
+<section class="hero" aria-label="Introduction">
 
   <!--
     Wave layers: two independently animated blobs that slowly
@@ -68,7 +68,7 @@ const { headline, subtext, applicationData = null, showLogo = false } = Astro.pr
 
     <!-- Application area (AIM Connect / overview) -->
     {applicationData !== null && (
-      <aside class="hero__application" aria-label="Bewerbungsinformationen">
+      <aside class="hero__application" aria-label="Application information">
         {applicationData.status === "open" ? (
           <div class="hero__app-open">
             <div class="hero__app-badge" role="status" aria-live="polite">
@@ -84,7 +84,7 @@ const { headline, subtext, applicationData = null, showLogo = false } = Astro.pr
               class="hero__app-btn"
               target="_blank"
               rel="noopener noreferrer"
-              aria-label={`Jetzt bewerben – Bewerbungsschluss: ${applicationData.deadline}. Öffnet in neuem Tab.`}
+              aria-label={`Apply now – deadline: ${applicationData.deadline}. Opens in a new tab.`}
             >
               Apply now
               <svg viewBox="0 0 16 16" width="14" height="14"

@@ -9,6 +9,7 @@ import { companyPeriod, researchGroupName } from "../apply/CompanyInput";
 import { Avatar, Drawer } from "../ui/Ui";
 import { webUrl } from "../../lib/fields";
 import { fmtMonth, roleLabel } from "../team/MemberDrawer";
+import { formatPhone } from "../../lib/contact";
 
 export interface Participation {
   title: string;
@@ -45,7 +46,7 @@ export interface NetworkProfile {
 /** Network profile: contact, studies, OneAIM history. Nothing from applications beyond what they took part in. */
 export function ProfileDrawer({ r, onClose, foot }: { r: NetworkProfile; onClose: () => void; foot?: ComponentChildren }) {
   const contact: [string, string | undefined, "mail" | "tel" | "link"][] = [
-    ["Email", r.email, "mail"], ["Phone", r.phone, "tel"], ["LinkedIn", r.linkedin, "link"],
+    ["Email", r.email, "mail"], ["Phone", formatPhone(r.phone), "tel"], ["LinkedIn", r.linkedin, "link"],
   ];
   const studies: [string, string | undefined][] = [
     ["University affiliations", r.universities.join(", ") || undefined], ["Study programs", r.studyPrograms.join(", ") || undefined],

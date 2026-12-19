@@ -16,7 +16,7 @@ import { IconCalendar } from "../ui/Icons";
 import { areaHref, siteProgramHref } from "../../lib/areas";
 import { supabase } from "../../lib/supabase";
 
-function Frame({ children, preview }: { children: ComponentChildren; preview?: boolean }) {
+function Frame({ children, preview, label = "Apply" }: { children: ComponentChildren; preview?: boolean; label?: string }) {
   // In the team's preview the links lead nowhere, so clicking around stays in the portal
   const href = (h: string) => (preview ? undefined : h);
   return (
@@ -24,7 +24,7 @@ function Frame({ children, preview }: { children: ComponentChildren; preview?: b
       <header class="apply-top">
         <div class="apply-top__inner">
           <a href={href(areaHref("apply"))}><img src="/logo.png" alt="OneAIM" /></a>
-          <span>Apply</span>
+          <span>{label}</span>
           <span class="spacer" style="background:none" />
           <a class="small" href={href(areaHref("site"))} style="font-weight:700">one-aim.org →</a>
         </div>
@@ -79,6 +79,21 @@ export function ApplyPreview({ app, options }: { app: PublicApplication; options
     </div>
   );
 }
+
+/** Link from an email that doesn't work (any more): a short note and the way back to the website */
+function InvalidLink({ children, label }: { children: ComponentChildren; label?: string }) {
+  return (
+    <Frame label={label}>
+      <div class="empty stack" style="align-items:center;gap:14px">
+        <span>{children}</span>
+        <a class="btn btn--secondary" href={areaHref("site")}>To the website</a>
+      </div>
+    </Frame>
+  );
+}
+
+/** An email address that doesn't break across lines */
+const Mail = ({ children }: { children: ComponentChildren }) => <span style="white-space:nowrap">{children}</span>;
 
 const Loading = () => <div class="loading" style="min-height:40vh" role="status" aria-label="Loading"><span /></div>;
 
@@ -370,7 +385,7 @@ export function BookSlot() {
   useEffect(() => { load(); }, []);
 
   if (booking === undefined) return <Frame><Loading /></Frame>;
-  if (!booking || !token) return <Frame><div class="empty">This booking link is not valid.</div></Frame>;
+  if (!booking || !token) return <InvalidLink>This booking link is not valid.</InvalidLink>;
   const booked = booking.slots.find(x => x.id === booking.slot_id);
 
   // Parallel interviews (several slots at the same time and place) show as one option
@@ -405,8 +420,10 @@ export function BookSlot() {
       <div class="apply-narrow stack" style="gap:20px">
         <div class="stack-s">
           <p class="overline">Interview · {booking.application}</p>
-          <h1>Hi {booking.first_name}, pick your interview slot</h1>
-          <p class="muted">About 15 minutes. After booking you get a confirmation email with all details and a calendar entry (for online interviews incl. the meeting link). You can change your slot here until the interview.</p>
+          <h1>{booked && booking.status === "invited" ? `Hi ${booking.first_name}, your interview` : `Hi ${booking.first_name}, pick your interview slot`}</h1>
+          <p class="muted">{booked && booking.status === "invited"
+            ? "About 15 minutes. All details and the calendar entry (for online interviews incl. the meeting link) are in your confirmation email. You can change your slot here until the interview."
+            : "About 15 minutes. After booking you get a confirmation email with all details and a calendar entry (for online interviews incl. the meeting link). You can change your slot here until the interview."}</p>
         </div>
         {booking.status !== "invited" ? (
           <div class="empty">{booking.status === "accepted" || booking.status === "rejected" ? "The interviews for this application are finished." : "You haven't been invited to an interview for this application."}</div>
@@ -432,7 +449,9 @@ export function BookSlot() {
                 );
               })}
             </div>
-            {booking.slots.length === 0 && <p class="muted">No slots available yet. We'll email you when there are.</p>}
+            {booking.slots.length === 0
+              ? <p class="muted">No slots available yet. We'll email you when there are.</p>
+              : <p class="muted small">None of these times work for you? Just reply to your invitation email.</p>}
             {error && <p class="field__error">{error}</p>}
             <button class="btn btn--gradient btn--lg" style="align-self:flex-start" disabled={busy || !pick || pick === bookedKey} onClick={book}>
               {busy ? "Booking…" : booked ? "Change slot" : "Book this slot"}
@@ -453,7 +472,7 @@ export function FeedbackPage() {
   useEffect(() => { (token && feedbackId ? getFeedback(token, feedbackId) : Promise.resolve(null)).then(setFb); }, []);
 
   if (fb === undefined) return <Frame><Loading /></Frame>;
-  if (!fb || !token || !feedbackId) return <Frame><div class="empty">This feedback link is not valid.</div></Frame>;
+  if (!fb || !token || !feedbackId) return <InvalidLink>This feedback link is not valid.</InvalidLink>;
   return (
     <Frame>
       <div class="apply-narrow stack" style="gap:20px">
@@ -490,71 +509,116 @@ export function SignupPage() {
   const token = useParam("t");
   const [s, setS] = useState<Signup | null | undefined>(undefined);
   const [gone, setGone] = useState(false);
+  // Cancelling an event sign-up asks once more first
+  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => { (token ? openSignup(token) : Promise.resolve(null)).then(setS).catch(() => setS(null)); }, []);
 
   if (s === undefined) return <Frame><Loading /></Frame>;
-  if (!s || !token) return <Frame><div class="empty">This link is not valid (any more). Your sign-up may already have been removed.</div></Frame>;
+  if (!s || !token) return <InvalidLink>This link is not valid (any more). Your sign-up may already have been removed.</InvalidLink>;
 
   const event = s.kind === "event";
+  // Venue and city of the event
+  const place = s.kind === "event" ? [s.venue, s.city].filter(Boolean).join(", ") : "";
   const remove = async () => {
     setBusy(true); setError("");
-    try { await cancelSignup(token); setGone(true); }
+    try { await cancelSignup(token); setGone(true); setConfirming(false); }
     catch { setError("That didn't work. Please try again."); }
     setBusy(false);
   };
+  const website = <a class="btn btn--secondary" href={areaHref("site", event ? "/#events" : "/")}>{event ? "See all events" : "To the website"}</a>;
   return (
-    <Frame>
+    <Frame label={event ? "Events" : undefined}>
       <div class="apply-narrow card stack" style="align-items:center;text-align:center;padding:48px 28px;gap:14px">
-        {!gone && <div class="success-icon">✓</div>}
-        <h1>{gone ? (event ? "Sign-up cancelled" : "You're off the list") : event ? "You're signed up" : "You're on the list!"}</h1>
+        {!gone && !confirming && <div class="success-icon">✓</div>}
+        <h1>{gone ? (event ? "Sign-up cancelled" : "You're off the list") : confirming ? "Cancel my spot?" : event ? "You're signed up" : "You're on the list!"}</h1>
         <p class="muted" style="max-width:480px">
           {gone
             ? event ? <>Thanks for letting us know. We hope to see you at another event.</> : <>We won't send you any more emails about applications and events.</>
-            : event ? <><strong>{s.title}</strong><br />{s.date}</> : <>We'll email you when applications open and about upcoming events{s.title}. You can unsubscribe here or by writing to contact@one-aim.org.</>}
+            : event ? <><strong>{s.title}</strong><br />{s.date}{place && <><br />{place}</>}{confirming && <><br /><br />Your spot goes to someone else.</>}</>
+            : <>We'll email you when applications open and about upcoming events{s.title}. You can unsubscribe here or by writing to <Mail>contact@one-aim.org</Mail>.</>}
         </p>
         {error && <p class="small" style="color:var(--p-red)" role="alert">{error}</p>}
         {gone || (event && s.over)
-          ? <a class="btn btn--secondary" href={areaHref("site", event ? "/#events" : "/")}>{event ? "See all events" : "To the website"}</a>
-          : <button class="btn btn--secondary" disabled={busy} onClick={remove}>{event ? "Cancel my sign-up" : "Unsubscribe"}</button>}
+          ? website
+          : event && confirming
+            ? <div class="row" style="justify-content:center">
+                <button class="btn btn--primary" disabled={busy} onClick={remove}>{busy ? "Cancelling…" : "Yes, cancel my spot"}</button>
+                <button class="btn btn--secondary" disabled={busy} onClick={() => setConfirming(false)}>Keep my spot</button>
+              </div>
+            : <div class="row" style="justify-content:center">
+                {event && <a class="btn btn--primary" href={areaHref("site")}>To the website</a>}
+                <button class="btn btn--secondary" disabled={busy} onClick={event ? () => setConfirming(true) : remove}>{event ? "Cancel my sign-up" : "Unsubscribe"}</button>
+              </div>}
       </div>
     </Frame>
   );
 }
 
-/** Link in the footer of city updates and group emails: unsubscribes right away, with "Undo" */
+/** Link in the footer of city updates and group emails: shows the subscription, unsubscribes only on the
+ *  click (mail scanners open links), then offers "Undo". The email's one-click header uses the
+ *  "unsubscribe" edge function instead. */
 export function UnsubscribePage() {
   const token = useParam("t");
-  const [cities, setCities] = useState<string[] | null | undefined>(undefined);
+  // What the link belongs to: " in Aachen" ("" = all cities); null = invalid link
+  const [title, setTitle] = useState<string | null | undefined>(undefined);
+  const [cities, setCities] = useState<string[] | null>(null);
   const [undone, setUndone] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  useEffect(() => { (token ? unsubscribeUpdates(token) : Promise.resolve(null)).then(setCities).catch(() => setCities(null)); }, []);
+  useEffect(() => {
+    if (!token) { setTitle(null); return; }
+    // Only reads (unlike openSignup, which also confirms the subscription)
+    supabase.rpc("get_signup", { p_token: token }).then(
+      ({ data, error: err }) => setTitle(err || !data || (data as { kind: string }).kind !== "news" ? null : (data as { title: string }).title),
+      () => setTitle(null));
+  }, []);
 
-  if (cities === undefined) return <Frame><Loading /></Frame>;
-  if (!cities || !token) return <Frame><div class="empty">This link is not valid (any more). To stop our emails, write to contact@one-aim.org.</div></Frame>;
-  const from = cities.length === 1 && cities[0] !== "All cities" ? `OneAIM ${cities[0]}` : "OneAIM";
+  if (title === undefined) return <Frame><Loading /></Frame>;
+  if (title === null || !token) {
+    return <InvalidLink>This link is not valid (any more). You can unsubscribe with one click in every email we send.</InvalidLink>;
+  }
+  const from = cities
+    ? (cities.length === 1 && cities[0] !== "All cities" ? `OneAIM ${cities[0]}` : "OneAIM")
+    : `OneAIM${title}`;
+  const unsubscribe = async () => {
+    setBusy(true); setError("");
+    try {
+      const c = await unsubscribeUpdates(token);
+      if (!c) setTitle(null); else { setCities(c); setUndone(false); }
+    } catch { setError("That didn't work. Please try again."); }
+    setBusy(false);
+  };
   const undo = async () => {
     setBusy(true); setError("");
     try { await undoUnsubscribe(token); setUndone(true); }
     catch { setError("That didn't work. Please try again."); }
     setBusy(false);
   };
+  const unsubscribed = !!cities && !undone;
   return (
     <Frame>
       <div class="apply-narrow card stack" style="align-items:center;text-align:center;padding:48px 28px;gap:14px">
-        <div class="success-icon">✓</div>
-        <h1>{undone ? "You're back on the list" : "You're unsubscribed"}</h1>
+        {cities && <div class="success-icon">✓</div>}
+        <h1>{!cities ? "Unsubscribe from our updates?" : undone ? "You're back on the list" : "You're unsubscribed"}</h1>
         <p class="muted" style="max-width:480px">
-          {undone
-            ? <>We'll keep you posted about applications and events from {from}.</>
-            : <>You won't get updates from {from} anymore. Emails about your own applications still reach you.</>}
+          {!cities
+            ? <>You're signed up for updates about applications and events from OneAIM{title}. After unsubscribing you won't get these updates
+                or group emails from OneAIM anymore. Emails about your own applications still reach you.</>
+            : undone
+              ? <>We'll keep you posted about applications and events from {from}.</>
+              : <>You won't get updates from {from} anymore. Emails about your own applications still reach you.</>}
         </p>
         {error && <p class="small" style="color:var(--p-red)" role="alert">{error}</p>}
-        {undone
-          ? <a class="btn btn--secondary" href={areaHref("site")}>To the website</a>
-          : <button class="btn btn--secondary" disabled={busy} onClick={undo}>Undo, keep me on the list</button>}
+        {!cities
+          ? <div class="row" style="justify-content:center">
+              <button class="btn btn--primary" disabled={busy} onClick={unsubscribe}>{busy ? "Unsubscribing…" : "Unsubscribe"}</button>
+              <a class="btn btn--secondary" href={areaHref("site")}>To the website</a>
+            </div>
+          : unsubscribed
+            ? <button class="btn btn--secondary" disabled={busy} onClick={undo}>Undo, keep me on the list</button>
+            : <a class="btn btn--secondary" href={areaHref("site")}>To the website</a>}
       </div>
     </Frame>
   );
@@ -579,7 +643,7 @@ function CityUpdatesForm() {
     supabase.rpc("public_locations").then(({ data }) => setCities((data ?? []) as { id: string; name: string }[]));
   }, []);
   if (done) {
-    return <div class="card stack-s"><h2 style="font-size:1.2rem">Almost done</h2><p class="muted">Please check {done}: if you're not on the list yet, we've sent you a link to confirm. After the click you're on the list.</p></div>;
+    return <div class="card stack-s"><h2 style="font-size:1.2rem">Almost done</h2><p class="muted">Please check <Mail>{done}</Mail>: if you're not on the list yet, we've sent you a link to confirm. After the click you're on the list.</p></div>;
   }
   return (
     <form class="card stack" onSubmit={async e => {
@@ -610,7 +674,7 @@ function CityUpdatesForm() {
       </div>
       {error && <p class="field__error" role="alert">{error}</p>}
       <div class="row" style="justify-content:space-between">
-        <a class="small" href="https://one-aim.org/datenschutz" target="_blank" rel="noopener">Privacy policy</a>
+        <a class="small" href={areaHref("site", "/datenschutz")} target="_blank" rel="noopener">Privacy policy</a>
         <button class="btn btn--primary" disabled={busy}>{busy ? "Sending…" : "Keep me posted"}</button>
       </div>
     </form>

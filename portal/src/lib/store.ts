@@ -15,7 +15,7 @@ import type {
   Account, Answer, Application, Blueprint, Department, EventContact, FeedbackForm, FeedbackResponse, FileRef, FormOptions, InboxMessage, Person, SentEmail, Slot, State, Submission,
   SubmissionStatus, Tags, TemplateKey, Pipeline, RoleEntry, TeamMember, ReviewStage, ScoreSheet, Scorecard, PlannedDecision,
 } from "./types";
-import { appTitle, baseFields, isAllCities, withHomeCity, defaultSchedule, defaultTemplates, firstDate, firstName, fmtDate, LOCKED_KINDS, nowLocal, today } from "./fields";
+import { appTitle, baseFields, bookByLabel, dateRange, isAllCities, withHomeCity, defaultSchedule, defaultTemplates, firstDate, firstName, fmtDate, LOCKED_KINDS, nowLocal, today } from "./fields";
 import { FILES_BUCKET, friendlyError, supabase } from "./supabase";
 import { isDemo, withDemo } from "./demo";
 import { fileUrl, removeFile, uploadFile } from "./files";
@@ -144,6 +144,46 @@ async function all(make: () => any): Promise<{ data: any[]; error: unknown }> {
     out.push(...(data ?? []));
     if (!data || data.length < PAGE) return { data: out, error: null };
   }
+}
+
+// ── Snapshot between pages ───────────────────────────────────────────────
+// Every page of the team area is a page load of its own. The last loaded state
+// is kept in sessionStorage (this browser tab only, for the signed-in user), so
+// the next page shows it at once while loadAll() refreshes it in the background.
+// It is removed when signing out or in.
+
+const SNAPSHOT = "oneaim-team-snapshot";
+let snapshotUser: string | undefined;
+
+function saveSnapshot() {
+  if (!snapshotUser) return;
+  try {
+    sessionStorage.setItem(SNAPSHOT, JSON.stringify({ user: snapshotUser, at: Date.now(), state, maps: Object.fromEntries(Object.entries(maps).map(([k, m]) => [k, [...m]])) }));
+  } catch {
+    clearSnapshot();   // too large for the browser's storage: pages just load as before
+  }
+}
+
+/** Shows the state the previous page left for this user; true if there was one. Later loads keep it up to date. */
+export function restoreSnapshot(userId: string): boolean {
+  snapshotUser = userId;
+  if (isDemo()) return false;
+  try {
+    const snap = JSON.parse(sessionStorage.getItem(SNAPSHOT) ?? "null");
+    if (snap?.user !== userId) { clearSnapshot(); return false; }
+    state = snap.state;
+    maps = { program: new Map(snap.maps.program), location: new Map(snap.maps.location), semester: new Map(snap.maps.semester) };
+    lastLoad = snap.at;
+    notify();
+    return true;
+  } catch {
+    clearSnapshot();
+    return false;
+  }
+}
+
+export function clearSnapshot() {
+  try { sessionStorage.removeItem(SNAPSHOT); } catch { /* storage blocked */ }
 }
 
 // ── Live updates ─────────────────────────────────────────────────────────
@@ -344,6 +384,7 @@ export async function loadAll(): Promise<void> {
     })(),
   };
   if (isDemo()) state = withDemo(state);   // local development only, nothing is saved
+  else saveSnapshot();
   lastLoad = Date.now();
   notify();
 }
@@ -363,6 +404,7 @@ async function accountFor(userId: string, email: string): Promise<Account | null
 
 /** Signs in; only team members (and, until those are set up, the city logins) are let in. */
 export async function login(email: string, password: string): Promise<Account> {
+  clearSnapshot();
   const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
   if (error || !data.user) throw new Error("Email or password is wrong.");
   const acc = await accountFor(data.user.id, data.user.email ?? email);
@@ -387,6 +429,7 @@ export async function requestPasswordLink(email: string) {
 
 /** Redeems an invitation / password link from an email (welcome page). */
 export async function redeemLink(tokenHash: string, type: "invite" | "recovery"): Promise<Account | null> {
+  clearSnapshot();
   await supabase.auth.signOut();
   const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
   if (error || !data.user) throw new Error("This link has expired or was already used. Use “Forgot password?” on the login page to get a new one.");
@@ -394,6 +437,8 @@ export async function redeemLink(tokenHash: string, type: "invite" | "recovery")
 }
 
 export async function logout() {
+  snapshotUser = undefined;
+  clearSnapshot();
   await supabase.auth.signOut();
 }
 
@@ -573,6 +618,16 @@ function interviewVars(app: Application, sub?: Submission): Record<string, strin
   };
 }
 
+/** {interview_dates} and {book_by}, worked out like in send-emails */
+function interviewDateVars(app: Application): Record<string, string> {
+  const days = app.slots.map(s => s.start.slice(0, 10)).sort();
+  const { interviewsFrom: from, interviewsTo: to } = app.dates;
+  return {
+    "{interview_dates}": dateRange(from, to) || dateRange(days[0], days[days.length - 1]) || "in the coming weeks",
+    "{book_by}": bookByLabel(days[0] ?? from, today()),
+  };
+}
+
 export function renderTemplate(text: string, app: Application, person: Pick<Person, "name"> & { firstName?: string }, sub?: Submission): string {
   const vars: Record<string, string> = {
     "{first_name}": firstName(person.name, person.firstName),
@@ -583,11 +638,12 @@ export function renderTemplate(text: string, app: Application, person: Pick<Pers
     "{semester}": app.tags.semester,
     "{deadline}": fmtDate(app.dates.deadline),
     "{start_date}": app.dates.startsAt ? fmtDate(app.dates.startsAt) : "soon (date to be announced)",
+    ...interviewDateVars(app),
     "{booking_link}": sub ? bookingLink(sub) : areaUrl("apply", "/book?t=…"),
     "{feedback_link}": areaUrl("apply", "/feedback?t=…"),
     ...interviewVars(app, sub),
   };
-  const out = text.replace(/\{[a-z_]+\}/g, m => vars[m] ?? m);
+  const out = text.replace(/\{[a-z_]+\}/g, m => vars[m] ?? m).replace(/\bby as soon as possible\b/g, "as soon as possible");
   // Joint rounds: the empty {location} leaves "OneAIM  team" behind (same as the email sender)
   return isAllCities(app) ? out.replace(/ {2,}/g, " ").replace(/ +$/gm, "") : out;
 }
@@ -729,7 +785,7 @@ export async function fetchPublicTagLists(): Promise<{ locations: string[]; prog
 }
 
 /** Event sign-up or "keep me posted about OneAIM in <city>" (title: " in Aachen"), from the link in the email */
-export type Signup = { kind: "event"; title: string; date: string; over: boolean } | { kind: "news"; title: string };
+export type Signup = { kind: "event"; title: string; date: string; over: boolean; city?: string | null; venue?: string | null } | { kind: "news"; title: string };
 
 /** Opens the link from the email; except for event sign-ups this also confirms the address. */
 export async function openSignup(token: string): Promise<Signup | null> {
@@ -936,6 +992,16 @@ export async function sendReply(r: ReplyInput, city: string): Promise<{ sent?: n
   const { data } = await supabase.functions.invoke("send-emails", { body: {} });
   await loadAll();
   return data ?? {};
+}
+
+/** "Send a test to me": this exact email (already filled in) in the email design, only to the
+ *  signed-in team member's own address (send-emails checks the login). */
+export async function sendTestEmail(mail: { subject: string; body: string; layout?: "personal" | "newsletter"; header?: { city?: string; kicker?: string; title?: string }; location?: string }): Promise<{ to: string }> {
+  const { data, error } = await supabase.functions.invoke("send-emails", { body: { action: "test", ...mail } });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const msg = error ? await (error as any).context?.json?.().then((j: any) => j.error).catch(() => undefined) : undefined;
+  if (error) throw new Error(msg === "not_allowed" ? "Only signed-in team members can send test emails." : `The test email could not be sent${msg ? ` (${msg})` : ""}.`);
+  return data as { to: string };
 }
 
 /** Fills {first_name} / {full_name} for one recipient of a group email. */

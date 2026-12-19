@@ -18,7 +18,7 @@
 
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import ProgramApply from "../../components/ProgramApply.astro";
-import { getNewsByProgram } from "../../data/newsData";
+import { getNewsByProgram, NEWS_FALLBACK_IMAGE } from "../../data/newsData";
 import { liveContent } from "../../data/liveContent";
 
 // Created when opened, with the rounds published in the team area
@@ -409,7 +409,7 @@ const faqs: { q: string; a: string }[] = [
                   <span class="acv__news-thumb">
                     {n.image
                       ? <img src={n.image} alt="" loading="lazy" decoding="async" />
-                      : <span class="acv__slot">Photo</span>}
+                      : <img class="acv__news-logo" src={NEWS_FALLBACK_IMAGE} alt="" loading="lazy" decoding="async" />}
                   </span>
                   <span class="acv__news-body">
                     <span class="acv__news-title">{n.title}</span>
@@ -465,17 +465,9 @@ const faqs: { q: string; a: string }[] = [
 
   .acv__more { font-size: 14px; font-weight: var(--fw-bold); color: var(--color-brand-blue); }
 
-  .acv__slot {
-    display:         flex;
-    align-items:     center;
-    justify-content: center;
-    width:           100%;
-    height:          100%;
-    border:          2px dashed #C4CBD9;
-    border-radius:   10px;
-    font-size:       12px;
-    font-weight:     var(--fw-bold);
-    color:           #98A1B4;
+  /* Phones: at least 44 px tap height */
+  @media (max-width: 560px) {
+    .acv__more { display: inline-flex; align-items: center; min-height: 44px; }
   }
 
   /* ── Buttons ──────────────────────────────────────────────── */
@@ -1082,6 +1074,8 @@ const faqs: { q: string; a: string }[] = [
   .acv__news-card:hover { box-shadow: 0 8px 24px rgba(35, 42, 207, 0.12); text-decoration: none; }
   .acv__news-thumb { display: block; height: 80px; border-radius: 10px; overflow: hidden; }
   .acv__news-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  /* No photo: the OneAIM logo on light blue */
+  .acv__news-thumb .acv__news-logo { object-fit: contain; padding: 14px 18%; background: #EEF3FF; }
   .acv__news-body  { display: flex; flex-direction: column; gap: 4px; }
   .acv__news-title { font-family: var(--font-display); font-weight: var(--fw-bold); font-size: 16px; color: var(--color-text-heading); }
   .acv__news-date  { font-size: 13px; color: var(--color-text-muted); }

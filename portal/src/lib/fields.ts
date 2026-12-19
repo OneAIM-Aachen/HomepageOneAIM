@@ -158,12 +158,14 @@ export const STATUS_LABEL: Record<SubmissionStatus, string> = {
 
 export const PLACEHOLDERS = [
   "{first_name}", "{full_name}", "{application}", "{program}", "{location}",
-  "{semester}", "{deadline}", "{start_date}", "{booking_link}",
+  "{semester}", "{deadline}", "{start_date}", "{interview_dates}", "{book_by}", "{booking_link}",
   "{interview_time}", "{interview_place}", "{meeting_link}", "{feedback_link}",
 ];
 
 /** Placeholders that only make sense in some templates */
 export const PLACEHOLDER_ONLY: Record<string, TemplateKey[]> = {
+  "{interview_dates}": ["invite", "interview_booked"],
+  "{book_by}": ["invite"],
   "{booking_link}": ["invite", "interview_booked"],
   "{interview_time}": ["interview_booked"],
   "{interview_place}": ["interview_booked"],
@@ -190,8 +192,9 @@ export function defaultTemplates(pipeline: Pipeline): Record<TemplateKey, EmailT
       subject: "Interview invitation – {application}",
       body:
         "Hi {first_name},\n\nwe enjoyed reading your application and would love to get to know you " +
-        "in a short interview (about 15 minutes).\n\nPlease pick a time slot here:\n{booking_link}\n\n" +
-        "Best,\nYour OneAIM {location} team",
+        "in a short interview (about 15 minutes).\n\nInterviews take place {interview_dates}. " +
+        "Please pick a time slot by {book_by}:\n{booking_link}\n\n" +
+        "If none of the times work for you, just reply to this email.\n\nBest,\nYour OneAIM {location} team",
     },
     interview_booked: {
       subject: "Interview confirmed – {application}",
@@ -266,6 +269,24 @@ export function defaultSchedule(programId: string): ProgramDate[] {
 
 export const firstDate = (schedule: ProgramDate[]) => schedule.map(d => d.from).filter((x): x is string => !!x).sort()[0];
 export const isTba = (d: ProgramDate) => !d.from && !d.when?.trim();
+
+/** "12–16 Jan 2027", "28 Jan – 3 Feb 2027", "12 Jan 2027" (same in send-emails) */
+export function dateRange(from?: string, to?: string): string {
+  if (!from) return "";
+  if (!to || to === from) return fmtDate(from);
+  if (from.slice(0, 7) === to.slice(0, 7)) return `${Number(from.slice(8, 10))}–${fmtDate(to)}`;
+  return `${from.slice(0, 4) === to.slice(0, 4) ? fmtShort(from) : fmtDate(from)} – ${fmtDate(to)}`;
+}
+
+/** {book_by}: the day before the first interview day (YYYY-MM-DD), or "as soon as possible"
+ *  if that day has passed. Information only: booking stays open until each slot starts. */
+export function bookByLabel(firstDay: string | undefined, todayIso: string): string {
+  if (!firstDay) return "as soon as possible";
+  const d = new Date(`${firstDay.slice(0, 10)}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  const day = d.toISOString().slice(0, 10);
+  return day < todayIso ? "as soon as possible" : fmtDate(day);
+}
 
 const wdShort = new Intl.DateTimeFormat("en-GB", { weekday: "short" });
 /** "Fri 16 Apr – Sun 18 Apr 2027", "Tuesdays, 17:00" or "TBA" */

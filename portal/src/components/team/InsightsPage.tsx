@@ -291,7 +291,7 @@ function Funnel({ entries }: { entries: Entry[] }) {
           </tbody>
         </table>
       </div>
-      <p class="muted small">Bars are shares of all applications in the row. Rate = accepted (or confirmed) of all decided applications. Interview = invited at some point; “x of y” means x of the y applications in rounds that have interviews (screening rounds like AIM Code and events have none).</p>
+      <p class="muted small">Bars are shares of all applications in the row. Rate = accepted (or confirmed) of all decided applications. Interview = invited at some point; “x of y” means x of the y applications in rounds with an interview stage; rounds without one (screening only, or event registration) show “–”.</p>
     </div>
   );
 }

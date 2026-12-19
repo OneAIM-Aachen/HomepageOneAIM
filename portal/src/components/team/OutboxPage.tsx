@@ -1,13 +1,14 @@
 // Emails: the sender account's conversations.
 // Incoming mail (mailbox_messages, synced via IMAP) and everything we sent
-// (email_log), grouped into one conversation per person – or per address
-// for senders who never applied. Each email links to its application.
+// (email_log), grouped into one conversation per email address. Each email
+// links to its application.
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Account, Application, InboxMessage, SentEmail, State, Submission } from "../../lib/types";
 import {
   actorLabel, linkMessage, loadEmailSettings, markRead, markUnread, renderTemplate, sendReply, syncMailboxNow, useStore,
 } from "../../lib/store";
 import { applicantCity, appTitle, isAllCities, TEMPLATE_LABEL } from "../../lib/fields";
+import { conversationKey, isNotificationSender } from "../../lib/mail";
 import { TeamShell, PageHead } from "./TeamShell";
 import { act, Avatar, StatusChip, useParam } from "../ui/Ui";
 import { IconFile, IconSearch } from "../ui/Icons";
@@ -33,13 +34,14 @@ interface Conversation {
   cities: Set<string>;
 }
 
-const keyOf = (personId: string | undefined, email: string | undefined) => (personId ? `p:${personId}` : `e:${(email ?? "unknown").toLowerCase()}`);
-
 function buildConversations(s: State): Conversation[] {
   const map = new Map<string, Conversation>();
-  const get = (key: string, personId: string | undefined, email: string, name: string) => {
+  // One conversation per address; a linked profile gives it the person's name
+  const get = (personId: string | undefined, email: string, name: string) => {
+    const key = conversationKey(email);
     let c = map.get(key);
     if (!c) { c = { key, personId, email, name, items: [], last: "", unread: 0, cities: new Set() }; map.set(key, c); }
+    else if (personId && !c.personId) { c.personId = personId; c.name = name; }
     return c;
   };
   // Joint rounds for all cities: the applicant's city, not "All cities"
@@ -51,7 +53,7 @@ function buildConversations(s: State): Conversation[] {
 
   for (const m of s.inbox) {
     const p = m.personId ? s.people.find(x => x.id === m.personId) : undefined;
-    const c = get(keyOf(m.personId, m.fromEmail), m.personId, p?.email ?? m.fromEmail ?? "", p?.name ?? m.fromName ?? m.fromEmail ?? "Unknown sender");
+    const c = get(m.personId, m.fromEmail ?? p?.email ?? "", p?.name ?? m.fromName ?? m.fromEmail ?? "Unknown sender");
     c.items.push({ kind: "in", at: m.receivedAt, msg: m });
     if (!m.readAt) c.unread++;
     const city = cityOfSub(m.submissionId);
@@ -59,7 +61,7 @@ function buildConversations(s: State): Conversation[] {
   }
   for (const m of s.outbox) {
     const p = m.personId ? s.people.find(x => x.id === m.personId) : undefined;
-    const c = get(keyOf(m.personId, m.to), m.personId, p?.email ?? m.to, p?.name ?? m.toName);
+    const c = get(m.personId, m.to || p?.email || "", p?.name ?? m.toName);
     c.items.push({ kind: "out", at: m.at, mail: m });
     const city = cityOfApp(m.applicationId);
     if (city) c.cities.add(city);
@@ -122,22 +124,27 @@ function splitQuote(body: string): [string, string] {
 export default function OutboxPage() {
   const p = useParam("p");
   const c = useParam("c");
-  return <TeamShell active="outbox">{acc => <Emails acc={acc} initial={p ? `p:${p}` : c} />}</TeamShell>;
+  return <TeamShell active="outbox">{acc => <Emails acc={acc} initialPerson={p} initial={c} />}</TeamShell>;
 }
 
-type Filter = "all" | "unread" | "applicants" | "others" | "failed";
+type Filter = "all" | "unread" | "applicants" | "others" | "notifications" | "failed";
 
-function Emails({ acc, initial }: { acc: Account; initial: string | null }) {
+function Emails({ acc, initial, initialPerson }: { acc: Account; initial: string | null; initialPerson: string | null }) {
   const s = useStore(x => x);
   const convs = useMemo(() => buildConversations(s), [s]);
   const [filter, setFilter] = useState<Filter>("all");
   const [city, setCity] = useState("");
   const [q, setQ] = useState("");
-  const [open, setOpen] = useState<string | null>(initial ?? null);
+  // ?p=<person>: their most recent conversation
+  const [open, setOpen] = useState<string | null>(() => initial ?? (initialPerson ? convs.find(c => c.personId === initialPerson)?.key ?? null : null));
 
   const byCity = convs.filter(c => !city || c.cities.has(city));
+  // Automatic notifications only show under their own filter
+  const auto = (c: Conversation) => !c.personId && isNotificationSender(c.email);
   const matches = (c: Conversation, f: Filter) =>
-    f === "unread" ? c.unread > 0
+    f === "notifications" ? auto(c)
+    : auto(c) ? false
+    : f === "unread" ? c.unread > 0
     : f === "applicants" ? !!c.personId
     : f === "others" ? !c.personId
     : f === "failed" ? c.items.some(i => i.kind === "out" && i.mail.status === "failed")
@@ -152,7 +159,7 @@ function Emails({ acc, initial }: { acc: Account; initial: string | null }) {
   });
   const current = convs.find(c => c.key === open) ?? null;
 
-  const labels: Record<Filter, string> = { all: "All", unread: "Unread", applicants: "Applicants", others: "Other senders", failed: "Failed" };
+  const labels: Record<Filter, string> = { all: "All", unread: "Unread", applicants: "Applicants", others: "Other senders", notifications: "Notifications", failed: "Failed" };
   const mb = s.mailbox;
 
   return (

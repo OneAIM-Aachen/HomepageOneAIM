@@ -77,7 +77,9 @@ export function PostForm({ initial, title, submitLabel, note, onSubmit, onClose 
   const [d, setD] = useState<PostDraft>(initial ?? { kind: "job", title: "", body: "" });
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
-  const linkOk = !d.link?.trim() || /^https?:\/\/\S+$/.test(d.link.trim());
+  // "github.com/x" is fine: https:// is added automatically
+  const link = d.link?.trim() ? (/^https?:\/\//i.test(d.link.trim()) ? d.link.trim() : `https://${d.link.trim()}`) : undefined;
+  const linkOk = !link || /^https?:\/\/[^\s.]+\.\S+$/.test(link);
   const unfinished = useUnfinished();
   const valid = d.title.trim().length >= 3 && d.body.trim() && linkOk && !unfinished.any;
   return (
@@ -86,7 +88,7 @@ export function PostForm({ initial, title, submitLabel, note, onSubmit, onClose 
         e.preventDefault();
         if (sending.current) return;   // no second post from a double click or Enter
         sending.current = true; setBusy(true);
-        try { await onSubmit(d); } finally { sending.current = false; setBusy(false); }
+        try { await onSubmit({ ...d, link }); } finally { sending.current = false; setBusy(false); }
       }}>
         {note && <p class="muted small">{note}</p>}
         <div class="row" style="gap:6px" role="group" aria-label="Type">
@@ -100,7 +102,7 @@ export function PostForm({ initial, title, submitLabel, note, onSubmit, onClose 
           <Field label={d.kind === "job" ? "Company" : "Organizer"}><input class="input" maxLength={120} value={d.organization ?? ""} onInput={e => setD({ ...d, organization: e.currentTarget.value })} /></Field>
           <Field label="Location"><input class="input" maxLength={120} placeholder="City, or Online" value={d.location ?? ""} onInput={e => setD({ ...d, location: e.currentTarget.value })} /></Field>
           <Field label={d.kind === "job" ? "Apply by" : "Date"}><DateInput value={d.date} onChange={v => setD(x => ({ ...x, date: v || undefined }))} onUnfinished={unfinished.report} /></Field>
-          <Field label="Link" error={linkOk ? undefined : "Please enter a full link (https://…)."}><input class="input" type="url" placeholder="https://…" value={d.link ?? ""} onInput={e => setD({ ...d, link: e.currentTarget.value })} /></Field>
+          <Field label="Link" error={linkOk ? undefined : "Please enter a valid link, e.g. example.com/jobs."}><input class="input" type="text" inputMode="url" placeholder="e.g. example.com/jobs" value={d.link ?? ""} onInput={e => setD({ ...d, link: e.currentTarget.value })} /></Field>
         </div>
         <Field label="Description" required><textarea class="input" rows={7} maxLength={5000} value={d.body} onInput={e => setD({ ...d, body: e.currentTarget.value })} /></Field>
         <div class="row" style="justify-content:flex-end">

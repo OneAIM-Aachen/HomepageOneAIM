@@ -12,10 +12,19 @@ import { CompanyInput, companyProblem, PublicationsInput, publicationProblem, Re
 import { DEGREE_OPTIONS, SEMESTER_OPTIONS } from "../../lib/fields";
 import type { FormOptions } from "../../lib/types";
 import { IconFile } from "../ui/Icons";
+import { areaHref } from "../../lib/areas";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function words(s: string) { return s.trim() ? s.trim().split(/\s+/).length : 0; }
+
+/** "github.com/x" → "https://github.com/x" (links typed without https://) */
+function withScheme(v: string): string {
+  const t = v.trim();
+  return t && !/^[a-z][a-z0-9+.-]*:\/\//i.test(t) ? `https://${t}` : t;
+}
+
+const CHECK_FIELDS = "Please check the highlighted fields.";
 
 export function FormRenderer({ fields, preview, onSubmit, submitLabel = "Submit application", options, consent: askConsent = true, initial, locked = [], afterEmail, blockAfterEmail }: {
   fields: FieldT[];
@@ -61,7 +70,16 @@ export function FormRenderer({ fields, preview, onSubmit, submitLabel = "Submit 
     <button type="button" class="link-btn small clear-answer" onClick={() => clear(f.id)}>Clear answer</button>
   );
 
-  const validate = (): boolean => {
+  /** Links get https:// in front when it's missing */
+  const normalized = (a: Record<string, Answer>): Record<string, Answer> => {
+    const n = { ...a };
+    for (const f of fields) {
+      if ((f.kind === "url" || f.kind === "linkedin") && typeof n[f.id] === "string" && n[f.id]) n[f.id] = withScheme(n[f.id] as string);
+    }
+    return n;
+  };
+
+  const validate = (answers: Record<string, Answer>): boolean => {
     const e: Record<string, string> = {};
     for (const f of fields) {
       const v = answers[f.id];
@@ -94,7 +112,7 @@ export function FormRenderer({ fields, preview, onSubmit, submitLabel = "Submit 
     if (preview) return;
     setFormError("");
     const showFirstError = () => {
-      setFormError("Please check the highlighted fields.");
+      setFormError(CHECK_FIELDS);
       // After the error messages are shown: scroll to the uppermost one and put the cursor there
       requestAnimationFrame(() => {
         const err = formRef.current?.querySelector<HTMLElement>(".field__error");
@@ -105,16 +123,18 @@ export function FormRenderer({ fields, preview, onSubmit, submitLabel = "Submit 
         box.querySelector<HTMLElement>("input:not([type=hidden]):not([type=file]), textarea, select, button")?.focus({ preventScroll: true });
       });
     };
-    if (!validate()) { showFirstError(); return; }
+    const final = normalized(answers);
+    setAnswers(final);
+    if (!validate(final)) { showFirstError(); return; }
     // Email domains: does the part after the @ exist and receive email?
     setBusy(true);
     const mailIssues: Record<string, string> = {};
-    for (const f of fields.filter(x => x.kind === "email" && answers[x.id])) {
-      const p = await emailProblem(String(answers[f.id]));
+    for (const f of fields.filter(x => x.kind === "email" && final[x.id])) {
+      const p = await emailProblem(String(final[f.id]));
       if (p) mailIssues[f.id] = p;
     }
     if (Object.keys(mailIssues).length) { setBusy(false); setErrors(mailIssues); showFirstError(); return; }
-    const err = await onSubmit?.(answers, files);
+    const err = await onSubmit?.(final, files);
     if (err) { setFormError(err); setBusy(false); }
   };
 
@@ -238,8 +258,11 @@ export function FormRenderer({ fields, preview, onSubmit, submitLabel = "Submit 
         const type = f.kind === "number" ? "number"
           : f.kind === "url" || f.kind === "linkedin" ? "url" : "text";
         const ph = f.kind === "linkedin" ? "https://linkedin.com/in/…" : f.kind === "url" ? "https://…" : "";
-        return <input class={`input ${invalid}`} type={type as "text"} placeholder={ph} min={type === "number" ? 0 : undefined}
-          value={(v as string) ?? ""} onInput={e => set(f.id, e.currentTarget.value)} />;
+        const link = f.kind === "url" || f.kind === "linkedin";
+        const auto = f.kind === "firstName" ? "given-name" : f.kind === "lastName" ? "family-name" : f.kind === "name" ? "name" : link ? "url" : undefined;
+        return <input class={`input ${invalid}`} type={type as "text"} placeholder={ph} min={type === "number" ? 0 : undefined} autoComplete={auto}
+          value={(v as string) ?? ""} onInput={e => set(f.id, e.currentTarget.value)}
+          onBlur={link ? e => { const x = withScheme(e.currentTarget.value); if (x !== e.currentTarget.value) set(f.id, x); } : undefined} />;
       }
     }
   };
@@ -288,12 +311,13 @@ export function FormRenderer({ fields, preview, onSubmit, submitLabel = "Submit 
               about future programs, events and opportunities. <strong>If I'm accepted</strong>, I get a profile in the OneAIM
               network: other members can then see my name, contact details (email, phone, LinkedIn), studies and work experience,
               but not my application answers or CV. I can ask for my data to be deleted at any time by email to
-              contact@one-aim.org. See our <a href="https://one-aim.org/datenschutz" target="_blank" rel="noopener">privacy policy</a>.<span class="req" style="color:var(--color-accent-pink)">*</span>
+              <span style="white-space:nowrap">contact@one-aim.org</span>. See our <a href={areaHref("site", "/datenschutz")} target="_blank" rel="noopener">privacy policy</a>.<span class="req" style="color:var(--color-accent-pink)">*</span>
             </span>
           </label>
           {errors.__consent && <p class="field__error" style="margin-top:8px">{errors.__consent}</p>}
         </div>}
-        {formError && <p class="field__error" role="alert">{formError}</p>}
+        {/* "Check the highlighted fields" goes away once every highlighted field is fixed */}
+        {formError && (formError !== CHECK_FIELDS || Object.keys(errors).length > 0) && <p class="field__error" role="alert">{formError}</p>}
         {preview
           ? <p class="muted small">Preview: submitting is disabled.</p>
           : <button class="btn btn--gradient btn--lg" type="submit" disabled={busy} style="align-self:flex-start">{busy ? "Submitting…" : `${submitLabel} →`}</button>}

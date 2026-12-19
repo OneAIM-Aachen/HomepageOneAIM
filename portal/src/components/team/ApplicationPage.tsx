@@ -27,6 +27,7 @@ import { exportContacts, exportCsv } from "./exportApplicants";
 import { areaHref, areaUrl } from "../../lib/areas";
 import { CityProgramPartners } from "./WebsitePage";
 import { same } from "../../lib/same";
+import { EmailPreview } from "./EmailPreview";
 
 type Tab = "applicants" | "decisions" | "setup" | "form" | "scorecards" | "emails" | "slots" | "feedback";
 
@@ -99,7 +100,7 @@ function Detail({ acc, id, initialTab, openSub, created }: {
       <ProcessBar app={app} subs={subs} />
       <PublishBar app={app} />
 
-      {created && (
+      {created && !app.published && (
         <div class="card card--tint row">
           <span style="flex:1"><strong>Application created as a draft.</strong> Check dates, form and emails, then publish it under Setup. It goes live on one-aim.org on the opening date.</span>
         </div>
@@ -378,6 +379,10 @@ function ConfirmDecision({ acc, app, subs, decision, onClose, onDone }: {
   const first = people.find(p => p.id === subs[0]!.personId)!;
   const tpl = info.mail ? app.templates[info.mail] : undefined;
   const blocker = decision === "invite" ? inviteBlocker(app) : null;
+  // Email preview: one recipient at a time
+  const [shown, setShown] = useState(0);
+  const sub = subs[shown] ?? subs[0]!;
+  const person = people.find(p => p.id === sub.personId) ?? first;
 
   const [busy, setBusy] = useState(false);
   const run = async () => {
@@ -386,7 +391,8 @@ function ConfirmDecision({ acc, app, subs, decision, onClose, onDone }: {
       const who = `${info.verb}: ${r.changed} applicant${r.changed === 1 ? "" : "s"}`;
       if (!send || !info.mail || r.changed === 0) return who;
       if (r.skipped) return `${who}. Emails not sent yet: ${r.skipped} (Settings → Emails)`;
-      return `${who}, ${r.sent ?? 0} email${r.sent === 1 ? "" : "s"} sent${r.failed ? `, ${r.failed} failed (see Sent emails)` : ""}`;
+      // Counted as queued: the database starts the sender too, so the emails may already be out
+      return `${who}, ${r.changed} email${r.changed === 1 ? "" : "s"} on ${r.changed === 1 ? "its" : "their"} way${r.failed ? `, ${r.failed} failed (see Emails)` : ""}`;
     });
     if (n !== undefined) onDone(); else setBusy(false);
   };
@@ -405,14 +411,9 @@ function ConfirmDecision({ acc, app, subs, decision, onClose, onDone }: {
             <span><strong>Send the “{TEMPLATE_LABEL[info.mail!]}” email</strong> {subs.length > 1 ? `to all ${subs.length}` : ""}<span class="muted small"> · edit the text under the Emails tab</span></span>
           </label>
           {send && (
-            <div class="mail">
-              <div class="mail__head">
-                <span><span class="muted">From:</span> {senderName(app)} &lt;applications@one-aim.org&gt;</span>
-                <span><span class="muted">To:</span> {first.name} &lt;{first.email}&gt;{subs.length > 1 ? ` and ${subs.length - 1} more` : ""}</span>
-                <span><span class="muted">Subject:</span> <strong>{renderTemplate(tpl.subject, app, first, subs[0])}</strong></span>
-              </div>
-              <div class="mail__body">{renderTemplate(tpl.body, app, first, subs[0])}</div>
-            </div>
+            <EmailPreview from={`${senderName(app)} <applications@one-aim.org>`} location={isAllCities(app) ? "" : app.tags.location}
+              to={`${person.name} <${person.email}>`} nav={{ index: shown, count: subs.length, go: setShown }}
+              subject={renderTemplate(tpl.subject, app, person, sub)} body={renderTemplate(tpl.body, app, person, sub)} />
           )}
         </>
       )}
@@ -549,14 +550,25 @@ function Setup({ app, hasSubs }: { app: Application; hasSubs: boolean }) {
     <DateInput value={d.dates[k]} onChange={v => setD(x => ({ ...x, dates: { ...x.dates, [k]: v || undefined } }))} onUnfinished={unfinished.report} />
   );
   const fee = parseFee(d.fee);
-  const feeBad = !!fee.amount && !fee.currency;
+  // No currency needed for an empty fee or 0 ("Free")
+  const paid = Number(fee.amount) > 0;
+  const feeBad = paid && !fee.currency;
   const dateErr = dateProblems(d);
-  const bad = unfinished.any || d.schedule.some(x => Object.keys(programDateProblem(x)).length > 0) || !d.dates.opensAt || !d.dates.deadline || d.dates.deadline < d.dates.opensAt || feeBad || Object.keys(dateErr).length > 0;
+  const problems = [unfinished.any, !d.dates.opensAt, !d.dates.deadline, !!d.dates.deadline && !!d.dates.opensAt && d.dates.deadline < d.dates.opensAt, feeBad].filter(Boolean).length
+    + Object.keys(dateErr).length + d.schedule.reduce((n, x) => n + Object.keys(programDateProblem(x)).length, 0);
+  const bad = problems > 0;
+  const root = useRef<HTMLDivElement>(null);
+  // Scroll to the first highlighted field when Save is blocked
+  const showProblem = () => {
+    const el = root.current?.querySelector<HTMLElement>(".field__error, .input--invalid, [role=alert]");
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    (el?.closest(".field")?.querySelector("input, select, textarea") as HTMLElement | null)?.focus({ preventScroll: true });
+  };
   const [busy, setBusy] = useState(false);
   const save = async () => { setBusy(true); await act(() => saveApplication({ ...d, published: app.published }), "Application saved"); setBusy(false); };
 
   return (
-    <div class="stack" style="gap:20px">
+    <div class="stack" style="gap:20px" ref={root}>
       <section class="card stack">
         <h3>Title & tags</h3>
         <div class="grid-2">
@@ -583,8 +595,8 @@ function Setup({ app, hasSubs }: { app: Application; hasSubs: boolean }) {
       <section class="card stack">
         <div class="stack-s"><h3>Application dates</h3><p class="muted small">Shown on one-aim.org and at the top of the form.</p></div>
         <div class="grid-3">
-          <Field label="Applications open" required>{date("opensAt")}</Field>
-          <Field label="Deadline" required help="Applications close at 23:59 (German time) on this day." helpBelow error={d.dates.deadline && d.dates.opensAt && d.dates.deadline < d.dates.opensAt ? "Deadline is before the opening date." : undefined}>{date("deadline")}</Field>
+          <Field label="Applications open" required error={d.dates.opensAt ? undefined : "Required."}>{date("opensAt")}</Field>
+          <Field label="Deadline" required help="Applications close at 23:59 (German time) on this day." helpBelow error={!d.dates.deadline ? "Required." : d.dates.opensAt && d.dates.deadline < d.dates.opensAt ? "Deadline is before the opening date." : undefined}>{date("deadline")}</Field>
           {d.pipeline !== "instant" && <Field label="Final decision by" required error={dateErr.decisionBy}>{date("decisionBy")}</Field>}
           {d.pipeline === "interview" && <Field label="Interviews from" required error={dateErr.interviewsFrom}>{date("interviewsFrom")}</Field>}
           {d.pipeline === "interview" && <Field label="Interviews to" required error={dateErr.interviewsTo}>{date("interviewsTo")}</Field>}
@@ -602,8 +614,8 @@ function Setup({ app, hasSubs }: { app: Application; hasSubs: boolean }) {
             <input class="input" type="number" min={0} step="0.01" placeholder="e.g. 50" value={fee.amount}
               onInput={e => setD({ ...d, fee: feeValue(e.currentTarget.value, fee.currency) })} />
           </Field>
-          <Field label="Currency" required={!!fee.amount} error={feeBad ? "Please select the currency." : undefined}>
-            <select class={`input ${feeBad ? "input--invalid" : ""}`} value={fee.currency} disabled={!fee.amount}
+          <Field label="Currency" required={paid} error={feeBad ? "Please select the currency." : undefined}>
+            <select class={`input ${feeBad ? "input--invalid" : ""}`} value={fee.currency} disabled={!paid}
               onChange={e => setD({ ...d, fee: feeValue(fee.amount, e.currentTarget.value) })}>
               <option value="">Select currency…</option>
               {CURRENCIES.map(([c, label]) => <option value={c}>{label}</option>)}
@@ -634,6 +646,7 @@ function Setup({ app, hasSubs }: { app: Application; hasSubs: boolean }) {
 
       <div class="bulkbar" style={dirty ? "" : "display:none"}>
         <strong>Unsaved changes</strong>
+        {bad && <button class="btn btn--ghost btn--sm" onClick={showProblem}>{problems === 1 ? "1 field needs attention" : `${problems} fields need attention`}</button>}
         <button class="btn btn--ghost btn--sm" onClick={() => setD(structuredClone(app))}>Discard</button>
         <button class="btn btn--primary btn--sm" disabled={bad || busy} onClick={save}>{busy ? "Saving…" : "Save"}</button>
       </div>
@@ -772,15 +785,9 @@ function Emails({ app }: { app: Application }) {
           </div>
         </div>
         <div class="stack-s">
-          <span class="overline">Preview</span>
-          <div class="mail">
-            <div class="mail__head">
-              <span><span class="muted">From:</span> {senderName(app)} &lt;applications@one-aim.org&gt;</span>
-              <span><span class="muted">To:</span> {sample.name} &lt;alex@example.com&gt;</span>
-              <span><span class="muted">Subject:</span> <strong>{renderTemplate(t[key].subject, app, sample)}</strong></span>
-            </div>
-            <div class="mail__body">{renderTemplate(t[key].body, app, sample)}</div>
-          </div>
+          <EmailPreview from={`${senderName(app)} <applications@one-aim.org>`} to={`${sample.name} <alex@example.com>`}
+            location={isAllCities(app) ? "" : app.tags.location}
+            subject={renderTemplate(t[key].subject, app, sample)} body={renderTemplate(t[key].body, app, sample)} />
           <p class="muted small">Sent automatically: {key === "confirmation" ? "right after an applicant submits." : key === "invite" ? "when you invite someone to an interview." : key === "acceptance" ? "when you accept someone." : "when you reject someone."}</p>
         </div>
       </div>
@@ -1053,6 +1060,12 @@ function StageScores({ app, sub, stage, acc }: { app: Application; sub: Submissi
   const [editing, setEditing] = useState(false);
   const demo = isDemoId(sub.id);
   const avg = applicantScore(app, sub)[stage];
+  const name = useStore(s => s.people.find(p => p.id === sub.personId)?.name ?? "The applicant");
+  // Only a notice: the interview scorecard can still be filled in early
+  const slot = app.slots.find(sl => sl.id === sub.slotId);
+  const early = stage !== "interview" ? undefined
+    : slot ? (slot.start > nowLocal() ? `The interview with ${name} is on ${fmtSlot(slot.start)}. Filling this in before then?` : undefined)
+    : sub.status === "invited" ? `${name} hasn't booked an interview yet.` : undefined;
 
   return (
     <section class="stack-s">
@@ -1060,6 +1073,7 @@ function StageScores({ app, sub, stage, acc }: { app: Application; sub: Submissi
         <h3>{stage === "screening" ? "Screening" : "Interview"} scorecard</h3>
         <span class="small">{sheets.length ? <>Average <strong>{fmtScore(avg)}</strong> / 5 from {sheets.length}</> : <span class="muted">Not rated yet</span>}</span>
       </div>
+      {early && <p class="card card--tint small" role="note" style="padding:10px 14px">{early}</p>}
       {sheets.length > 0 && (
         <div class="table-wrap">
           <table class="table table--compact">
@@ -1283,12 +1297,12 @@ type StepKey = "open" | "screening" | "interviews" | "final" | "finished";
 function processStep(app: Application, subs: Submission[]): { step: StepKey | "upcoming"; text: string } {
   const t = today();
   const n = (st: SubmissionStatus) => subs.filter(x => x.status === st).length;
-  if (!app.published && !subs.length) return { step: "upcoming", text: `Draft: only the team sees it. Publish it under “Setup & dates”; applications then open on ${fmtDate(app.dates.opensAt)}.` };
-  if (t < app.dates.opensAt) return { step: "upcoming", text: `Applications open on ${fmtDate(app.dates.opensAt)}.` };
+  if (!app.published && !subs.length) return { step: "upcoming", text: `Only the team sees it. Publish it under “Setup & dates” once dates, form and emails are ready.` };
+  if (t < app.dates.opensAt) return { step: "upcoming", text: `Opens on ${fmtDate(app.dates.opensAt)}.` };
   if (t <= app.dates.deadline) {
-    return { step: "open", text: `Applications open until ${fmtDate(app.dates.deadline)}, 23:59 · ${subs.length} so far.` };
+    return { step: "open", text: `Until ${fmtDate(app.dates.deadline)}, 23:59 · ${subs.length} so far.` };
   }
-  if (app.pipeline === "instant") return { step: "finished", text: `Registration closed on ${fmtDate(app.dates.deadline)} · ${n("confirmed")} registered.` };
+  if (app.pipeline === "instant") return { step: "finished", text: `Since ${fmtDate(app.dates.deadline)} · ${n("confirmed")} registered.` };
   const fresh = n("new"), invited = n("invited");
   if (fresh) {
     const due = app.pipeline === "interview" ? app.dates.interviewsFrom : app.dates.decisionBy;
@@ -1304,7 +1318,7 @@ function processStep(app: Application, subs: Submission[]): { step: StepKey | "u
     }
     return { step: "final", text: `Interviews done · ${invited} waiting for the final decision${app.dates.decisionBy ? ` · due ${fmtDate(app.dates.decisionBy)}` : ""}.` };
   }
-  return { step: "finished", text: `Process finished · ${n("accepted")} accepted, ${n("rejected")} rejected${n("withdrawn") ? `, ${n("withdrawn")} could not attend` : ""}.` };
+  return { step: "finished", text: `${n("accepted")} accepted, ${n("rejected")} rejected${n("withdrawn") ? `, ${n("withdrawn")} could not attend` : ""}.` };
 }
 
 function ProcessBar({ app, subs }: { app: Application; subs: Submission[] }) {

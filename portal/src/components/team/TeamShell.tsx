@@ -4,7 +4,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { DateInput } from "../ui/DateInput";
 import type { Account } from "../../lib/types";
-import { currentAccount, fixEmailLinkBase, loadAll, logout, startLive, useStore } from "../../lib/store";
+import { clearSnapshot, currentAccount, fixEmailLinkBase, loadAll, logout, restoreSnapshot, startLive, useStore } from "../../lib/store";
 import { demoAvailable, isDemo, setDemo } from "../../lib/demo";
 import { fmtDate, setSimDate, simDate } from "../../lib/fields";
 import { Avatar, ConfirmHost, Modal, Toaster, toast } from "../ui/Ui";
@@ -14,6 +14,7 @@ import {
   IconApps, IconBlueprint, IconChart, IconEuro, IconExternal, IconHome, IconLogout, IconMail, IconMenu, IconGlobe, IconBoard, IconCrm, IconSettings, IconTeam,
 } from "../ui/Icons";
 import { areaHref } from "../../lib/areas";
+import { conversationKey, isNotificationSender } from "../../lib/mail";
 
 export type NavKey = "overview" | "applications" | "blueprints" | "crm" | "board" | "website" | "insights" | "outbox" | "finance" | "team" | "settings";
 
@@ -48,8 +49,9 @@ export function TeamShell({ active, children }: { active: NavKey; children: (acc
     return () => { window.removeEventListener("offline", down); window.removeEventListener("online", up); };
   }, []);
   const newCount = useStore(s => s.submissions.filter(x => x.status === "new").length);
-  // Unread conversations (one per person or sender), the same count as the "Unread" filter under Emails
-  const unreadMail = useStore(s => new Set(s.inbox.filter(m => !m.readAt).map(m => m.personId ? `p:${m.personId}` : `e:${(m.fromEmail ?? "").toLowerCase()}`)).size);
+  // Unread conversations (one per address, notifications left out), the same count as the "Unread" filter under Emails
+  const unreadMail = useStore(s => new Set(s.inbox.filter(m => !m.readAt && (m.personId || !isNotificationSender(m.fromEmail)))
+    .map(m => conversationKey(m.fromEmail ?? s.people.find(p => p.id === m.personId)?.email ?? ""))).size);
   const pendingPosts = useStore(s => s.posts.filter(p => p.status === "pending").length);
   const me = useStore(s => s.team.find(m => m.id === acc?.memberId));
 
@@ -57,7 +59,15 @@ export function TeamShell({ active, children }: { active: NavKey; children: (acc
     (async () => {
       const a = await currentAccount();
       if (!a) {
+        clearSnapshot();
         window.location.replace(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
+        return;
+      }
+      // The data the previous page loaded shows at once; the fresh data follows in the background
+      if (restoreSnapshot(a.id)) {
+        setAcc(a);
+        startLive();
+        loadAll().catch(() => toast("Could not refresh the data. Please reload the page."));
         return;
       }
       try {

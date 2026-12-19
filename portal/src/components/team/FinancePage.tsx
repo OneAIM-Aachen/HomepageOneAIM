@@ -92,7 +92,7 @@ function approversOf(team: TeamMember[], departments: { id: string; name: string
     && (m.role === "president" || m.role === "co_president" || (m.role === "lead" && m.departmentId && finance.has(m.departmentId))));
 }
 
-const eur = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" });
+const eur = new Intl.NumberFormat("en-GB", { style: "currency", currency: "EUR" });
 const money = (n: number) => eur.format(n);
 const maskIban = (iban: string) => `${iban.slice(0, 4)} •••• •••• ${iban.replace(/\s/g, "").slice(-4)}`;
 let seq = 100;
@@ -105,7 +105,7 @@ function initialData(me: string): { claims: Claim[]; txs: Tx[] } {
     { id: "c1", who: me, city: "Aachen", amount: 48.6, date: "2026-11-06", what: "Pizza for the interview day", project: "AIM Connect Aachen – SS 27", category: "Food & drinks", receipt: { name: "pizza-hut-receipt.jpg" }, status: "paid", iban: "DE89370400440532013000", submittedAt: "2026-11-06", paidAt: "2026-11-09" },
     { id: "c2", who: me, city: "Aachen", amount: 23.9, date: "2026-11-11", what: "Name badges and markers", project: "General", category: "Printing & marketing", receipt: { name: "staples-2026-11-11.pdf" }, status: "submitted", iban: "DE89370400440532013000", submittedAt: "2026-11-11" },
     { id: "c3", who: "Eric Hölpes", city: "Aachen", amount: 112.4, date: "2026-11-08", what: "Train tickets Aachen–Cologne, company visit (2 people)", project: "AIM Connect Aachen – SS 27", category: "Travel", receipt: { name: "db-ticket.pdf" }, status: "submitted", iban: "DE12500105170648489890", submittedAt: "2026-11-10" },
-    { id: "c4", who: "Maren Raab", city: "Munich", amount: 35.0, date: "2026-11-02", what: "Coffee and snacks, info evening", project: "General", category: "Food & drinks", receipt: { name: "IMG_2231.jpg" }, status: "question", note: "The receipt shows 53,00 € – which is right?", iban: "DE02120300000000202051", submittedAt: "2026-11-03" },
+    { id: "c4", who: "Maren Raab", city: "Munich", amount: 35.0, date: "2026-11-02", what: "Coffee and snacks, info evening", project: "General", category: "Food & drinks", receipt: { name: "IMG_2231.jpg" }, status: "question", note: "The receipt shows €53.00 – which is right?", iban: "DE02120300000000202051", submittedAt: "2026-11-03" },
     { id: "c5", who: "Nick Breit", city: "Munich", amount: 19.99, date: "2026-10-28", what: "Canva Pro, 1 month", project: "General", category: "Software & tools", receipt: { name: "canva-invoice-oct.pdf" }, status: "approved", iban: "DE02100500000054540402", submittedAt: "2026-10-29" },
     { id: "c6", who: "Paul Rössler", city: "Frankfurt", amount: 64.2, date: "2026-11-05", what: "Drinks for the kick-off", project: "AIM Connect Frankfurt – SS 28", category: "Food & drinks", receipt: { name: "rewe-bon.jpg" }, status: "approved", iban: "DE02300209000106531065", submittedAt: "2026-11-06" },
   ];
@@ -237,7 +237,7 @@ function Finance({ acc }: { acc: Account }) {
       <div class="demo-banner" role="status">
         {isDemo()
           ? <><strong>Mockup with made-up data.</strong> Click through freely: nothing is saved, no emails are sent and no money is moved. Reloading the page resets it.</>
-          : <><strong>Real data.</strong> Claims and their receipts are saved, and the bank account is real once connected. Receipts and categories for bank transactions come next. Switch on “Demo data” in the sidebar to see the full mockup.</>}
+          : <><strong>Real data.</strong> Claims and their receipts are saved, and the bank account is real once connected.</>}
       </div>
       <div class="city-switch-row">
         <div class="city-switch" role="group" aria-label="City">
@@ -403,7 +403,7 @@ function NewClaim({ me, memberId, city, onClose, onSubmit }: { me: string; membe
   const value = /^-?\d+([.,]\d{1,2})?$/.test(typed) ? Number(typed.replace(",", ".")) : NaN;
   const amountProblem = !typed ? undefined
     : Number.isNaN(value) ? "Please enter the amount like 23,90 or 1200,00."
-    : value <= 0 ? "You can't submit a claim for 0 € or less. Please enter the amount on the receipt." : undefined;
+    : value <= 0 ? "You can't submit a claim for €0 or less. Please enter the amount on the receipt." : undefined;
   const [amountLeft, setAmountLeft] = useState(false); // not while "0,50" is being typed
   const missing = [!receipt && "receipt", !(value > 0) && (typed ? "a valid amount" : "amount"), !date && "date", !what.trim() && "what it was for", !ibanOk && "bank account"].filter((x): x is string => !!x);
   const valid = missing.length === 0;
@@ -448,7 +448,7 @@ function NewClaim({ me, memberId, city, onClose, onSubmit }: { me: string; membe
             : <><IconPlus width={28} /><strong>Photo or PDF of the receipt</strong><span class="muted small">On the phone this opens the camera</span></>}
         </label>
         <div class="stack-s">
-          <Field label="Amount (€)" required error={amountLeft ? amountProblem : undefined}><input class={`input ${amountLeft && amountProblem ? "input--invalid" : ""}`} inputMode="decimal" placeholder="23,90" value={amount}
+          <Field label="Amount (€)" required error={amountLeft ? amountProblem : undefined}><input class={`input ${amountLeft && amountProblem ? "input--invalid" : ""}`} inputMode="decimal" placeholder="23.90" value={amount}
             onInput={e => setAmount(e.currentTarget.value)} onFocus={() => setAmountLeft(false)} onBlur={() => setAmountLeft(true)} /></Field>
           <Field label="Paid on" required><DateInput value={date} onChange={setDate} /></Field>
           <Field label="What was it for?" required><input class="input" placeholder="e.g. Pizza for the interview day" value={what} onInput={e => setWhat(e.currentTarget.value)} /></Field>
@@ -1001,7 +1001,7 @@ function Overview({ city, year, txs, balanceNow }: { city: string; year: string;
               </div>
               <span class="small muted">{monthName(p.m)}</span>
               <span class="small" style={`font-weight:700;color:${p.inn - p.out >= 0 ? "#1A7F4B" : "var(--color-text-heading)"}`}>
-                {p.future ? "–" : `${p.inn - p.out >= 0 ? "+" : "−"}${Math.round(Math.abs(p.inn - p.out))} €`}</span>
+                {p.future ? "–" : `${p.inn - p.out >= 0 ? "+" : "−"}€${Math.round(Math.abs(p.inn - p.out))}`}</span>
             </div>
           ))}
         </div>

@@ -111,6 +111,15 @@ export function joinPhone(country: CountryCode, national: string): string {
   return p ? p.formatInternational() : `+${getCountryCallingCode(country)} ${n}`;
 }
 
+/** A stored number for display: German mobile numbers as "+49 151 12345678" (the library writes "+49 1511 2345678"),
+ *  others in the library's international grouping; unknown formats keep their text */
+export function formatPhone(value: string | undefined): string | undefined {
+  const p = value?.trim() ? parsePhoneNumberFromString(value.trim()) : undefined;
+  if (!p?.isValid()) return value;
+  const nsn = p.nationalNumber;
+  return p.country === "DE" && /^1[5-7]/.test(nsn) ? `+49 ${nsn.slice(0, 3)} ${nsn.slice(3)}` : p.formatInternational();
+}
+
 /** Error text for a phone number, or null when it's valid (or empty) */
 export function phoneProblem(country: CountryCode, national: string): string | null {
   const n = national.trim();

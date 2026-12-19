@@ -12,7 +12,7 @@ export interface OneAimEvent {
   date: string;
   /** ISO YYYY-MM-DD – end for multi-day events */
   endDate?: string;
-  /** Free-form date display, e.g. "Oct 2023 to Feb 2024" (overrides date/endDate) */
+  /** Free-form date display, e.g. "Oct 2023 – Feb 2024" (overrides date/endDate) */
   dateLabel?: string;
   /** "18:00", German time */
   startTime?: string;
@@ -51,20 +51,20 @@ function todayBerlin(): number {
 const dayMonthYear = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 const dayOnly      = new Intl.DateTimeFormat("en-GB", { day: "2-digit" });
 
-/** Date display: "28 Feb 2025", "21 to 24 Nov 2024" or dateLabel. */
+/** Date display: "28 Feb 2025", "21–24 Nov 2024" or dateLabel (its " to " shown as a dash too). */
 export function getEventDateLabel(e: OneAimEvent): string {
-  if (e.dateLabel) return e.dateLabel;
+  if (e.dateLabel) return e.dateLabel.replace(/\s+to\s+/gi, " – ");
   if (!e.endDate) return dayMonthYear.format(new Date(e.date));
   const a = new Date(e.date), b = new Date(e.endDate);
   const sameMonth = a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear();
   return sameMonth
-    ? `${dayOnly.format(a)} to ${dayMonthYear.format(b)}`
-    : `${dayMonthYear.format(a)} to ${dayMonthYear.format(b)}`;
+    ? `${dayOnly.format(a)}–${dayMonthYear.format(b)}`
+    : `${dayMonthYear.format(a)} – ${dayMonthYear.format(b)}`;
 }
 
-/** With the time: "14 Jan 2027, 18:00 to 20:00" */
+/** With the time: "14 Jan 2027, 18:00–20:00" */
 export const getEventWhen = (e: OneAimEvent): string =>
-  getEventDateLabel(e) + (e.startTime ? `, ${e.startTime}${e.endTime ? ` to ${e.endTime}` : ""}` : "");
+  getEventDateLabel(e) + (e.startTime ? `, ${e.startTime}${e.endTime ? `–${e.endTime}` : ""}` : "");
 
 export const getEventCity = (e: OneAimEvent): string => (e.city ? cityData[e.city].displayName : e.online ? "Online" : "All cities");
 

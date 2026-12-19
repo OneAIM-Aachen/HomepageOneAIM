@@ -5,7 +5,7 @@ import { useState } from "preact/hooks";
 import type { Account, Department, TeamMember, TeamRole } from "../../lib/types";
 import { addDepartment, inviteMember, removeDepartment, renameDepartment, useStore } from "../../lib/store";
 import { isDemoId } from "../../lib/demo";
-import { fmtDate } from "../../lib/fields";
+import { appTitle, fmtDate } from "../../lib/fields";
 import { TeamShell, PageHead } from "./TeamShell";
 import { fmtMonth, MemberDrawer, roleLabel, RoleFields, subtitle } from "./MemberDrawer";
 import { act, Avatar, confirmDialog, Field, Modal, useParam } from "../ui/Ui";
@@ -215,15 +215,29 @@ function InviteModal({ acc, city: preset, onClose, onDone }: { acc: Account; cit
   // Imported profiles without login: invite them from their profile instead of creating a second one
   const same = (a: string, b: string) => a.trim().replace(/\s+/g, " ").toLowerCase() === b.trim().replace(/\s+/g, " ").toLowerCase();
   const existing = useStore(x => x.team.find(m => !m.email && m.status === "active" && d.firstName.trim() && same(m.name, `${d.firstName} ${d.lastName}`)));
-  const valid = d.firstName.trim() && d.lastName.trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email.trim()) && d.city;
+  const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email.trim());
+  // The email is already in the network under another name: offer to invite that person
+  // as they are (nobody is renamed or merged silently; the name can be edited later).
+  const known = useStore(x => {
+    const p = emailOk ? x.people.find(p => p.email.toLowerCase() === d.email.trim().toLowerCase()) : undefined;
+    if (!p || same(p.name, `${d.firstName} ${d.lastName}`) || x.team.some(m => m.email?.toLowerCase() === p.email.toLowerCase())) return undefined;
+    const last = x.submissions.filter(s => s.personId === p.id).sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))
+      .map(s => ({ s, app: x.applications.find(a => a.id === s.applicationId) })).find(e => e.app);
+    const context = last
+      ? `${last.s.status === "accepted" || last.s.status === "confirmed" ? "participant" : "applicant"} ${appTitle(last.app!)}`
+      : "in the network";
+    const parts = p.name.trim().split(/\s+/);
+    return { name: p.name, context, firstName: p.firstName || parts.slice(0, -1).join(" ") || p.name, lastName: p.lastName || (parts.length > 1 ? parts.at(-1)! : "") };
+  });
+  const valid = d.firstName.trim() && d.lastName.trim() && emailOk && d.city && !known;
 
-  const submit = async (e: Event) => {
-    e.preventDefault();
+  const invite = async (input: typeof d) => {
     setBusy(true);
-    const r = await act(() => inviteMember(d), x => (x.mailError ? `Account created, but the email failed: ${x.mailError}. Use “Send invitation again”.` : `Invitation sent to ${d.email.trim()}`));
+    const r = await act(() => inviteMember(input), x => (x.mailError ? `Account created, but the email failed: ${x.mailError}. Use “Send invitation again”.` : `Invitation sent to ${input.email.trim()}`));
     setBusy(false);
     if (r) onDone(r.id);
   };
+  const submit = (e: Event) => { e.preventDefault(); if (valid) invite(d); };
 
   return (
     <Modal title="Invite a team member" onClose={onClose} wide>
@@ -245,6 +259,13 @@ function InviteModal({ acc, city: preset, onClose, onDone }: { acc: Account; cit
           <Field label="Position" help="Optional, replaces the role label. Leads show as “Team Lead | Department”."><input class="input" value={d.position} onInput={e => setD({ ...d, position: e.currentTarget.value })} /></Field>
         </div>
         <RoleFields city={d.city} role={d.role} departmentId={d.departmentId} onChange={p => setD({ ...d, ...p })} />
+        {known && (
+          <div class="demo-banner" role="status">
+            <span>This email already belongs to <strong>{known.name}</strong> ({known.context}).</span>
+            <button type="button" class="btn btn--secondary btn--sm" disabled={busy || !d.city}
+              onClick={() => invite({ ...d, firstName: known.firstName, lastName: known.lastName })}>Add {known.name} to the team</button>
+          </div>
+        )}
         {existing && (
           <div class="demo-banner" role="status">
             <span><strong>{existing.name}</strong> already has a profile in {existing.city} without a login. Add the email there instead, so there's no second profile.</span>

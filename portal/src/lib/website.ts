@@ -16,6 +16,8 @@ export interface PublicationRow extends Entry {
 export interface EventRow extends Entry {
   title: string; date: string; end_date: string | null; date_label: string | null; start_time: string | null; end_time: string | null; city: string | null; online: boolean; venue: string | null;
   text: string | null; image_url: string | null; image_alt: string | null; register_url: string | null; signup: boolean;
+  /** When the "New event" email went to the city's subscribers (null = not yet) */
+  announced_at?: string | null;
 }
 export interface PartnerRow extends Entry {
   name: string; type: "partner" | "sponsor"; on_landing: boolean; logo_url: string | null; website: string | null; sort_order: number;
@@ -96,6 +98,7 @@ export async function saveEntry<T extends Table>(table: T, draft: Draft<T>, take
   }
   if (id) {
     delete row.sort_order;
+    delete row.announced_at;   // set by the database when the "New event" email goes out; never overwrite it
     check(await supabase.from(table).update(row).eq("id", id));
     return id;
   }
@@ -116,6 +119,11 @@ export async function deleteEntry(table: Table, id: string) {
 /** Place in the partner list, 1 = first */
 export async function movePartner(id: string, position: number, list: "website" | "batch" = "website") {
   check(await supabase.rpc(`move_${list}_partner`, { p_id: id, p_position: position }));
+}
+
+/** How many people get the "New event" email for an event in this city (null = all cities) */
+export async function cityListCount(city: string | null): Promise<number> {
+  return (check(await supabase.rpc("city_list_count", { p_location: city })) as number | null) ?? 0;
 }
 
 /** Takes someone off the list of an event (no email is sent) */

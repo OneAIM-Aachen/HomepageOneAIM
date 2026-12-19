@@ -4,6 +4,7 @@ import type { Answer, Application, CompanyEntry, Field, FileRef, Publication, Re
 import { companyPeriod, researchGroupText } from "../apply/CompanyInput";
 import { fmtDate, NO_COMPANY, webUrl } from "../../lib/fields";
 import { act } from "../ui/Ui";
+import { formatPhone } from "../../lib/contact";
 import { openFile as openStored } from "../../lib/store";
 import { IconDownload, IconFile } from "../ui/Icons";
 
@@ -69,6 +70,7 @@ export function FieldAnswers({ fields, answers, at }: { fields: Field[]; answers
                 ? <FileCard file={v} sub={`uploaded ${fmtDate(at)}`} />
                 : (f.kind === "url" || f.kind === "linkedin") && webUrl(String(v)) ? <a href={webUrl(String(v))} target="_blank" rel="noopener noreferrer">{String(v)}</a>
                 : f.kind === "email" && v ? <a href={`mailto:${v}`}>{String(v)}</a>
+                : f.kind === "phone" && typeof v === "string" ? formatPhone(v)
                 : answerText(v)}
             </dd>
           </div>

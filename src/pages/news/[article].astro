@@ -97,6 +97,11 @@ const dateFmt = new Intl.DateTimeFormat("en-GB", {
     color:       var(--color-brand-blue);
   }
 
+  /* Phones: at least 44 px tap height */
+  @media (max-width: 560px) {
+    .article__back { display: inline-flex; align-items: center; min-height: 44px; }
+  }
+
   .article__head {
     display:        flex;
     flex-direction: column;
