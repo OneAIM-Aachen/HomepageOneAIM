@@ -7,6 +7,7 @@ import type { ComponentChildren } from "preact";
 import type { ProgramDate } from "../../lib/types";
 import { TeamShell, PageHead } from "./TeamShell";
 import { TextEditor } from "./TextEditor";
+import { EmailPreview } from "./EmailPreview";
 import { richText } from "../../../../src/lib/richText";
 import { act, confirmDialog, Field, leaveGuarded, Modal, toast, useLeaveGuard } from "../ui/Ui";
 import { IconExternal, IconPlus } from "../ui/Icons";
@@ -14,7 +15,7 @@ import { areaHref } from "../../lib/areas";
 import { fmtDate, formatFee, parseFee } from "../../lib/fields";
 import { IMAGE_ACCEPT, imageStatus, imageUrl, moveImages, removeOldImage, uploadImage } from "../../lib/images";
 import {
-  cityListCount, deleteEntry, loadWebsite, movePartner, PARTNER_CATEGORIES, removeSignup, saveEntry, setPublished, type PartnerCategory,
+  cityListCount, deleteEntry, loadWebsite, movePartner, PARTNER_CATEGORIES, previewEventConfirmation, removeSignup, saveEntry, setPublished, type PartnerCategory,
   type BatchPartnerRow, type Draft, type EventRow, type EventSignup, type NewsRow, type PartnerRow, type PublicationRow, type Table, type WebsiteData,
 } from "../../lib/website";
 
@@ -438,8 +439,8 @@ function PublicationForm(p: FormProps<PublicationRow>) {
 
 function EventForm(p: FormProps<EventRow>) {
   const e = useEntry("website_events", p, {
-    title: "", date: "", end_date: null, date_label: null, start_time: null, end_time: null, city: null, online: false, venue: null, text: null,
-    image_url: null, image_alt: null, register_url: null, signup: true,
+    title: "", date: "", end_date: null, date_label: null, start_time: null, end_time: null, city: null, format: "in_person", venue: null, text: null,
+    image_url: null, image_alt: null, register_url: null, signup: true, meeting_url: null, confirm_subject: null, confirm_body: null,
   }, {
     image: "image_url", folder: d => `events/${d.date.slice(0, 4)}`, name: d => d.title,
     // On its first publication, an upcoming event is emailed to the city's subscribers (send_city_updates, every 5 minutes)
@@ -465,7 +466,9 @@ function EventForm(p: FormProps<EventRow>) {
   const unfinished = useUnfinished();
   const endBad = !!d.end_date && d.end_date < d.date;
   const timeBad = !!d.end_time && (!d.start_time ? "Enter the start too" : (!d.end_date || d.end_date === d.date) && d.end_time <= d.start_time && "Before the start");
-  const missing = [d.title.trim().length < 3 && "title", !d.date && "date", !cityChosen && "city", endBad && "a valid end date", timeBad && "a valid time", unfinished.any && "a complete date or time", register && "a valid link"].filter((x): x is string => !!x);
+  const remote = d.format !== "in_person";
+  const meetingBad = remote && d.meeting_url?.trim() ? (/^https:\/\/\S+$/.test(d.meeting_url.trim()) ? undefined : "Please enter a full link starting with https://") : undefined;
+  const missing = [d.title.trim().length < 3 && "title", !d.date && "date", !cityChosen && "city", endBad && "a valid end date", timeBad && "a valid time", unfinished.any && "a complete date or time", register && "a valid link", meetingBad && "a valid meeting link"].filter((x): x is string => !!x);
   return (
     <Frame e={e} row={p.row} tab="website_events" missing={missing}>
       <section class="card stack">
@@ -486,12 +489,21 @@ function EventForm(p: FormProps<EventRow>) {
           <Field label="Starts at"><DateInput kind="time" value={d.start_time?.slice(0, 5)} onChange={v => set({ start_time: v || null })} onUnfinished={unfinished.report} /></Field>
           <Field label="Ends at" error={timeBad || undefined}><DateInput kind="time" value={d.end_time?.slice(0, 5)} onChange={v => set({ end_time: v || null })} onUnfinished={unfinished.report} /></Field>
           <div class="field">
-            <span class="field__label">Online</span>
-            <label class="check"><input type="checkbox" checked={d.online} onChange={x => set({ online: x.currentTarget.checked })} />Takes place online</label>
+            <span class="field__label">Format</span>
+            <div class="row" style="gap:6px" role="group" aria-label="Format">
+              {([["in_person", "In person"], ["online", "Online"], ["hybrid", "Hybrid"]] as const).map(([k, l]) => (
+                <button type="button" aria-pressed={d.format === k} class={`chip-btn ${d.format === k ? "is-active" : ""}`} onClick={() => set({ format: k })}>{l}</button>
+              ))}
+            </div>
           </div>
         </div>
+        {remote && (
+          <Field label="Meeting link" error={meetingBad} help="Zoom, Google Meet, Teams… Only sent in the confirmation email to people who sign up on our website, never shown on the website." helpBelow>
+            <input class="input" type="url" placeholder="https://zoom.us/j/…" value={d.meeting_url ?? ""} onInput={x => set({ meeting_url: x.currentTarget.value })} />
+          </Field>
+        )}
         <div class="grid-2">
-          <Field label="Place"><input class="input" maxLength={160} placeholder={d.online ? "e.g. Zoom" : "e.g. LMU Klinikum, Großhadern"} value={d.venue ?? ""} onInput={x => set({ venue: x.currentTarget.value })} /></Field>
+          <Field label={d.format === "hybrid" ? "Place (on site)" : "Place"}><input class="input" maxLength={160} placeholder={d.format === "online" ? "e.g. Zoom" : "e.g. LMU Klinikum, Großhadern"} value={d.venue ?? ""} onInput={x => set({ venue: x.currentTarget.value })} /></Field>
           <Field label="Show this text instead of the date" help="Optional, for events without one fixed day." helpBelow><input class="input" maxLength={60} placeholder="e.g. Oct 2026 to Feb 2027" value={d.date_label ?? ""} onInput={x => set({ date_label: x.currentTarget.value })} /></Field>
         </div>
         <Field label="Description" help="One or two sentences: what it is about, who speaks."><textarea class="input" rows={3} maxLength={600} value={d.text ?? ""} onInput={x => set({ text: x.currentTarget.value })} /></Field>
@@ -509,12 +521,72 @@ function EventForm(p: FormProps<EventRow>) {
         </div>
         {how === "link" && <Field label="Link" required error={register}><input class="input" type="url" placeholder="https://…" value={d.register_url ?? ""} onInput={x => set({ register_url: x.currentTarget.value })} /></Field>}
       </section>
+      {how === "site" && <ConfirmationEmail d={d} set={set} />}
       {p.row && (how === "site" || signups.length > 0) && <Signups list={signups} slug={p.row.slug} reload={p.reload} />}
       <section class="card stack">
         <ImageField label="Photo" help="Shown on the event, and afterwards under “Past events”. Landscape works best." url={d.image_url} file={e.file} onFile={e.setFile} onRemove={() => set({ image_url: null })} />
         <Field label="What is on the photo?" help="Read aloud to people who can't see it."><input class="input" maxLength={300} value={d.image_alt ?? ""} onInput={x => set({ image_alt: x.currentTarget.value })} /></Field>
       </section>
     </Frame>
+  );
+}
+
+const CONFIRM_PLACEHOLDERS = ["{first_name}", "{event}", "{when}", "{where}", "{meeting_link}", "{cancel_link}"];
+const CONFIRM_START = `Hi {first_name},
+
+you're signed up for "{event}".
+
+When: {when}
+Where: {where}
+
+Join online here:
+{meeting_link}
+
+Can't make it? Please cancel here:
+{cancel_link}
+
+See you there!
+Your OneAIM team`;
+
+/** The email people get right after signing up on the website (edited per event) */
+function ConfirmationEmail({ d, set }: { d: Draft<"website_events">; set: (x: Partial<Draft<"website_events">>) => void }) {
+  const [pv, setPv] = useState<{ subject: string; body: string } | null>(null);
+  const area = useRef<HTMLTextAreaElement>(null);
+  // Preview from the database (same function as the real email), shortly after typing stops
+  useEffect(() => {
+    const t = setTimeout(() => { previewEventConfirmation(d as unknown as Record<string, unknown>).then(setPv).catch(() => setPv(null)); }, 400);
+    return () => clearTimeout(t);
+  }, [d.title, d.date, d.end_date, d.date_label, d.start_time, d.end_time, d.city, d.venue, d.text, d.format, d.meeting_url, d.confirm_subject, d.confirm_body]);
+  const insert = (ph: string) => {
+    const el = area.current, cur = d.confirm_body ?? "";
+    const at = el ? el.selectionStart : cur.length;
+    set({ confirm_body: cur.slice(0, at) + ph + cur.slice(el ? el.selectionEnd : at) });
+  };
+  return (
+    <section class="card stack">
+      <div class="stack-s">
+        <h3>Confirmation email</h3>
+        <p class="muted small">Sent right after someone signs up on the website, with a calendar file. Leave the message empty for the standard email. The cancel link{d.format !== "in_person" ? " and the meeting link are" : " is"} always added if your text leaves {d.format !== "in_person" ? "them" : "it"} out.</p>
+      </div>
+      <div class="grid-2" style="align-items:start">
+        <div class="stack-s">
+          <Field label="Subject"><input class="input" maxLength={200} placeholder="You're in: {event}" value={d.confirm_subject ?? ""} onInput={x => set({ confirm_subject: x.currentTarget.value || null })} /></Field>
+          <Field label="Message">
+            <textarea ref={area} class="input" style="min-height:260px" maxLength={5000} placeholder="Standard email (see the preview)" value={d.confirm_body ?? ""} onInput={x => set({ confirm_body: x.currentTarget.value || null })} />
+          </Field>
+          <div class="row" style="gap:6px">
+            {!d.confirm_body && <button type="button" class="btn btn--ghost btn--sm" onClick={() => set({ confirm_body: CONFIRM_START })}>Start from the standard text</button>}
+            {CONFIRM_PLACEHOLDERS.filter(x => x !== "{meeting_link}" || d.format !== "in_person").map(x => (
+              <button type="button" class="chip chip--outline mono" style="cursor:pointer" onClick={() => insert(x)}>{x}</button>
+            ))}
+          </div>
+        </div>
+        <div class="stack-s">
+          {pv ? <EmailPreview from="OneAIM <applications@one-aim.org>" to="Alex Example" subject={pv.subject} body={pv.body} />
+            : <p class="muted small">The preview appears once the event has a title and date.</p>}
+        </div>
+      </div>
+    </section>
   );
 }
 

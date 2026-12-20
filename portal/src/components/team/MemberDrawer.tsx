@@ -4,7 +4,7 @@
 import { useState } from "preact/hooks";
 import { DateInput, useUnfinished } from "../ui/DateInput";
 import type { Account, Department, RoleEntry, TeamMember, TeamRole } from "../../lib/types";
-import { activateMember, changePersonEmail, checkinNow, formOptionsFromState, removeMember, cityKey, removeRoleEntry, resendInvite, saveRoleEntry, setMemberStatus, ROLE_LABEL, updateMember, updatePersonDetails, useStore } from "../../lib/store";
+import { activateMember, changePersonEmail, checkinNow, formOptionsFromState, cityKey, removeRoleEntry, resendInvite, saveRoleEntry, setMemberStatus, ROLE_LABEL, updateMember, updatePersonDetails, useStore } from "../../lib/store";
 import { IMAGE_ACCEPT, removeOldImage, uploadImage } from "../../lib/images";
 import { isDemoId } from "../../lib/demo";
 import { DEGREE_OPTIONS, fmtDate, SEMESTER_OPTIONS } from "../../lib/fields";
@@ -97,14 +97,6 @@ export function MemberDrawer({ member: m, acc, onClose }: { member: TeamMember; 
     }, "Photo updated");
   };
 
-  const remove = async () => {
-    if (await confirmDialog({
-      title: `Remove ${m.name} from the team?`, danger: true, confirmLabel: "Remove from team",
-      message: `Their login is deleted and they disappear from the organigram. They stay in the network with their applications.`,
-    })) {
-      if (await act(() => removeMember(m.id), `${m.name} was removed from the team`) !== undefined) onClose();
-    }
-  };
 
   return (
     <Drawer onClose={() => leaveGuarded(onClose)}
@@ -121,7 +113,6 @@ export function MemberDrawer({ member: m, acc, onClose }: { member: TeamMember; 
             <button class="btn btn--primary btn--sm" disabled={!dirty} onClick={save}>Save profile</button>
             {person && <a class="btn btn--secondary btn--sm" href={`/crm?p=${person.id}`}>CRM profile{apps ? ` (${apps} application${apps > 1 ? "s" : ""})` : ""}</a>}
             <span class="spacer" />
-            {!isMe && <button class="btn btn--ghost btn--sm" style="color:var(--p-red)" onClick={remove}><IconTrash width={16} />Remove</button>}
           </>}>
 
       <section class="stack-s">
@@ -282,7 +273,7 @@ function StatusSection({ m }: { m: TeamMember }) {
         <button class="btn btn--ghost btn--sm" onClick={async () => {
           if (await confirmDialog({
             title: `Move ${m.name} to the alumni?`, confirmLabel: "Move to alumni",
-            message: "They leave the organigram and can no longer sign in to the portal. Their profile, positions and network entry stay.",
+            message: "They leave the organigram and can no longer sign in to the team portal. Their login, profile, positions and network access stay.",
           })) act(() => setMemberStatus(m.id, "alumni"), `${m.name} moved to the alumni`);
         }}>Move to alumni</button>
       </div>

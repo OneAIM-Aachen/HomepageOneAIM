@@ -26,6 +26,9 @@ export interface NetworkProfile {
   photo?: string;
   email?: string;
   phone?: string;
+  /** Own profile: whether email / phone are shown to other network members (team always sees them) */
+  showEmail?: boolean;
+  showPhone?: boolean;
   linkedin?: string;
   universities: string[];
   studyPrograms: string[];

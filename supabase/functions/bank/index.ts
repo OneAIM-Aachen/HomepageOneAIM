@@ -10,13 +10,14 @@
 // • callback {code?, state, error?}              (finance of that city) after the bank
 //   redirected back to the team area's /bank-callback: creates the session, first sync
 // • disconnect {location_id}                     (finance of that city)
-// • sync_all                                     (public, pg_cron 4× a day) skips
+// • sync_all                                     (timer job with its key, or team; 4× a day) skips
 //   connections synced within the last 5 hours (banks allow ~4 fetches a day)
 //
 // "Finance" = presidents, co-presidents and the lead of the Finance & Legal
 // department (SQL function is_finance).
 
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
+import { cronOrTeam } from "../_shared/access.ts";
 import { signJwt } from "./jwt.ts";
 
 const API = "https://api.enablebanking.com";
@@ -127,6 +128,7 @@ Deno.serve(async req => {
   try {
     // ── Public (pg_cron): sync every active connection that is due
     if (action === "sync_all") {
+      if (!(await cronOrTeam(req, db))) return json({ error: "not_allowed" }, 403);
       const { data: conns } = await db.from("bank_connections").select("*").eq("status", "active");
       const due = (conns ?? []).filter(c => !c.last_sync_at || Date.now() - Date.parse(c.last_sync_at) > MIN_SYNC_GAP_MS);
       if (!due.length) return json({ synced: 0 });

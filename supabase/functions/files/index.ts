@@ -76,9 +76,10 @@ class R2 {
     return c.account_id && c.access_key_id && c.secret_access_key && c.bucket ? new R2(c) : null;
   }
   private url(key: string) { return `${this.base}/${key.split("/").map(encodeURIComponent).join("/")}`; }
-  /** Signed link for the browser (PUT upload or GET download) */
-  async signed(method: "PUT" | "GET", key: string, seconds: number): Promise<string> {
-    const req = await this.aws.sign(new Request(`${this.url(key)}?X-Amz-Expires=${seconds}`, { method }), { aws: { signQuery: true } });
+  /** Signed link for the browser (PUT upload or GET download). An upload link only accepts exactly the declared type and size. */
+  async signed(method: "PUT" | "GET", key: string, seconds: number, upload?: { type: string; size: number }): Promise<string> {
+    const headers = upload ? { "Content-Type": upload.type, "Content-Length": String(upload.size) } : undefined;
+    const req = await this.aws.sign(new Request(`${this.url(key)}?X-Amz-Expires=${seconds}`, { method, headers }), { aws: { signQuery: true, allHeaders: !!upload } });
     return req.url;
   }
   async put(key: string, body: Blob, type: string) {
@@ -103,6 +104,14 @@ class R2 {
 }
 
 const keyOf = (path: string) => path.replace(/^r2:/, "");
+/** A stored file's path as the database knows it ("r2:<folder>/…/<file>"); null for anything that could leave its folder (../, //, %, \\, control characters) */
+function safePath(input: unknown): string | null {
+  const path = String(input ?? "");
+  if (!path.startsWith("r2:") || path.length > 600) return null;
+  const parts = keyOf(path).split("/");
+  if (parts.some(p => p === "" || p === "." || p === "..") || /[%\\\u0000-\u001f\u007f]/.test(path)) return null;
+  return path;
+}
 
 /** receipts/<city>/<year>/<file name>; adds -2, -3, … before the extension while the name is taken */
 async function freeReceiptKey(db: SupabaseClient, r2: R2, location: string, year: string, fileName: string): Promise<string> {
@@ -335,24 +344,24 @@ Deno.serve(async req => {
         key = await freeReceiptKey(db, r2, location, year, String(input.file_name ?? ""));
         const { error } = await db.from("file_uploads").insert({ path: `r2:${key}`, member_id: member, location_id: location });
         if (error) throw new Error(error.message);
-        return json({ path: `r2:${key}`, url: await r2.signed("PUT", key, 600) });
+        return json({ path: `r2:${key}`, url: await r2.signed("PUT", key, 600, { type, size: Number(input.size) }) });
       }
       const r2 = await R2.from(db);
       if (!r2) return json({ provider: "supabase" });
-      return json({ path: `r2:${key}`, url: await r2.signed("PUT", key, 600) });
+      return json({ path: `r2:${key}`, url: await r2.signed("PUT", key, 600, { type, size: Number(input.size) }) });
     }
 
     if (action === "download") {
-      const path = String(input.path ?? "");
-      if (!path.startsWith("r2:") || (await rpc("can_read_file", { p_path: path })) !== true) return json({ error: "not_allowed" }, 403);
+      const path = safePath(input.path);
+      if (!path || (await rpc("can_read_file", { p_path: path })) !== true) return json({ error: "not_allowed" }, 403);
       const r2 = await R2.from(db);
       if (!r2) return json({ error: "storage_not_configured" }, 409);
       return json({ url: await r2.signed("GET", keyOf(path), 300) });
     }
 
     if (action === "delete") {
-      const path = String(input.path ?? "");
-      if (!path.startsWith("r2:") || (await rpc("can_delete_file", { p_path: path })) !== true) return json({ error: "not_allowed" }, 403);
+      const path = safePath(input.path);
+      if (!path || (await rpc("can_delete_file", { p_path: path })) !== true) return json({ error: "not_allowed" }, 403);
       const r2 = await R2.from(db);
       if (r2) await r2.remove(keyOf(path));
       await db.from("file_uploads").delete().eq("path", path);
@@ -371,12 +380,12 @@ Deno.serve(async req => {
         if (!IMAGE_EXT[type] || !(Number(input.size) > 0) || Number(input.size) > MAX_BYTES) return json({ error: "invalid_image" }, 400);
         if (!store) return json({ provider: "supabase" });
         const key = await freeImageKey(store, folder, String(input.name ?? ""), type);
-        return json({ url: `${publicUrl()}/${key}`, put: await store.signed("PUT", key, 600) });
+        return json({ url: `${publicUrl()}/${key}`, put: await store.signed("PUT", key, 600, { type, size: Number(input.size) }) });
       }
       if (!store) return json({ error: "images_not_configured" }, 409);
       if (action === "image_delete") {
         const url = String(input.url ?? ""), key = url.slice(publicUrl().length + 1);
-        if (!url.startsWith(`${publicUrl()}/`) || !IMAGE_FOLDER.test(key.split("/").slice(0, -1).join("/"))) return json({ error: "invalid_option" }, 400);
+        if (!url.startsWith(`${publicUrl()}/`) || !safePath(`r2:${key}`) || !IMAGE_FOLDER.test(key.split("/").slice(0, -1).join("/"))) return json({ error: "invalid_option" }, 400);
         if (await imageUsed(db, url)) return json({ ok: false });
         await store.remove(key);
         return json({ ok: true });

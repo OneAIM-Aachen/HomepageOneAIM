@@ -24,7 +24,7 @@ export default function MembersMe() {
 
 function Me({ me, reload }: { me: Member; reload: () => void }) {
   const initial = {
-    phone: me.phone ?? "", linkedin: me.linkedin ?? "", universities: me.universities, studyPrograms: me.studyPrograms,
+    phone: me.phone ?? "", showEmail: !!me.showEmail, showPhone: !!me.showPhone, linkedin: me.linkedin ?? "", universities: me.universities, studyPrograms: me.studyPrograms,
     companies: me.companies, researchGroups: me.researchGroups, publications: me.publications, degree: me.degree ?? "",
   };
   const [d, setD] = useState(initial);
@@ -77,6 +77,10 @@ function Me({ me, reload }: { me: Member; reload: () => void }) {
           <Field label="LinkedIn"><input class="input" type="url" placeholder="https://linkedin.com/in/…" value={d.linkedin} onInput={e => setD({ ...d, linkedin: e.currentTarget.value })} /></Field>
         </div>
         <div class="stack-s">
+          <label class="check"><input type="checkbox" checked={d.showEmail} onChange={e => setD({ ...d, showEmail: e.currentTarget.checked })} />Show my email address to other network members</label>
+          <label class="check"><input type="checkbox" checked={d.showPhone} onChange={e => setD({ ...d, showPhone: e.currentTarget.checked })} />Show my phone number to other network members</label>
+        </div>
+        <div class="stack-s">
           <span class="field__label">University affiliations</span>
           <ListPicker label="University affiliations" placeholder="Start typing your university…" minChars={2}
             options={options.universities.map(u => ({ name: u.name, hint: u.country, terms: u.aliases }))}
@@ -109,7 +113,7 @@ function Me({ me, reload }: { me: Member; reload: () => void }) {
             </select>
           </Field>
         </div>
-        <p class="muted small">Your profile, including email, phone and LinkedIn, is visible to all members of the OneAIM network.</p>
+        <p class="muted small">Your profile is visible to all members of the OneAIM network. Email and phone only if you tick the boxes above; the OneAIM team always sees them.</p>
         <div class="row" style="justify-content:flex-end">
           <button class="btn btn--primary" disabled={!dirty} onClick={() => act(async () => { const problem = storedPhoneProblem(d.phone) ?? companyProblem(d.companies, false) ?? researchGroupProblem(d.researchGroups, false) ?? publicationProblem(d.publications, false); if (problem) throw new Error(problem); await updateMe(d); reload(); }, "Profile saved")}>Save profile</button>
         </div>

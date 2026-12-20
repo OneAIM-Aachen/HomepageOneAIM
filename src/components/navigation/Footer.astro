@@ -10,7 +10,7 @@ const footerLinks = [
   { label: "Contact Us",    href: "/contact",      external: false },
   { label: "Privacy Policy", href: "/datenschutz",  external: false },
   { label: "Legal Notice",   href: "/impressum",    external: false },
-  ...(networkUrl ? [{ label: "Members network", href: `${networkUrl}/`, external: false }] : []),
+  ...(networkUrl ? [{ label: "Members network", href: `${networkUrl}/`, external: true }] : []),
   ...(teamUrl ? [{ label: "Team portal", href: `${teamUrl}/`, external: false }] : []),
 ];
 ---

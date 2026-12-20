@@ -54,7 +54,7 @@ const networkUrl = import.meta.env.PUBLIC_NETWORK_URL?.replace(/\/$/, "");
               {!networkUrl && "We're putting the finishing touches on it."}
             </p>
             {networkUrl
-              ? <a class="pcs__btn" href={`${networkUrl}/`}>Open the members network</a>
+              ? <a class="pcs__btn" href={`${networkUrl}/`} target="_blank" rel="noopener">Open the members network</a>
               : <span class="pcs__pill">Launching soon</span>}
           </div>
         </div>

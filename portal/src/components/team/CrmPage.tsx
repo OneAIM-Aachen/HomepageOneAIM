@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Account, Application, EventContact, FileRef, Person, Submission, SubmissionStatus } from "../../lib/types";
-import { actorLabel, applicantScore, changePersonEmail, deletePerson, inviteToNetworkSite, mergePeople, updatePersonName, loadEmailSettings, personalize, removeEventContact, ROLE_LABEL, sendGroupEmail, useStore, type EmailSettings } from "../../lib/store";
+import { actorLabel, applicantScore, takeOverSubmissionDetails, changePersonEmail, deletePerson, inviteToNetworkSite, mergePeople, updatePersonName, loadEmailSettings, personalize, removeEventContact, ROLE_LABEL, sendGroupEmail, useStore, type EmailSettings } from "../../lib/store";
 import { ALL_CITIES, applicantCity, appTitle, DEGREE_OPTIONS, fmtDate, SEMESTER_OPTIONS, STATUS_LABEL, TEMPLATE_LABEL } from "../../lib/fields";
 import { TeamShell, PageHead } from "./TeamShell";
 import { act, Avatar, confirmDialog, Drawer, errorText, Field, Modal, StatusChip, toast, useParam } from "../ui/Ui";
@@ -125,8 +125,8 @@ function Crm({ acc, initial }: { acc: Account; initial: string | null }) {
 
   return (
     <div class="stack" style="gap:20px">
-      <PageHead overline="CRM" title="Applicants and city updates"
-        sub="Everyone who ever applied, one profile per email address, with their full application history. Plus people from events who asked to be kept posted. The curated network is on the network site."
+      <PageHead overline="CRM" title="People"
+        sub="Everyone who ever applied, the team, and people from events who asked to be kept posted. One profile per person, with the full application history. The curated network is on the network site."
         actions={<>
           <button class="btn btn--secondary" onClick={exportCsv}><IconDownload width={16} />Export CSV</button>
           <button class="btn btn--primary" disabled={!mailable.length} onClick={() => setMailing(true)}
@@ -272,7 +272,7 @@ export function PersonDrawer({ person: p, subs, contact, onClose }: { person: Pe
       head={<div class="row" style="flex-wrap:nowrap"><Avatar name={p.name} large /><div><h2 style="font-size:1.25rem">{p.name}</h2><span class="muted small">First applied {fmtDate(p.firstSeen)} · {subs.length} application{subs.length === 1 ? "" : "s"}</span></div></div>}
       foot={<><a class="btn btn--secondary btn--sm" href={`/outbox?p=${p.id}`}>Emails with {p.name.split(" ")[0]}</a><NetworkSiteStatus person={p} />
         {!p.id.startsWith("demo-") && !!p.email && <button class="btn btn--ghost btn--sm" onClick={() => setChangeEmail(true)}>Change email</button>}<span class="spacer" />
-        <span class="muted small">Profile = newest answers from their applications</span></>}>
+        <span class="muted small">Profile = newest answers from their applications (confirmed by them or taken over by the team)</span></>}>
 
       {changeEmail && <ChangeEmailDialog mode="team" current={p.email} name={p.name}
         submit={e => changePersonEmail(p.id, e)} onClose={() => setChangeEmail(false)} />}
@@ -318,6 +318,14 @@ export function PersonDrawer({ person: p, subs, contact, onClose }: { person: Pe
           ))}
         </dl>
       </section>
+
+      {sorted.filter(({ sub }) => sub.profilePendingAt).slice(0, 1).map(({ sub, app }) => (
+        <section class="stack-s" style="padding:12px 14px;border-radius:10px;background:#eef3ff">
+          <strong>Newer details from the application of {fmtDate(sub.submittedAt)}</strong>
+          <span class="muted small">They applied to {appTitle(app)} with the email of this profile without signing in, so the profile above still shows the older details. They can confirm with the button in their confirmation email, or you take them over here.</span>
+          <button class="btn btn--secondary btn--sm" style="align-self:flex-start" onClick={() => act(() => takeOverSubmissionDetails(sub.id), "Profile updated")}>Use these</button>
+        </section>
+      ))}
 
       <section class="stack-s">
         <h3>Applications & answers</h3>

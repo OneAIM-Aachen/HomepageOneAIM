@@ -35,7 +35,8 @@ function buttonLabel(url: string, before: string): string {
   // A link to the login page is for signing in (even if the email mentions the password)
   if (/\/login(\?|$)/.test(url)) return "Sign in";
   if (url.includes("/welcome") || b.includes("password")) return b.includes("password") ? "Set my password" : "Open";
-  if (/meet\.google|zoom\.us|teams\.microsoft/.test(url)) return "Join the meeting";
+  if (url.includes("/profile-update")) return "Update my profile";
+  if (/meet\.google|zoom\.us|teams\.microsoft|webex\.com/.test(url) || b.includes("join online")) return "Join the meeting";
   if (url.includes("#signup") || b.includes("sign up")) return "Sign up";
   if (url.includes("/events")) return "See the event";
   return "Open link";

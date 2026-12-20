@@ -174,6 +174,8 @@ export interface Submission {
   bookingToken: string;
   /** Secret for the personal feedback link */
   feedbackToken: string;
+  /** Applied with the email of an existing profile: the details are not on the profile yet (until confirmed or taken over) */
+  profilePendingAt?: string;
   slotId?: string;
   comments: Comment[];
   history: { status: SubmissionStatus; at: string; by: string }[];

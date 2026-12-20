@@ -16,6 +16,8 @@ export interface NavItem {
    * button with a dropdown instead of a link (see Header.astro).
    */
   children?: NavItem[];
+  /** Opens in a new tab (separate sites such as the members network) */
+  newTab?: boolean;
 }
 
 /**
@@ -41,7 +43,7 @@ export const communityItems: NavItem[] = [
   { label: "Team",                href: "/team"         },
   // Where the members network is set up, this entry leads there
   NETWORK_URL
-    ? { label: "Members network", href: `${NETWORK_URL}/` }
+    ? { label: "Members network", href: `${NETWORK_URL}/`, newTab: true }
     : { label: "Participants",    href: "/participants" },
 ];
 

@@ -1,9 +1,8 @@
 # Launch checklist
 
-**Where we are (17 Dec 2026)**
-- The newest version is only committed locally on `branchLucas`, not pushed: Heidelberg, Events page, news/publications/partners from the team area, the bar at the top, Cloudflare images, event sign-up and “Tell me when it opens”. `one-aim.org` still shows the old website.
-- **Before the next push: do 1.1.** The settings of both test sites already contain addresses that don't exist yet, so "Apply" and "Members network" links would break.
-- After the push: **Move images** (1.1b), then the full test (2).
+**Where we are (20 Dec 2026)**
+- The test sites run `branchLucas` up to `c5dbd00`. The security changes from the database test (20 Dec) are already in the test database and its edge functions, but their portal code isn't pushed yet: until then the hosted team area can't load its data and event saving fails there.
+- `one-aim.org` still shows the old website.
 
 First make the test sites complete (parts 1–3), then switch to the real addresses
 (part 4). Details: `deployment.md`, `supabase-setup.md`.
@@ -41,12 +40,13 @@ Decide between A and B. In both cases trigger a deploy on `oneaim-test` and `lam
 
 ### 1.2 Supabase
 - [x] Authentication → Sign In / Providers → "Allow new users to sign up" **off**.
+- [ ] Authentication → Providers → Email: "Secure email change" **on** (in both projects).
 - [ ] Backups: Organization → Billing → Pro plan, or a regular manual export.
 
 ### 1.2b A clean database for the live website
 Today's Supabase project stays the **test database** (lambent and `oneaim-test`). The live website gets a **new project** without test data. Do this right before going live, so nothing entered in between is lost.
 1. Create the project in the OneAIM organization in Supabase, region Frankfurt, and note down its database password.
-2. Claude can do: run all migrations there (some contain the address of today's project for the email, mailbox, bank and check-in jobs; it must become the new one), deploy the edge functions, and copy the data listed below.
+2. Claude can do: run all migrations there (some contain the address of today's project for the email, mailbox, bank and check-in jobs; it must become the new one), deploy the edge functions, and copy the data listed below. The secret key for the timer jobs is created by itself in the new project.
 3. Secrets in the new project (Brevo, mailbox, Cloudflare, Enable Banking, as in `supabase-setup.md`), and switch off “Allow new users to sign up”.
 4. Enter its address and public key on the four live Netlify projects (part 4).
 
@@ -64,7 +64,7 @@ Today's Supabase project stays the **test database** (lambent and `oneaim-test`)
 
 ### 1.3 Privacy
 - [ ] Section 5 says OneAIM e.V. alone is responsible for applications and the chapters act on its behalf. Every chapter is its own e.V.: is that what was agreed? If not, change the text.
-- [ ] Decide whether network members may see each other's email address and phone number (they do now).
+- [x] Network members only see another member's email or phone if that person ticked “Show my email / phone number” (the team always sees them).
 - [ ] The board reads and approves `/datenschutz` and the consent text on the application form. Both are drafts.
 - [ ] Data processing agreements (AVV/DPA) exist with Netlify, Supabase, Cloudflare and Brevo. The policy says so.
 - [ ] New in section 5: event sign-up with “Keep me posted”, and “Tell me when it opens” (part of what the board reads).

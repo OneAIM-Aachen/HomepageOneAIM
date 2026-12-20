@@ -59,6 +59,8 @@ export interface Event {
   /** YYYY-MM-DD (Berlin), times HH:MM[:SS] or null for an all-day entry */
   date: string; endDate?: string | null; startTime?: string | null; endTime?: string | null;
   place: string; text?: string | null; cancelLink?: string;
+  /** Zoom / Meet link of an online or hybrid event */
+  meetingLink?: string;
 }
 
 /** Berlin wall-clock time as UTC (event times are stored without time zone) */
@@ -83,7 +85,7 @@ export function eventIcs(e: Event, now = new Date()): string {
     after.setUTCDate(after.getUTCDate() + 1);
     when = [`DTSTART;VALUE=DATE:${day(e.date)}`, `DTEND;VALUE=DATE:${day(after.toISOString().slice(0, 10))}`];
   }
-  const details = [e.text, e.cancelLink && `Can't make it? Please cancel here: ${e.cancelLink}`].filter(Boolean).join("\n\n");
+  const details = [e.meetingLink && `Join online: ${e.meetingLink}`, e.text, e.cancelLink && `Can't make it? Please cancel here: ${e.cancelLink}`].filter(Boolean).join("\n\n");
   return [
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//OneAIM//Events//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
     "BEGIN:VEVENT",
@@ -93,6 +95,7 @@ export function eventIcs(e: Event, now = new Date()): string {
     `SUMMARY:${text(e.title)}`,
     ...(e.place ? [`LOCATION:${text(e.place)}`] : []),
     ...(details ? [`DESCRIPTION:${text(details)}`] : []),
+    ...(e.meetingLink ? [`URL:${e.meetingLink}`] : []),
     "STATUS:CONFIRMED", "TRANSP:OPAQUE",
     "END:VEVENT", "END:VCALENDAR", "",
   ].map(fold).join("\r\n");

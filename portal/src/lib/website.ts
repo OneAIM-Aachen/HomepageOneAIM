@@ -14,7 +14,14 @@ export interface PublicationRow extends Entry {
   image_url: string | null; image_alt: string | null; link_label: string | null; link_url: string | null;
 }
 export interface EventRow extends Entry {
-  title: string; date: string; end_date: string | null; date_label: string | null; start_time: string | null; end_time: string | null; city: string | null; online: boolean; venue: string | null;
+  title: string; date: string; end_date: string | null; date_label: string | null; start_time: string | null; end_time: string | null; city: string | null; venue: string | null;
+  /** In person, online or hybrid ("online" below is computed from it by the database) */
+  format: "in_person" | "online" | "hybrid";
+  readonly online?: boolean;
+  /** Zoom / Google Meet link: only in the confirmation email, never on the website */
+  meeting_url: string | null;
+  /** Own confirmation email (placeholders); empty = the standard text */
+  confirm_subject: string | null; confirm_body: string | null;
   text: string | null; image_url: string | null; image_alt: string | null; register_url: string | null; signup: boolean;
   /** When the "New event" email went to the city's subscribers (null = not yet) */
   announced_at?: string | null;
@@ -93,6 +100,7 @@ export const slugOf = (s: string) => s.toLowerCase()
 /** Saves an entry; new ones get their address from the title. The address never changes afterwards, so links keep working. */
 export async function saveEntry<T extends Table>(table: T, draft: Draft<T>, taken: string[]): Promise<string> {
   const { id, ...row } = draft as Record<string, unknown> & { id?: string };
+  delete row.online;   // computed by the database from the event's format
   for (const [k, v] of Object.entries(row)) {
     if (typeof v === "string") row[k] = v.trim() || (["excerpt", "body", "description", ...(table === "website_batch_partners" ? ["text"] : [])].includes(k) ? "" : null);
   }
@@ -106,6 +114,12 @@ export async function saveEntry<T extends Table>(table: T, draft: Draft<T>, take
   let slug = base;
   for (let i = 2; taken.includes(slug); i++) slug = `${base}-${i}`;
   return (check(await supabase.from(table).insert({ ...row, slug }).select("id").single()) as { id: string }).id;
+}
+
+/** The sign-up confirmation exactly as the database will send it (also for unsaved changes) */
+export async function previewEventConfirmation(d: Record<string, unknown>): Promise<{ subject: string; body: string }> {
+  const rows = check(await supabase.rpc("preview_event_confirmation", { p: d })) as { subject: string; body: string }[];
+  return rows[0] ?? { subject: "", body: "" };
 }
 
 export async function setPublished(table: Table, id: string, published: boolean) {

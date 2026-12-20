@@ -214,7 +214,18 @@ Deno.serve(async req => {
         "{meeting_link}": slot?.meeting_link || "follows in a separate email",
       };
       const subject = written ? tpl.subject : tidy(render(tpl.subject, vars));
-      const body = written ? tpl.body : tidy(render(tpl.body, vars));
+      let body = written ? tpl.body : tidy(render(tpl.body, vars));
+      // Applied with the email of an existing profile: its details are only updated after this click
+      if (mail.template === "confirmation" && mail.submission_id) {
+        const { data: t } = await db.from("tokens").select("token").eq("purpose", "profile_update").eq("ref_id", mail.submission_id)
+          .is("used_at", null).gt("expires_at", new Date().toISOString()).maybeSingle();
+        if (t) {
+          const note = `\n\nYou already have a OneAIM profile with this email address. To update it with the details from this application, click here:\n${areaLink(settings, "apply", `/profile-update?t=${t.token}`)}`;
+          // above the sign-off ("Best, …"), if the text has one
+          const end = Math.max(body.lastIndexOf("\n\nBest"), body.lastIndexOf("\n\nKind regards"), body.lastIndexOf("\n\nCheers"));
+          body = end > 0 ? body.slice(0, end) + note + body.slice(end) : body + note;
+        }
+      }
       const to = settings.test_mode ? settings.test_recipient : mail.to_email;
       const sender = { name: tidy(render(settings.sender_name, vars)) || "OneAIM", email: settings.sender_email };
       // Booked interview: calendar invitation with the meeting link
@@ -229,7 +240,7 @@ Deno.serve(async req => {
       let eventFile: string | null = null;
       if (mail.template === "event_signup" && mail.event_id) {
         const { data: e } = await db.from("website_events")
-          .select("id, title, date, end_date, start_time, end_time, venue, online, text, locations:city(name)").eq("id", mail.event_id).maybeSingle();
+          .select("id, title, date, end_date, start_time, end_time, venue, format, meeting_url, text, locations:city(name)").eq("id", mail.event_id).maybeSingle();
         const { data: signup } = e && mail.person_id
           ? await db.from("event_signups").select("token").eq("event_id", e.id).eq("person_id", mail.person_id).maybeSingle()
           : { data: null };
@@ -239,7 +250,9 @@ Deno.serve(async req => {
           eventFile = eventIcs({
             uid: `event-${ev.id}-${mail.person_id ?? mail.id}`, title: ev.title, date: ev.date, endDate: ev.end_date,
             startTime: ev.start_time, endTime: ev.end_time, text: ev.text,
-            place: [ev.venue, ev.online ? "Online" : null, ev.locations?.name].filter(Boolean).join(", "),
+            place: [ev.venue, ev.format === "online" ? "Online" : ev.format === "hybrid" ? "also online" : null, ev.locations?.name].filter(Boolean).join(", "),
+            // Online / hybrid: the meeting link in the calendar entry too
+            meetingLink: ev.format !== "in_person" ? ev.meeting_url ?? undefined : undefined,
             cancelLink: signup ? areaLink(settings, "apply", `/signup?t=${signup.token}`) : undefined,
           });
         }
@@ -288,7 +301,8 @@ Deno.serve(async req => {
       if (!res.ok) throw new Error(`Brevo ${res.status}: ${out.message ?? JSON.stringify(out)}`);
 
       await db.from("email_log").update({
-        status: "sent", subject, body, provider_message_id: out.messageId ?? null,
+        // The copy in the log has no working personal links (booking, sign-up, profile, feedback, …)
+        status: "sent", subject, body: body.replace(/([?&]t=)[0-9a-f-]{36}/gi, "$1…"), provider_message_id: out.messageId ?? null,
         sent_at: new Date().toISOString(), error: settings.test_mode ? `test mode: sent to ${to}` : null,
       }).eq("id", mail.id);
       sent++;

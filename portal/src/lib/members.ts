@@ -22,6 +22,7 @@ function mapProfile(j: any): NetworkProfile {
   const t = j.team;
   return {
     key: j.key, name: j.name, photo: j.photo ?? undefined, email: j.email ?? undefined, phone: j.phone ?? undefined,
+    showEmail: j.showEmail === true, showPhone: j.showPhone === true,
     linkedin: j.linkedin ?? undefined, universities: j.universities ?? [], studyPrograms: j.studyPrograms ?? [], companies: j.companies ?? [],
     researchGroups: j.researchGroups ?? [], publications: j.publications ?? [],
     semester: j.semester ?? undefined, degree: j.degree ?? undefined, participations: j.participations ?? [],
@@ -72,7 +73,7 @@ export async function fetchDirectory(): Promise<NetworkProfile[]> {
   return (check(await supabase.rpc("network_directory")) as unknown[]).map(mapProfile);
 }
 
-export type MemberPatch = Partial<Pick<NetworkProfile, "phone" | "linkedin" | "universities" | "studyPrograms" | "companies" | "researchGroups" | "publications" | "semester" | "degree" | "photo">>;
+export type MemberPatch = Partial<Pick<NetworkProfile, "phone" | "showEmail" | "showPhone" | "linkedin" | "universities" | "studyPrograms" | "companies" | "researchGroups" | "publications" | "semester" | "degree" | "photo">>;
 
 export async function updateMe(p: MemberPatch) {
   check(await supabase.rpc("network_update_me", { p }));

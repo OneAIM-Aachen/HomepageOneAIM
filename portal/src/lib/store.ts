@@ -236,7 +236,8 @@ export async function loadAll(): Promise<void> {
       supabase.from("programs").select("id, name").order("sort_order"),
       supabase.from("locations").select("id, name").order("sort_order"),
       supabase.from("semesters").select("id, label, term, start_year").order("start_year").order("term", { ascending: false }),
-      supabase.from("team_members").select("*").order("name"),
+      // Every column except the secret yearly check-in token (not readable by the team)
+      supabase.from("team_members").select("id, user_id, person_id, email, name, location_id, role, department_id, position, photo_url, member_since, about, invited_at, reset_sent_at, created_at, updated_at, linkedin, status, alumni_since, next_check_at, check_sent_at, check_reminded_at, last_confirmed_at, first_name, last_name, on_website").order("name"),
       supabase.from("team_departments").select("*").order("sort_order").order("name"),
       supabase.rpc("team_member_status"),
       all(() => supabase.from("network_posts").select("*").order("created_at", { ascending: false }).order("id")),
@@ -353,7 +354,7 @@ export async function loadAll(): Promise<void> {
     })(),
     submissions: (check(subs) as any[]).map(x => ({
       id: x.id, applicationId: x.application_id, personId: x.person_id, answers: x.answers ?? {},
-      status: x.status, score: x.score ?? undefined, bookingToken: x.booking_token, feedbackToken: x.feedback_token, slotId: x.slot_id ?? undefined,
+      status: x.status, score: x.score ?? undefined, bookingToken: x.booking_token, feedbackToken: x.feedback_token, profilePendingAt: x.profile_pending_at ?? undefined, slotId: x.slot_id ?? undefined,
       submittedAt: x.submitted_at,
       comments: commentRows.filter(c => c.submission_id === x.id).map(c => ({
         author: c.author_city, text: c.body, at: c.created_at, stage: c.stage ?? undefined, memberId: c.author_member_id ?? undefined,
@@ -802,6 +803,24 @@ export async function openSignup(token: string): Promise<Signup | null> {
   return s;
 }
 
+/** "Update my profile" link from an application confirmation: what it's about (null = invalid or expired) */
+export async function openProfileUpdate(token: string): Promise<{ application: string; done: boolean } | null> {
+  const { data, error } = await supabase.rpc("profile_update_info", { p_token: token });
+  if (error) throw error;
+  return (data as { application: string; done: boolean } | null) ?? null;
+}
+export async function confirmProfileUpdate(token: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc("confirm_profile_update", { p_token: token });
+  if (error) throw error;
+  return data === true;
+}
+/** CRM: copy the details of an application to the person's profile */
+export async function takeOverSubmissionDetails(submissionId: string) {
+  const { error } = await supabase.rpc("use_submission_details", { p_submission: submissionId });
+  if (error) throw error;
+  await loadAll();
+}
+
 export async function cancelSignup(token: string): Promise<void> {
   check(await supabase.rpc("cancel_signup", { p_token: token }));
 }
@@ -1139,11 +1158,6 @@ export async function resendInvite(memberId: string) {
   await loadAll();
 }
 
-/** Removes the login; the person stays in the network. */
-export async function removeMember(memberId: string) {
-  await teamCall({ action: "remove", member_id: memberId });
-  await loadAll();
-}
 
 export type MemberPatch = Partial<Pick<TeamMember, "firstName" | "lastName" | "city" | "role" | "departmentId" | "position" | "photo" | "memberSince" | "about" | "linkedin" | "onWebsite">>;
 

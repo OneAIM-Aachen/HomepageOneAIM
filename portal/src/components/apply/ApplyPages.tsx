@@ -4,7 +4,7 @@ import type { ComponentChildren } from "preact";
 import type { FormOptions } from "../../lib/types";
 import { useEffect, useState } from "preact/hooks";
 import {
-  bookSlot, cancelSignup, undoUnsubscribe, unsubscribeUpdates, fetchFormOptions, fetchPublishedApplications, getBooking, getFeedback, openSignup, submitApplication, submitFeedback,
+  bookSlot, cancelSignup, confirmProfileUpdate, openProfileUpdate, undoUnsubscribe, unsubscribeUpdates, fetchFormOptions, fetchPublishedApplications, getBooking, getFeedback, openSignup, submitApplication, submitFeedback,
   type Booking, type PublicApplication, type PublicFeedback, type Signup,
 } from "../../lib/store";
 import { ALL_CITIES, appTitle, fmtDate, fmtSlot, firstName, formatFee, isTba } from "../../lib/fields";
@@ -557,6 +557,43 @@ export function SignupPage() {
                 {event && <a class="btn btn--primary" href={areaHref("site")}>To the website</a>}
                 <button class="btn btn--secondary" disabled={busy} onClick={event ? () => setConfirming(true) : remove}>{event ? "Cancel my sign-up" : "Unsubscribe"}</button>
               </div>}
+      </div>
+    </Frame>
+  );
+}
+
+/** Link in an application confirmation: copies the application's details to the existing profile,
+ *  only on the click (mail scanners open links) */
+export function ProfileUpdatePage() {
+  const token = useParam("t");
+  const [info, setInfo] = useState<{ application: string; done: boolean } | null | undefined>(undefined);
+  const [done, setDone] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => { (token ? openProfileUpdate(token) : Promise.resolve(null)).then(setInfo).catch(() => setInfo(null)); }, []);
+  if (info === undefined) return <Frame><Loading /></Frame>;
+  if (!info || !token) return <InvalidLink>This link is not valid (any more). Links to update your profile work for 60 days.</InvalidLink>;
+  const finished = done || info.done;
+  const update = async () => {
+    setBusy(true); setError("");
+    try { if (await confirmProfileUpdate(token)) setDone(true); else setError("This link was already used or has expired."); }
+    catch { setError("That didn't work. Please try again."); }
+    setBusy(false);
+  };
+  return (
+    <Frame>
+      <div class="apply-narrow card stack" style="align-items:center;text-align:center;padding:48px 28px;gap:14px">
+        {finished && <div class="success-icon">✓</div>}
+        <h1>{finished ? "Your profile is up to date" : "Update your profile?"}</h1>
+        <p class="muted" style="max-width:480px">
+          {finished
+            ? <>Your OneAIM profile now has the details from your application to <strong>{info.application}</strong>.</>
+            : <>Your OneAIM profile gets the details you entered in your application to <strong>{info.application}</strong>: phone, LinkedIn, university, study program, experience and CV, where you filled them in.</>}
+        </p>
+        {error && <p class="small" style="color:var(--p-red)" role="alert">{error}</p>}
+        {finished
+          ? <a class="btn btn--secondary" href={areaHref("site")}>To the website</a>
+          : <button class="btn btn--primary" disabled={busy} onClick={update}>{busy ? "Updating…" : "Update my profile"}</button>}
       </div>
     </Frame>
   );

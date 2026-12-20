@@ -71,6 +71,8 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
                 <li>
                   <a
                     href={child.href}
+                    target={child.newTab ? "_blank" : undefined}
+                    rel={child.newTab ? "noopener" : undefined}
                     class="site-header__dropdown-link"
                     aria-current={isActive(child.href) ? "page" : undefined}
                   >
@@ -84,6 +86,8 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
           <li>
             <a
               href={item.href}
+              target={item.newTab ? "_blank" : undefined}
+              rel={item.newTab ? "noopener" : undefined}
               class="site-header__nav-link"
               aria-current={isActive(item.href) ? "page" : undefined}
             >
@@ -211,6 +215,8 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
               <li>
                 <a
                   href={child.href}
+                  target={child.newTab ? "_blank" : undefined}
+                  rel={child.newTab ? "noopener" : undefined}
                   class="site-header__mobile-link site-header__mobile-link--child"
                   aria-current={isActive(child.href) ? "page" : undefined}
                 >
@@ -224,6 +230,8 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
         <li>
           <a
             href={item.href}
+            target={item.newTab ? "_blank" : undefined}
+            rel={item.newTab ? "noopener" : undefined}
             class="site-header__mobile-link"
             aria-current={isActive(item.href) ? "page" : undefined}
           >

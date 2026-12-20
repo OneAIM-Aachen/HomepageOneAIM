@@ -8,6 +8,7 @@
 //   default imap.strato.de).
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { cronOrTeam } from "../_shared/access.ts";
 import PostalMime from "npm:postal-mime@2.4.4";
 
 const BATCH = 30;                       // messages per run (cron catches up)
@@ -142,6 +143,8 @@ Deno.serve(async req => {
   if (!user || !pass) return json({ synced: 0, skipped: "IMAP_USER / IMAP_PASSWORD are not set" });
 
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  // Only the timer job or a team member (refresh button): every call logs in to the mailbox
+  if (!(await cronOrTeam(req, db))) return json({ error: "not_allowed" }, 403);
   const { data: state } = await db.from("mailbox_state").select("*").single();
   if (!state) return json({ error: "mailbox_state missing" }, 500);
 

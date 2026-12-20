@@ -8,16 +8,16 @@
 //   gives an existing profile without login (e.g. imported from the
 //   website) its email + login and sends the invitation
 // • resend  {member_id}                                       (team only)
-// • remove  {member_id}                                       (team only, not yourself)
+// • remove  {member_id}                                       (team only, not yourself) → alumni; the login stays (network)
 // • reset   {email}                                           (public: "Forgot password?")
 // • delete_login {user_id}                                   (team) login of a person deleted in the CRM
-// • checkins                                                  (public, daily by pg_cron)
+// • checkins                                                  (timer job with its key, or team; daily)
 //   yearly "still active?" emails, one reminder after 14 days
 // • checkin_now {member_id}                                   (team only) asks right away
 // Network site (/network):
 // • welcome_status / welcome_set_password {token[, password]}  (public)
 //   welcome link of the network: works until the password is set, then → login
-// • network_queue                                             (public, pg_cron every 5 min)
+// • network_queue                                             (timer job with its key, or team; every 5 min)
 //   welcome emails for people who just joined the network
 // • network_invite {person_id}                                (team only)
 // • reset {email, site: "members"}                            (public) password link for the
@@ -25,7 +25,7 @@
 // Changing an email address (login, network profile, team profile together):
 // • email_change_request {email}            (signed in, own account) confirmation link to the new address
 // • email_change_confirm {token}            (public) the link's page; changes it, notice to the old address
-// • change_email {person_id, email}         (team only) changes it directly, notice to the new address
+// • change_email {person_id, email}         (team only) changes it directly, notice to the new and the old address
 //
 // Links are one-time tokens that the team area's /welcome page redeems
 // (supabase.auth.verifyOtp), so no redirect URL has to be allowed in Supabase.
@@ -33,6 +33,7 @@
 // does not apply (these emails are for the team itself).
 
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
+import { clientIp, cronOrTeam, withinLimit } from "../_shared/access.ts";
 import { emailHtml } from "../_shared/email-html.ts";
 
 const BREVO_URL = "https://api.brevo.com/v3/smtp/email";
@@ -247,6 +248,12 @@ Deno.serve(async req => {
   const action = String(input.action ?? "");
 
   try {
+    // "Forgot password" (both sites): at most 5 per hour from one address and 100 per hour overall.
+    // Still answers ok, so it reveals nothing.
+    if (action === "reset" && !((await withinLimit(db, "password_reset", clientIp(req), 5, "1 hour")) && (await withinLimit(db, "password_reset_all", "all", 100, "1 hour")))) {
+      return json({ ok: true });
+    }
+
     // ── Public: forgot password. Always answers ok, so it reveals nothing.
     if (action === "reset" && input.site === "members") {
       const email = String(input.email ?? "").trim().toLowerCase();
@@ -347,6 +354,8 @@ Deno.serve(async req => {
       return json({ state: "changed", email: c.new_email });
     }
 
+    if ((action === "network_queue" || action === "checkins") && !(await cronOrTeam(req, db))) return json({ error: "not_allowed" }, 403);
+
     if (action === "network_queue") {
       const { data: due } = await db.from("network_invites").select("id, person_id").is("sent_at", null).is("error", null).limit(50);
       let sent = 0, failed = 0;
@@ -374,7 +383,7 @@ Deno.serve(async req => {
       return json({ ok: true });
     }
 
-    // ── Public (cron): due yearly checks and reminders
+    // ── Timer job (or team): due yearly checks and reminders
     if (action === "checkins") {
       const sel = "id, email, name, first_name, check_token, check_sent_at, locations(name)";
       const now = new Date();
@@ -432,13 +441,19 @@ Deno.serve(async req => {
       // Open requests from the person no longer apply
       await db.from("email_changes").delete().eq("person_id", String(input.person_id)).is("confirmed_at", null);
       const first = before.first_name?.trim() || before.name.split(" ")[0];
+      let mailError: string | undefined;
       try {
         await brevo(db, { email, name: before.name }, "Your OneAIM email address was changed",
           `Hi ${first},\n\nthe OneAIM team changed the email address of your OneAIM account to this address (before: ${before.email}). From now on${before.hasLogin ? ", you log in with it (your password stays the same) and" : ","} our emails come here.\n\nIf you didn't expect this, please reply to this email.\n\nYour OneAIM team`);
-      } catch (e) {
-        return json({ ok: true, mailError: String(e instanceof Error ? e.message : e) });
+      } catch (e) { mailError = String(e instanceof Error ? e.message : e); }
+      // The old address is told as well, so a change can't happen unnoticed
+      if (before.email) {
+        try {
+          await brevo(db, { email: before.email, name: before.name }, "Your OneAIM email address was changed",
+            `Hi ${first},\n\nthe OneAIM team changed the email address of your OneAIM account from this address to ${email}. From now on${before.hasLogin ? ", you log in with the new address and" : ","} our emails go there.\n\nIf you didn't expect this, please reply to this email right away.\n\nYour OneAIM team`);
+        } catch (e) { mailError ??= String(e instanceof Error ? e.message : e); }
       }
-      return json({ ok: true });
+      return json(mailError ? { ok: true, mailError } : { ok: true });
     }
 
     if (action === "invite") {
@@ -515,15 +530,11 @@ Deno.serve(async req => {
       return json({ ok: true });
     }
 
+    // Leaving the team = alumni: profile, positions, claims and the login stay (one login for team and network)
     if (action === "remove") {
       if (m.user_id === who.user.id) return json({ error: "remove_self" }, 400);
-      // The network profile (people) stays: they remain part of the network.
-      await db.from("team_members").delete().eq("id", m.id);
-      // A city login (e.g. aachen@one-aim.org) is never deleted here.
-      const { data: city } = m.user_id
-        ? await db.from("team_accounts").select("user_id").eq("user_id", m.user_id).maybeSingle()
-        : { data: null };
-      if (m.user_id && !city) await db.auth.admin.deleteUser(m.user_id);
+      const { error } = await db.from("team_members").update({ status: "alumni" }).eq("id", m.id);
+      if (error) throw new Error(error.message);
       return json({ ok: true });
     }
 
