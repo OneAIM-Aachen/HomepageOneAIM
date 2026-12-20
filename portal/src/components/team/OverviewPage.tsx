@@ -3,7 +3,6 @@ import { useStore } from "../../lib/store";
 import { appPhase, appTitle, fmtDate, fmtShort, fmtSlot, nowLocal, PIPELINES, today } from "../../lib/fields";
 import { TeamShell, PageHead } from "./TeamShell";
 import { Avatar, PhaseChip, StatusChip } from "../ui/Ui";
-import { IconPlus } from "../ui/Icons";
 
 export default function OverviewPage() {
   const s = useStore(x => x);
@@ -35,8 +34,7 @@ export default function OverviewPage() {
       {acc => (
         <div class="stack" style="gap:24px">
           <PageHead overline="Overview" title={acc.legacy ? `Hi, ${acc.city} team` : `Hi, ${acc.name.split(" ")[0]}`}
-            sub="Everything that needs your attention."
-            actions={<a class="btn btn--primary" href="/applications?new=1"><IconPlus width={18} />New application</a>} />
+            sub="Everything that needs your attention." />
 
           <div class="stats">
             <div class="card stat"><span class="stat__num">{live.length}</span><span class="stat__label">Open applications</span><span class="muted small">accepting applicants right now</span></div>

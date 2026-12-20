@@ -31,3 +31,4 @@ export const IconTeam = (p: P) => <svg {...base} {...p}><rect x="9" y="3" width=
 export const IconCrm = (p: P) => <svg {...base} {...p}><rect x="4" y="3" width="15" height="18" rx="2" /><circle cx="11.5" cy="10" r="2.6" /><path d="M7.5 17c.6-2 2.1-3 4-3s3.4 1 4 3M2.5 8h3M2.5 13h3M21 7v4" /></svg>;
 export const IconEuro = (p: P) => <svg {...base} {...p}><path d="M18 6.5A7 7 0 1 0 18 17.5M4 10h9M4 14h9" /></svg>;
 export const IconBoard = (p: P) => <svg {...base} {...p}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 9h6M7 13h10M7 17h4" /><circle cx="17" cy="9" r="1.2" /></svg>;
+export const IconBook = (p: P) => <svg {...base} {...p}><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" /><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5" /><path d="M9 8h7M9 11.5h5" /></svg>;

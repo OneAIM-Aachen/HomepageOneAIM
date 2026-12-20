@@ -207,6 +207,7 @@ export interface Scorecard { id?: string; name: string; description?: string; cr
 
 export interface Person {
   id: string;
+  /** "" for team members whose email isn't known yet */
   email: string;
   /** Full name, always "first last" */
   name: string;

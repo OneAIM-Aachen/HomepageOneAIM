@@ -1,6 +1,6 @@
 // Small shared UI pieces for team and apply.
 import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { SubmissionStatus } from "../../lib/types";
 import { PHASE_LABEL, STATUS_LABEL, initials, type AppPhase } from "../../lib/fields";
 import { IconX } from "./Icons";
@@ -145,12 +145,82 @@ export function confirmDialog(o: ConfirmOptions): Promise<boolean> {
   });
 }
 
+// ── Unsaved changes: ask before leaving ──────────────────────────────────
+// Every editor with a Save button registers itself with useLeaveGuard. Leaving
+// with unsaved changes (a link, the menu, a tab, closing a drawer) asks:
+// save, discard or keep editing. Closing or reloading the browser tab shows the
+// browser's own warning.
+
+interface Guard { dirty: boolean; save: () => Promise<boolean>; discard: () => void }
+const guards = new Set<{ current: Guard }>();
+const openGuards = () => [...guards].filter(g => g.current.dirty);
+let leaving = false;
+type LeaveChoice = "save" | "discard" | "stay";
+let pushLeave: ((resolve: (c: LeaveChoice) => void) => void) | null = null;
+
+/** `save` resolves true when it worked (false: stay on the page, e.g. a field needs attention) */
+export function useLeaveGuard(dirty: boolean, save: () => Promise<boolean>, discard: () => void) {
+  const ref = useRef<Guard>({ dirty, save, discard });
+  ref.current = { dirty, save, discard };
+  useEffect(() => { guards.add(ref); return () => { guards.delete(ref); }; }, []);
+}
+
+/** Runs `next` (switch tab, close, go to a page) after asking about unsaved changes. false = stayed. */
+export async function leaveGuarded(next: () => void): Promise<boolean> {
+  const open = openGuards();
+  if (open.length) {
+    const choice: LeaveChoice = pushLeave ? await new Promise(r => pushLeave!(r))
+      : window.confirm("You have unsaved changes. Leave without saving?") ? "discard" : "stay";
+    if (choice === "stay") return false;
+    for (const g of open) {
+      if (choice === "save") { if (!(await g.current.save())) return false; }
+      else g.current.discard();
+    }
+  }
+  next();
+  return true;
+}
+
+/** Leaves the page through the guard (links in the page use it automatically) */
+export const goTo = (href: string) => leaveGuarded(() => { leaving = true; window.location.href = href; });
+
 export function ConfirmHost() {
   const [req, setReq] = useState<{ o: ConfirmOptions; resolve: (ok: boolean) => void } | null>(null);
+  const [leave, setLeave] = useState<((c: LeaveChoice) => void) | null>(null);
   useEffect(() => {
     pushConfirm = (o, resolve) => setReq({ o, resolve });
-    return () => { pushConfirm = null; };
+    pushLeave = resolve => setLeave(() => resolve);
+    // Links inside the portal (menu, breadcrumbs, buttons that are links)
+    const click = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !openGuards().length) return;
+      const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!a || a.target === "_blank" || a.hasAttribute("download") || a.origin !== location.origin) return;
+      if (a.pathname === location.pathname && a.search === location.search && a.hash) return;
+      e.preventDefault();
+      goTo(a.href);
+    };
+    const unload = (e: BeforeUnloadEvent) => { if (!leaving && openGuards().length) { e.preventDefault(); e.returnValue = ""; } };
+    document.addEventListener("click", click, true);
+    window.addEventListener("beforeunload", unload);
+    return () => {
+      pushConfirm = null; pushLeave = null;
+      document.removeEventListener("click", click, true);
+      window.removeEventListener("beforeunload", unload);
+    };
   }, []);
+  if (leave) {
+    const close = (c: LeaveChoice) => { leave(c); setLeave(null); };
+    return (
+      <Modal title="Save your changes?" onClose={() => close("stay")}>
+        <p>You have changes that aren't saved yet.</p>
+        <div class="row" style="justify-content:flex-end">
+          <button class="btn btn--ghost" onClick={() => close("stay")}>Keep editing</button>
+          <button class="btn btn--danger" onClick={() => close("discard")}>Discard changes</button>
+          <button class="btn btn--primary" autoFocus onClick={() => close("save")}>Save</button>
+        </div>
+      </Modal>
+    );
+  }
   if (!req) return null;
   const close = (ok: boolean) => { req.resolve(ok); setReq(null); };
   return (

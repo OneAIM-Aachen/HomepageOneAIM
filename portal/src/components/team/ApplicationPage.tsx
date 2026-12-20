@@ -17,7 +17,7 @@ import {
 import { TeamShell, PageHead } from "./TeamShell";
 import { FormBuilder } from "./FormBuilder";
 import { Answers } from "./Answers";
-import { act, Avatar, confirmDialog, Drawer, Field, Modal, PhaseChip, StatusChip, toast, useParam } from "../ui/Ui";
+import { act, Avatar, confirmDialog, Drawer, Field, leaveGuarded, Modal, PhaseChip, StatusChip, toast, useLeaveGuard, useParam } from "../ui/Ui";
 
 import { ApplyPreview } from "../apply/ApplyPages";
 import { uploadImage } from "../../lib/images";
@@ -38,7 +38,7 @@ export default function ApplicationPage() {
   const created = useParam("created") === "1";
   return (
     <TeamShell active="applications">
-      {acc => <Detail acc={acc} id={id ?? ""} initialTab={tab ?? "applicants"} openSub={openSub} created={created} />}
+      {acc => <Detail acc={acc} id={id ?? ""} initialTab={tab ?? (openSub ? "applicants" : "setup")} openSub={openSub} created={created} />}
     </TeamShell>
   );
 }
@@ -51,6 +51,14 @@ function Detail({ acc, id, initialTab, openSub, created }: {
   const feedbackCount = useStore(s => s.feedbacks.filter(f => f.applicationId === id).length);
   const [tab, setTab] = useState<Tab>(initialTab);
   const [preview, setPreview] = useState(false);
+  // Unsaved changes of the open tab (Setup, Application form): the form preview shows them
+  const [drafts, setDrafts] = useState<Record<string, Partial<Application>>>({});
+  const onDraft = (key: string, part: Partial<Application> | null) => setDrafts(x => {
+    if (!part && !(key in x)) return x;
+    const n = { ...x };
+    if (part) n[key] = part; else delete n[key];
+    return n;
+  });
   // Profile to open once when the Applicants tab shows next (from the link or a click in Decisions)
   const [pendingOpen, setPendingOpen] = useState<string | null>(openSub);
   // Decisions tab: profile opened next to the list
@@ -108,7 +116,7 @@ function Detail({ acc, id, initialTab, openSub, created }: {
 
       <nav class="tabs" role="tablist">
         {tabs.map(([k, label, n]) => (
-          <button role="tab" aria-selected={tab === k} class={`tab ${tab === k ? "is-active" : ""}`} onClick={() => setTab(k)}>
+          <button role="tab" aria-selected={tab === k} class={`tab ${tab === k ? "is-active" : ""}`} onClick={() => { if (tab !== k) leaveGuarded(() => setTab(k)); }}>
             {label}{n !== undefined && <span class="count">{n}</span>}
           </button>
         ))}
@@ -131,8 +139,8 @@ function Detail({ acc, id, initialTab, openSub, created }: {
             onClose={() => setSideConfirm(null)} onDone={() => setSideConfirm(null)} />
         )}
       </>}
-      {tab === "setup" && <Setup app={app} hasSubs={subs.length > 0} />}
-      {tab === "form" && <FormTab app={app} hasSubs={subs.length > 0} />}
+      {tab === "setup" && <Setup app={app} hasSubs={subs.length > 0} onDraft={onDraft} />}
+      {tab === "form" && <FormTab app={app} hasSubs={subs.length > 0} onDraft={onDraft} />}
       {tab === "scorecards" && <ScorecardsTab app={app} />}
       {tab === "emails" && <Emails app={app} />}
       {tab === "slots" && <Slots app={app} subs={subs} />}
@@ -140,7 +148,12 @@ function Detail({ acc, id, initialTab, openSub, created }: {
 
       {preview && (
         <Modal title="Preview: the page applicants see" onClose={() => setPreview(false)} page>
-          <ApplyPreview app={asPublicApplication(app, "open")} options={formOptionsFromState(getState())} />
+          {Object.keys(drafts).length > 0 && (
+            <div class="card small" style="background:var(--p-amber-tint);border-color:#F3D19C;margin-bottom:16px" role="status">
+              <strong>Includes changes that aren't saved yet.</strong> Applicants only see them after you press “Save”.
+            </div>
+          )}
+          <ApplyPreview app={asPublicApplication({ ...app, ...Object.assign({}, ...Object.values(drafts)), published: app.published }, "open")} options={formOptionsFromState(getState())} />
         </Modal>
       )}
     </div>
@@ -562,7 +575,7 @@ function ApplicantDrawer({ acc, app, sub, onClose, onDecide, onReview }: {
 const IMAGES = ["/images/aachen-connect.jpg", "/images/aachen-hero.jpg", "/images/munich-connect.jpg",
   "/images/munich-hero.jpg", "/images/frankfurt-connect.jpg", "/images/frankfurt-hero.jpg"];
 
-function Setup({ app, hasSubs }: { app: Application; hasSubs: boolean }) {
+function Setup({ app, hasSubs, onDraft }: { app: Application; hasSubs: boolean; onDraft: (key: string, part: Partial<Application> | null) => void }) {
   const subCount = useStore(s => s.submissions.filter(x => x.applicationId === app.id).length);
   const tagLists = useStore(s => s.tagLists);
   const [d, setD] = useState<Application>(structuredClone(app));
@@ -588,7 +601,16 @@ function Setup({ app, hasSubs }: { app: Application; hasSubs: boolean }) {
     (el?.closest(".field")?.querySelector("input, select, textarea") as HTMLElement | null)?.focus({ preventScroll: true });
   };
   const [busy, setBusy] = useState(false);
-  const save = async () => { setBusy(true); await act(() => saveApplication({ ...d, published: app.published }), "Application saved"); setBusy(false); };
+  const save = async () => {
+    if (bad) { showProblem(); return false; }
+    setBusy(true);
+    const ok = await act(async () => { await saveApplication({ ...d, published: app.published }); return true; }, "Application saved");
+    setBusy(false);
+    return !!ok;
+  };
+  useLeaveGuard(dirty, save, () => setD(structuredClone(app)));
+  useEffect(() => { onDraft("setup", dirty ? { ...d, published: app.published } : null); }, [d, dirty]);
+  useEffect(() => () => onDraft("setup", null), []);
 
   return (
     <div class="stack" style="gap:20px" ref={root}>
@@ -735,10 +757,14 @@ function programDateProblem(r: ProgramDate): { title?: string; to?: string } {
 
 // ── Form ─────────────────────────────────────────────────────────────────
 
-function FormTab({ app, hasSubs }: { app: Application; hasSubs: boolean }) {
+function FormTab({ app, hasSubs, onDraft }: { app: Application; hasSubs: boolean; onDraft: (key: string, part: Partial<Application> | null) => void }) {
   const pick = (a: Application) => structuredClone({ fields: a.fields, intro: a.intro, image: a.image });
   const [d, setD] = useState(pick(app));
   const dirty = !same(d, pick(app));
+  const save = async () => !!(await act(async () => { await saveApplication({ ...app, ...d }); return true; }, "Form saved"));
+  useLeaveGuard(dirty, save, () => setD(pick(app)));
+  useEffect(() => { onDraft("form", dirty ? d : null); }, [d, dirty]);
+  useEffect(() => () => onDraft("form", null), []);
   const upload = (e: Event) => {
     const file = (e.currentTarget as HTMLInputElement).files?.[0];
     if (file) act(async () => { const image = await uploadImage(file, "applications", app.slug); setD(x => ({ ...x, image })); }, "Image uploaded: save to keep it");
@@ -773,7 +799,7 @@ function FormTab({ app, hasSubs }: { app: Application; hasSubs: boolean }) {
       <div class="bulkbar" style={dirty ? "" : "display:none"}>
         <strong>Unsaved form changes</strong>
         <button class="btn btn--ghost btn--sm" onClick={() => setD(pick(app))}>Discard</button>
-        <button class="btn btn--primary btn--sm" onClick={() => act(() => saveApplication({ ...app, ...d }), "Form saved")}>Save form</button>
+        <button class="btn btn--primary btn--sm" onClick={save}>Save form</button>
       </div>
       <p class="muted small">Profile fields used: {app.fields.filter(f => KINDS[f.kind].profile).map(f => KINDS[f.kind].label).join(", ")}</p>
     </div>
@@ -787,6 +813,8 @@ function Emails({ app }: { app: Application }) {
   const [key, setKey] = useState<TemplateKey>(keys[0]!);
   const [t, setT] = useState(structuredClone(app.templates));
   const dirty = !same(t, app.templates);
+  const save = async () => !!(await act(async () => { await saveApplication({ ...app, templates: t }); return true; }, "Emails saved"));
+  useLeaveGuard(dirty, save, () => setT(structuredClone(app.templates)));
   const sample = { name: "Alex Example" };
 
   return (
@@ -817,7 +845,7 @@ function Emails({ app }: { app: Application }) {
       <div class="bulkbar" style={dirty ? "" : "display:none"}>
         <strong>Unsaved email changes</strong>
         <button class="btn btn--ghost btn--sm" onClick={() => setT(structuredClone(app.templates))}>Discard</button>
-        <button class="btn btn--primary btn--sm" onClick={() => act(() => saveApplication({ ...app, templates: t }), "Emails saved")}>Save emails</button>
+        <button class="btn btn--primary btn--sm" onClick={save}>Save emails</button>
       </div>
     </div>
   );
@@ -1144,6 +1172,8 @@ function ScorecardsTab({ app }: { app: Application }) {
   const [drafts, setDrafts] = useState<Partial<Record<ReviewStage, Scorecard>>>(structuredClone(app.scorecards));
   const dirty = !same(drafts, app.scorecards);
   const valid = stages.every(st => !drafts[st] || scorecardValid(drafts[st]!));
+  const save = async () => valid && !!(await act(async () => { await saveApplication({ ...app, scorecards: drafts }); return true; }, "Scorecards saved"));
+  useLeaveGuard(dirty, save, () => setDrafts(structuredClone(app.scorecards)));
   const rated = (st: ReviewStage) => subs.reduce((n, x) => n + x.scoreSheets.filter(y => y.stage === st).length, 0);
 
   return (
@@ -1175,7 +1205,7 @@ function ScorecardsTab({ app }: { app: Application }) {
         );
       })}
       <div class="row">
-        <button class="btn btn--primary" disabled={!dirty || !valid} onClick={() => act(() => saveApplication({ ...app, scorecards: drafts }), "Scorecards saved")}>Save scorecards</button>
+        <button class="btn btn--primary" disabled={!dirty || !valid} onClick={save}>Save scorecards</button>
         {dirty && <button class="btn btn--ghost" onClick={() => setDrafts(structuredClone(app.scorecards))}>Discard changes</button>}
         {!valid && <span class="small field__error">Every category needs a name.</span>}
       </div>

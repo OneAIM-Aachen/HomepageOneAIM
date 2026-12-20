@@ -66,16 +66,29 @@ async function makeLink(db: SupabaseClient, email: string, kind: Kind) {
   return { userId: data.user.id, token: data.properties.hashed_token };
 }
 
-async function sendMail(db: SupabaseClient, to: { email: string; name: string; first_name?: string | null }, kind: Kind, token: string) {
+/**
+ * Team portal emails. `welcome` (joining the team: invite, adding the email, sending
+ * the invitation again) always says welcome. There is one OneAIM login for the team
+ * portal and the network: someone who already has a password (e.g. a participant)
+ * just signs in with it; everyone else sets their password with the link.
+ * Without `welcome` it's the "Forgot password?" email.
+ */
+async function sendMail(db: SupabaseClient, to: { email: string; name: string; first_name?: string | null }, kind: Kind, token: string,
+  welcome?: { userId: string }) {
   const { data: s } = await db.from("email_settings").select("apply_base_url, team_url, apply_url, network_url").single();
   if (!s) throw new Error("email_settings missing");
   const link = areaLink(s, "team", `/welcome?token_hash=${encodeURIComponent(token)}&type=${kind}`);
   const first = to.first_name?.trim() || to.name.split(" ")[0];
-  const subject = kind === "invite" ? "Your OneAIM team account" : "Set a new password for the OneAIM team portal";
-  const body = kind === "invite"
-    ? `Hi ${first},\n\nwelcome to the OneAIM team! You now have your own account for the team portal.\n\nSet your password here:\n${link}\n\nThe link works once and expires after a while. If it has expired, use "Forgot password?" on the login page.\n\nSee you in the portal!\nOneAIM`
-    : `Hi ${first},\n\nset a new password for the OneAIM team portal here:\n${link}\n\nThe link works once and expires after a while. If you didn't ask for this, you can ignore this email.\n\nOneAIM`;
-  await brevo(db, to, subject, body);
+  if (welcome || kind === "invite") {
+    const { data: pw } = welcome ? await db.from("password_set").select("user_id").eq("user_id", welcome.userId).maybeSingle() : { data: null };
+    const body = pw
+      ? `Hi ${first},\n\nwelcome to the OneAIM team! You now have access to the team portal.\n\nSign in with your usual OneAIM login (the same email and password as for the OneAIM network):\n${areaLink(s, "team", "/login")}\n\nForgot your password? Use "Forgot password?" on the login page.\n\nSee you in the portal!\nOneAIM`
+      : `Hi ${first},\n\nwelcome to the OneAIM team! You now have access to the team portal.\n\nSet your password here:\n${link}\n\nThe link works once and expires after a while. If it has expired, use "Forgot password?" on the login page. With this password you can also sign in to the OneAIM network.\n\nSee you in the portal!\nOneAIM`;
+    await brevo(db, to, "Welcome to the OneAIM team", body);
+    return;
+  }
+  const body = `Hi ${first},\n\nset a new password for the OneAIM team portal here:\n${link}\n\nThe link works once and expires after a while. If you didn't ask for this, you can ignore this email.\n\nOneAIM`;
+  await brevo(db, to, "Set a new password for the OneAIM team portal", body);
 }
 
 /** Password link for the network ("Forgot password?"): one-time link, /network/welcome?token_hash=… */
@@ -453,7 +466,7 @@ Deno.serve(async req => {
       }).select("id").single();
       if (error) throw new Error(error.message);
       try {
-        await sendMail(db, { email, name, first_name: firstName || null }, link.kind, link.token);
+        await sendMail(db, { email, name, first_name: firstName || null }, link.kind, link.token, { userId: link.userId });
       } catch (e) {
         return json({ id: member.id, mailError: String(e instanceof Error ? e.message : e) });
       }
@@ -478,7 +491,7 @@ Deno.serve(async req => {
         .update({ email, user_id: link.userId, invited_at: new Date().toISOString() }).eq("id", m.id);
       if (error) throw new Error(error.message);
       try {
-        await sendMail(db, { email, name: m.name, first_name: m.first_name }, link.kind, link.token);
+        await sendMail(db, { email, name: m.name, first_name: m.first_name }, link.kind, link.token, { userId: link.userId });
       } catch (e) {
         return json({ ok: true, mailError: String(e instanceof Error ? e.message : e) });
       }
@@ -498,7 +511,7 @@ Deno.serve(async req => {
       const link = await linkFor(db, m.email);
       if (!m.user_id) await db.from("team_members").update({ user_id: link.userId }).eq("id", m.id);
       await db.from("team_members").update({ invited_at: new Date().toISOString() }).eq("id", m.id);
-      await sendMail(db, m, link.kind, link.token);
+      await sendMail(db, m, link.kind, link.token, { userId: link.userId });
       return json({ ok: true });
     }
 

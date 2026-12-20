@@ -24,6 +24,8 @@
 *, *::before, *::after { box-sizing: border-box; }
 
 html, body { margin: 0; }
+/* Space for the scrollbar is always kept, so the page doesn't shift sideways when it appears */
+html { overflow-y: scroll; }
 
 body {
   min-height: 100vh;
@@ -273,6 +275,7 @@ select.input { appearance: none; padding-right: 36px;
 .nav__item:hover { background: var(--p-chip); color: var(--color-text-heading); }
 .nav__item.is-active { background: var(--p-blue-tint); color: var(--color-brand-blue); }
 .nav__item.is-active svg { opacity: 1; }
+.nav__beta { margin-left: auto; font-size: 10.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-accent-purple); background: #F3E9FE; border-radius: 999px; padding: 2px 8px; }
 .nav__badge { margin-left: auto; font-size: 11.5px; background: var(--color-accent-pink); color: #fff; border-radius: 999px; padding: 1px 7px; }
 .nav__section { font-size: 11px; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase; color: var(--color-text-muted); padding: 16px 12px 6px; }
 
@@ -291,7 +294,8 @@ select.input { appearance: none; padding-right: 36px;
 .mobile-bar { display: none; }
 
 @media (max-width: 920px) {
-  .shell { grid-template-columns: 1fr; }
+  /* Short pages: don't stretch the top bar, so the page doesn't jump between tabs */
+  .shell { grid-template-columns: 1fr; align-content: start; }
   .sidebar {
     position: fixed; inset: 0 auto 0 0; width: 280px; z-index: 50;
     transform: translateX(-100%); transition: transform var(--transition-base);
@@ -1112,6 +1116,34 @@ body:has(.bulkbar) .main { padding-bottom: 16px; }
 .web-preview h2 { font-size: 1.25rem; }
 .web-preview blockquote { margin: 0; padding-left: 20px; border-left: 3px solid var(--p-line); font-style: italic; }
 .web-preview a { color: var(--color-brand-blue); text-decoration: underline; }
+/* Website → News: preview of the news page (same look as src/pages/news/[article].astro) */
+.news-pv { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.news-pv__back { font-size: 14px; font-weight: 600; color: var(--color-brand-blue); margin-bottom: 8px; }
+.news-pv__date { font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-accent-purple); }
+.news-pv__title { font-size: clamp(1.9rem, 1.3rem + 2.2vw, 2.75rem); line-height: 1.12; letter-spacing: -0.01em; }
+.news-pv__chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+.news-pv__tag { white-space: nowrap; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 4px 10px; }
+.news-pv__tag--city { color: var(--color-brand-blue); background: #E5EDFF; }
+.news-pv__tag--program { color: var(--color-accent-purple); background: #F1E5FE; }
+.news-pv__tag--other { color: #1a2299; background: #E8EEFF; }
+.news-pv__media { margin: 0 0 16px; border-radius: 24px; overflow: hidden; height: clamp(220px, 30vw, 380px); box-shadow: 0 8px 32px rgba(35, 42, 207, 0.08); }
+.news-pv__media img { width: 100%; height: 100%; object-fit: cover; object-position: center 60%; }
+.news-pv__body, .news-pv__text { display: flex; flex-direction: column; gap: 24px; }
+.news-pv__body p, .news-pv__body li, .news-pv__body blockquote { font-size: 1.125rem; line-height: 1.75; margin: 0; }
+.news-pv__body h2 { font-size: 1.5rem; line-height: 1.3; margin-top: 16px; }
+.news-pv__body ul { list-style: disc; padding-left: 1.4em; display: grid; gap: 8px; margin: 0; }
+.news-pv__body blockquote { padding-left: 24px; border-left: 3px solid var(--p-line); font-style: italic; }
+.news-pv__body a { color: var(--color-brand-blue); text-decoration: underline; text-underline-offset: 3px; }
+.news-pv__lead { font-weight: 600; color: var(--color-text-heading); padding-left: 24px; border-left: 3px solid #E8EEFF; }
+
+/* Website texts: formatting shown while writing */
+.rich-editor { min-height: 260px; height: auto; padding: 14px 16px; line-height: 1.7; display: flex; flex-direction: column; gap: 12px; cursor: text; white-space: normal; overflow-wrap: anywhere; }
+.rich-editor > * { margin: 0; }
+.rich-editor ul { list-style: disc; padding-left: 1.4em; }
+.rich-editor h2 { font-size: 1.25rem; }
+.rich-editor blockquote { padding-left: 18px; border-left: 3px solid var(--p-line); font-style: italic; }
+.rich-editor a { color: var(--color-brand-blue); text-decoration: underline; }
+.rich-btn.is-on { background: var(--p-blue-tint); color: var(--color-brand-blue); }
 .web-actions {
   position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   padding: 14px 76px 14px 0; background: var(--p-bg);  /* right: room for the bug report button */ border-top: 1px solid var(--p-line);

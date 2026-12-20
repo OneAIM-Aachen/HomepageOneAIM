@@ -25,6 +25,12 @@ import { areaUrl } from "./areas";
 
 // ── State ────────────────────────────────────────────────────────────────
 
+/** Emails of the old city address aachen@one-aim.org (read by the same mailbox): not shown under Emails */
+const CITY_ADDRESS = /\baachen@one-aim\.org\b/i;
+const cityMailbox = (m: { from_email?: string; to_text?: string | null; cc_text?: string | null }) =>
+  !/applications@one-aim\.org/i.test(`${m.to_text ?? ""} ${m.cc_text ?? ""}`)
+  && (CITY_ADDRESS.test(m.from_email ?? "") || CITY_ADDRESS.test(m.to_text ?? "") || CITY_ADDRESS.test(m.cc_text ?? ""));
+
 const EMPTY: State = {
   team: [], scorecards: [], posts: [], networkAccounts: {}, departments: [], tagLists: { semesters: [], programs: [], locations: [] },
   blueprints: [], applications: [], submissions: [], feedbacks: [], feedbackResponses: [], people: [], eventContacts: [], eventSignups: [], outbox: [], inbox: [], mailbox: null,
@@ -327,7 +333,7 @@ export async function loadAll(): Promise<void> {
       id: f.id, feedbackId: f.feedback_id, submissionId: f.submission_id, answers: f.answers ?? {}, submittedAt: f.submitted_at,
     }) as FeedbackResponse),
     people: (check(people) as any[]).map(p => ({
-      id: p.id, email: p.email, name: p.name, firstName: p.first_name ?? "", lastName: p.last_name ?? "", phone: p.phone ?? undefined, linkedin: p.linkedin ?? undefined,
+      id: p.id, email: p.email ?? "", name: p.name, firstName: p.first_name ?? "", lastName: p.last_name ?? "", phone: p.phone ?? undefined, linkedin: p.linkedin ?? undefined,
       universities: p.universities ?? [], studyPrograms: p.study_programs ?? [], companies: p.companies ?? [],
       researchGroups: p.research_groups ?? [], publications: p.publications ?? [], semester: p.semester ?? undefined,
       degree: p.degree ?? undefined, cv: p.cv ?? undefined, firstSeen: p.first_seen_at,
@@ -367,7 +373,7 @@ export async function loadAll(): Promise<void> {
       references: [...(m.references_ids ?? []), ...(m.in_reply_to ? [m.in_reply_to] : [])],
       moreTo: m.more_to ?? [], cc: m.cc_emails ?? [],
     }) as SentEmail),
-    inbox: (check(inbox) as any[]).map(m => ({
+    inbox: (check(inbox) as any[]).filter(m => !cityMailbox(m)).map(m => ({
       id: m.id, messageId: m.message_id ?? undefined, references: m.references_ids ?? [],
       fromEmail: m.from_email ?? undefined, fromName: m.from_name ?? undefined, to: m.to_text ?? undefined, cc: m.cc_text ?? undefined,
       subject: m.subject, body: m.body_text, attachments: m.attachments ?? [], receivedAt: m.received_at,

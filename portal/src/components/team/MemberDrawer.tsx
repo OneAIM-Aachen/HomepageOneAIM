@@ -8,7 +8,7 @@ import { activateMember, changePersonEmail, checkinNow, formOptionsFromState, re
 import { IMAGE_ACCEPT, removeOldImage, uploadImage } from "../../lib/images";
 import { isDemoId } from "../../lib/demo";
 import { DEGREE_OPTIONS, fmtDate, SEMESTER_OPTIONS } from "../../lib/fields";
-import { act, Avatar, confirmDialog, Drawer, Field } from "../ui/Ui";
+import { act, Avatar, confirmDialog, Drawer, Field, leaveGuarded, useLeaveGuard } from "../ui/Ui";
 import { IconPlus, IconTrash } from "../ui/Icons";
 import { ListPicker } from "../apply/ListPicker";
 import { PhoneInput } from "../ui/ContactInputs";
@@ -84,7 +84,9 @@ export function MemberDrawer({ member: m, acc, onClose }: { member: TeamMember; 
     if (problem) throw new Error(problem);
     await updateMember(m.id, d);
     if (person) await updatePersonDetails(person.id, p);
+    return true;
   }, "Profile saved");
+  useLeaveGuard(dirty, async () => !!(await save()), () => undefined);
 
   const photo = (e: Event) => {
     const f = (e.currentTarget as HTMLInputElement).files?.[0];
@@ -105,7 +107,7 @@ export function MemberDrawer({ member: m, acc, onClose }: { member: TeamMember; 
   };
 
   return (
-    <Drawer onClose={onClose}
+    <Drawer onClose={() => leaveGuarded(onClose)}
       head={<div class="row" style="flex-wrap:nowrap">
         <Avatar name={m.name} src={m.photo} large />
         <div style="min-width:0">

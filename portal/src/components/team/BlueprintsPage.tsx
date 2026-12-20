@@ -6,7 +6,7 @@ import { fmtDate } from "../../lib/fields";
 import { TeamShell, PageHead } from "./TeamShell";
 import { FormBuilder } from "./FormBuilder";
 import { FormRenderer } from "../apply/FormRenderer";
-import { act, confirmDialog, Field, Modal, useParam } from "../ui/Ui";
+import { act, confirmDialog, Field, Modal, useLeaveGuard, useParam } from "../ui/Ui";
 import { IconCopy, IconPlus, IconTrash } from "../ui/Icons";
 
 export default function BlueprintsPage() {
@@ -126,6 +126,9 @@ function Editor({ id }: { id: string }) {
   const original = useStore(s => s.blueprints.find(b => b.id === id));
   const [draft, setDraft] = useState<Blueprint | undefined>(original ? structuredClone(original) : undefined);
   const [preview, setPreview] = useState(false);
+  const dirtyNow = !!original && !!draft && JSON.stringify([draft.name, draft.description, draft.fields]) !== JSON.stringify([original.name, original.description, original.fields]);
+  useLeaveGuard(dirtyNow, async () => !!draft && !!(await act(async () => { await saveBlueprint(draft); return true; }, "Blueprint saved")),
+    () => setDraft(original ? structuredClone(original) : undefined));
 
   if (!original || !draft) return <div class="empty">This blueprint does not exist. <a href="/blueprints">Back to blueprints</a></div>;
 
@@ -157,7 +160,7 @@ function Editor({ id }: { id: string }) {
         <Field label="Blueprint name" required>
           <input class="input" value={draft.name} onInput={e => setDraft({ ...draft, name: e.currentTarget.value })} />
         </Field>
-        <Field label={feedback ? "Intro text" : "Description"} help={feedback ? "Shown above the questions, e.g. a thank-you and how long it takes." : "Shown when choosing a blueprint, and used as default intro text."}>
+        <Field label={feedback ? "Intro text" : "Description"} help={feedback ? "Shown above the questions, e.g. a thank-you and how long it takes." : "Shown when choosing a blueprint, and used as default intro text."} helpBelow>
           <input class="input" value={draft.description} onInput={e => setDraft({ ...draft, description: e.currentTarget.value })} />
         </Field>
       </div>

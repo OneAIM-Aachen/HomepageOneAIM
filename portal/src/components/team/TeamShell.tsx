@@ -11,12 +11,12 @@ import { Avatar, ConfirmHost, Modal, Toaster, toast } from "../ui/Ui";
 import { MemberDrawer } from "./MemberDrawer";
 import { BugReport } from "./BugReport";
 import {
-  IconApps, IconBlueprint, IconChart, IconEuro, IconExternal, IconHome, IconLogout, IconMail, IconMenu, IconGlobe, IconBoard, IconCrm, IconSettings, IconTeam,
+  IconApps, IconBlueprint, IconChart, IconEuro, IconExternal, IconHome, IconLogout, IconMail, IconMenu, IconGlobe, IconBoard, IconBook, IconCrm, IconSettings, IconTeam,
 } from "../ui/Icons";
 import { areaHref } from "../../lib/areas";
 import { conversationKey, isNotificationSender } from "../../lib/mail";
 
-export type NavKey = "overview" | "applications" | "blueprints" | "crm" | "board" | "website" | "insights" | "outbox" | "finance" | "team" | "settings";
+export type NavKey = "overview" | "applications" | "blueprints" | "crm" | "board" | "website" | "insights" | "outbox" | "finance" | "knowledge" | "team" | "settings";
 
 const NAV: { key: NavKey; label: string; href: string; Icon: typeof IconHome }[] = [
   { key: "overview", label: "Overview", href: "/", Icon: IconHome },
@@ -28,6 +28,7 @@ const NAV: { key: NavKey; label: string; href: string; Icon: typeof IconHome }[]
   { key: "insights", label: "Insights", href: "/insights", Icon: IconChart },
   { key: "outbox", label: "Emails", href: "/outbox", Icon: IconMail },
   { key: "finance", label: "Finance", href: "/finance", Icon: IconEuro },
+  { key: "knowledge", label: "Knowledge share", href: "/knowledge", Icon: IconBook },
 ];
 const NAV2: typeof NAV = [
   { key: "team", label: "Team overview", href: "/team", Icon: IconTeam },
@@ -98,6 +99,8 @@ export function TeamShell({ active, children }: { active: NavKey; children: (acc
       {n.key === "applications" && newCount > 0 && <span class="nav__badge" title="Applicants waiting for screening">{newCount}</span>}
       {n.key === "board" && pendingPosts > 0 && <span class="nav__badge" title="Posts waiting for approval">{pendingPosts}</span>}
       {n.key === "outbox" && unreadMail > 0 && <span class="nav__badge" title="Unread conversations">{unreadMail}</span>}
+      {n.key === "finance" && <span class="nav__beta" title="Not fully tested yet">Beta</span>}
+      {n.key === "knowledge" && <span class="nav__beta" title="Coming soon">Soon</span>}
     </a>
   );
 

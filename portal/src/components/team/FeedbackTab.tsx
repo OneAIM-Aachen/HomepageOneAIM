@@ -14,7 +14,7 @@ import { isDemoId } from "../../lib/demo";
 import { FormBuilder } from "./FormBuilder";
 import { FieldAnswers } from "./Answers";
 import { FormRenderer } from "../apply/FormRenderer";
-import { act, Avatar, confirmDialog, Field, Modal, toast } from "../ui/Ui";
+import { act, Avatar, confirmDialog, Field, Modal, toast, useLeaveGuard } from "../ui/Ui";
 import { IconPlus } from "../ui/Icons";
 import { same } from "../../lib/same";
 
@@ -352,6 +352,8 @@ function FormEditor({ fb, answered, demo }: { fb: FeedbackForm; answered: number
   const [fields, setFields] = useState(structuredClone(fb.fields));
   const [preview, setPreview] = useState(false);
   const dirty = intro !== fb.intro || !same(fields, fb.fields);
+  useLeaveGuard(dirty && !demo, async () => !!(await act(async () => { await saveFeedback({ ...fb, intro, fields }); return true; }, "Form saved")),
+    () => { setIntro(fb.intro); setFields(structuredClone(fb.fields)); });
 
   return (
     <div class="stack">
@@ -384,6 +386,8 @@ function FormEditor({ fb, answered, demo }: { fb: FeedbackForm; answered: number
 function EmailEditor({ app, fb, demo }: { app: Application; fb: FeedbackForm; demo: boolean }) {
   const [t, setT] = useState({ subject: fb.subject, body: fb.body });
   const dirty = t.subject !== fb.subject || t.body !== fb.body;
+  useLeaveGuard(dirty && !demo, async () => !!(await act(async () => { await saveFeedback({ ...fb, ...t }); return true; }, "Email saved")),
+    () => setT({ subject: fb.subject, body: fb.body }));
   const sample = { name: "Alex Example" };
   const missingLink = !t.body.includes("{feedback_link}");
   return (

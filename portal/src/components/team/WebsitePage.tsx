@@ -7,7 +7,8 @@ import type { ComponentChildren } from "preact";
 import type { ProgramDate } from "../../lib/types";
 import { TeamShell, PageHead } from "./TeamShell";
 import { TextEditor } from "./TextEditor";
-import { act, confirmDialog, Field, Modal, toast } from "../ui/Ui";
+import { richText } from "../../../../src/lib/richText";
+import { act, confirmDialog, Field, leaveGuarded, Modal, toast, useLeaveGuard } from "../ui/Ui";
 import { IconExternal, IconPlus } from "../ui/Icons";
 import { areaHref } from "../../lib/areas";
 import { fmtDate, formatFee, parseFee } from "../../lib/fields";
@@ -85,7 +86,10 @@ function Website() {
         sub="News, publications, events and partners on one-aim.org (the team list is edited in the team overview). The website keeps its pages for 5 minutes, so changes show there within about 5 minutes."
         actions={<>
           <a class="btn btn--secondary" href={areaHref("site", tab.page("").replace(/\/$/, ""))} target="_blank" rel="noopener">View on website</a>
-          {!choosing && !batch && <button class="btn btn--primary" onClick={() => setEditing({ table })}><IconPlus width={18} />{tab.table === "website_news" ? "Write news" : batch ? "Add partner" : `New ${tab.one}`}</button>}
+          {!choosing && !batch
+            ? <button class="btn btn--primary" onClick={() => setEditing({ table })}><IconPlus width={18} />{tab.table === "website_news" ? "Write news" : `New ${tab.one}`}</button>
+            // Same space when there's nothing to add, so the tabs below don't move
+            : <button class="btn btn--primary" style="visibility:hidden" aria-hidden="true" tabIndex={-1}><IconPlus width={18} />New</button>}
         </>} />
       <MoveImages onMoved={reload} />
 
@@ -133,7 +137,7 @@ function rowsFor(data: WebsiteData, table: Table, city: (id: string) => string, 
     case "website_news": return data.website_news.map(n => ({ id: n.id, title: n.title, image: n.image_url, published: n.published, meta: [fmtDate(n.date), ...n.cities.map(city), ...n.programs.map(program)] }));
     case "website_publications": return data.website_publications.map(p => ({ id: p.id, title: p.title, image: p.image_url, published: p.published, meta: [String(p.year), p.kind ?? "", p.authors.join(", ")] }));
     case "website_events": return data.website_events.map(e => ({ id: e.id, title: e.title, image: e.image_url, published: e.published, meta: [e.date_label ?? fmtDate(e.date), [e.city && e.city !== "all" ? city(e.city) : "All cities", e.online ? "online" : ""].filter(Boolean).join(" · "), e.signup ? `${data.signups.filter(x => x.event_id === e.id).length} signed up` : ""] }));
-    case "website_partners": return data.website_partners.map((p, i) => ({ id: p.id, title: p.name, image: p.logo_url, published: p.published, meta: [`${i + 1}.`, p.type === "sponsor" ? "Sponsor" : "Partner", p.on_landing ? "On the home page" : ""] }));
+    case "website_partners": return data.website_partners.map((p, i) => ({ id: p.id, title: p.name, image: p.logo_url, published: p.published, meta: [`${i + 1}.`, p.type === "sponsor" ? "Sponsor" : "Partner", p.on_landing ? "On the landing page" : ""] }));
     case "website_batch_partners": return data.website_batch_partners.map(p => ({ id: p.id, title: p.name, image: p.logo_url, published: p.published, meta: [data.semesters.find(x => x.id === p.semester_id)?.label ?? "", city(p.city), PARTNER_CATEGORIES.find(c => c.id === p.category)?.label ?? "", p.text] }));
   }
 }
@@ -184,17 +188,10 @@ function useEntry<T extends Table>(table: T, p: FormProps<{ id: string; slug: st
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const dirty = !!file || !!opts.changed || !same(d, initial);
-  const dirtyRef = useRef(dirty);
-  dirtyRef.current = dirty;
-  useEffect(() => {
-    const warn = (e: BeforeUnloadEvent) => { if (dirtyRef.current) e.preventDefault(); };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, []);
   const img = (x: Draft<T>) => (x as Record<string, unknown>)[opts.image] as string | null;
 
   const save = async (published: boolean) => {
-    if (published && opts.beforePublish && !(await opts.beforePublish(d, !!file || !!img(d)))) return;
+    if (published && opts.beforePublish && !(await opts.beforePublish(d, !!file || !!img(d)))) return false;
     setBusy(true);
     const done = await act(async () => {
       const next = { ...d, published };
@@ -207,10 +204,11 @@ function useEntry<T extends Table>(table: T, p: FormProps<{ id: string; slug: st
     }, !published ? (p.row?.published ? "Taken off the website" : "Draft saved") : p.row?.published ? "Saved: the website updates within about 5 minutes" : "Published: on the website within about 5 minutes");
     setBusy(false);
     if (done) p.close();
+    return !!done;
   };
-  const leave = async () => {
-    if (!dirty || await confirmDialog({ title: "Leave without saving?", message: "Your changes will be lost.", confirmLabel: "Leave", danger: true })) p.close();
-  };
+  // Leaving with unsaved changes: save (published stays as it is) or discard
+  useLeaveGuard(dirty, () => save(!!p.row?.published), () => { setD(initial); setFile(null); });
+  const leave = () => leaveGuarded(p.close);
   const remove = async () => {
     if (!p.row || !(await confirmDialog({ title: "Delete this entry?", message: "It disappears from the website and can't be restored. To hide it for now, use “Take off the website”.", confirmLabel: "Delete", danger: true }))) return;
     if (await act(async () => {
@@ -224,8 +222,10 @@ function useEntry<T extends Table>(table: T, p: FormProps<{ id: string; slug: st
 }
 type Entry = Pick<ReturnType<typeof useEntry>, "busy" | "dirty" | "save" | "leave" | "remove">;
 
-function Frame({ e, row, tab, missing, children }: {
+function Frame({ e, row, tab, missing, children, extra }: {
   e: Entry; row?: { slug: string; published: boolean; city?: string | null }; tab: Table; missing: string[]; children: ComponentChildren;
+  /** More buttons in the top row, e.g. "Preview page" */
+  extra?: ComponentChildren;
 }) {
   const t = TABS.find(x => x.table === tab)!;
   const off = e.busy || missing.length > 0;
@@ -234,6 +234,7 @@ function Frame({ e, row, tab, missing, children }: {
       <div class="row">
         <button type="button" class="btn btn--ghost btn--sm" onClick={e.leave}>← {t.label}</button>
         <span class="spacer" />
+        {extra}
         {row && <span class={`chip chip--dot ${row.published ? "chip--green" : "chip--gray"}`}>{row.published ? "Published" : "Draft"}</span>}
         {row?.published && <a class="btn btn--ghost btn--sm" href={areaHref("site", t.page(row.slug, row.city ?? undefined))} target="_blank" rel="noopener"><IconExternal width={16} />View</a>}
       </div>
@@ -329,9 +330,16 @@ function NewsForm(p: FormProps<NewsRow>) {
     }),
   });
   const { d, set } = e;
+  const [preview, setPreview] = useState(false);
   const missing = [d.title.trim().length < 3 && "title", !d.date && "date", !d.excerpt.trim() && "short summary"].filter((x): x is string => !!x);
+  // AIM Educate and AIM Science aren't used for news (still shown if an older post has them)
+  const programs = p.data.programs.filter(x => !/educate|science/i.test(x.name) || d.programs.includes(x.id));
+  const EVENT = "Event";
+  const isEvent = d.tags.includes(EVENT);
   return (
-    <Frame e={e} row={p.row} tab="website_news" missing={missing}>
+    <Frame e={e} row={p.row} tab="website_news" missing={missing}
+      extra={<button type="button" class="btn btn--secondary btn--sm" onClick={() => setPreview(true)}>Preview page</button>}>
+      {preview && <NewsPreview d={d} file={e.file} data={p.data} onClose={() => setPreview(false)} />}
       <section class="card stack">
         <Field label="Title" required><input class="input" maxLength={160} value={d.title} onInput={x => set({ title: x.currentTarget.value })} /></Field>
         <Field label="Short summary" required help="One or two sentences, shown on the cards and above the text."><textarea class="input" rows={2} style="min-height:70px" maxLength={400} value={d.excerpt} onInput={x => set({ excerpt: x.currentTarget.value })} /></Field>
@@ -344,12 +352,54 @@ function NewsForm(p: FormProps<NewsRow>) {
       <section class="card stack">
         <div class="grid-2">
           <Field label="Date" required><DateInput value={d.date} onChange={date => set({ date })} /></Field>
-          <Field label="Extra labels" help="Optional, separated by commas"><ListInput value={d.tags} onChange={tags => set({ tags })} placeholder="e.g. Makeathon, Partnership" /></Field>
+          <Field label="Extra labels" help="Optional, separated by commas"><ListInput value={d.tags.filter(t => t !== EVENT)} onChange={tags => set({ tags: isEvent ? [EVENT, ...tags.filter(t => t !== EVENT)] : tags })} placeholder="e.g. Makeathon, Partnership" /></Field>
         </div>
         <Choices label="Cities" help="The post also appears on these city pages." options={p.data.locations} value={d.cities} onChange={cities => set({ cities })} />
-        <Choices label="Programs" options={p.data.programs} value={d.programs} onChange={programs => set({ programs })} />
+        <div class="field">
+          <span class="field__label">Programs and topics</span>
+          <div class="row" style="gap:6px" role="group" aria-label="Programs and topics">
+            {programs.map(o => (
+              <button type="button" aria-pressed={d.programs.includes(o.id)} class={`chip-btn ${d.programs.includes(o.id) ? "is-active" : ""}`}
+                onClick={() => set({ programs: d.programs.includes(o.id) ? d.programs.filter(x => x !== o.id) : [...d.programs, o.id] })}>{o.name}</button>
+            ))}
+            <button type="button" aria-pressed={isEvent} class={`chip-btn ${isEvent ? "is-active" : ""}`}
+              onClick={() => set({ tags: isEvent ? d.tags.filter(t => t !== EVENT) : [EVENT, ...d.tags] })}>{EVENT}</button>
+          </div>
+        </div>
       </section>
     </Frame>
+  );
+}
+
+/** The news page as it will look on the website (unsaved changes included) */
+function NewsPreview({ d, file, data, onClose }: { d: Draft<"website_news">; file: File | null; data: WebsiteData; onClose: () => void }) {
+  const [img, setImg] = useState<string | undefined>();
+  useEffect(() => {
+    if (!file) { setImg(imageUrl(d.image_url) ?? undefined); return; }
+    const u = URL.createObjectURL(file);
+    setImg(u);
+    return () => URL.revokeObjectURL(u);
+  }, [file, d.image_url]);
+  const date = d.date ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" }).format(new Date(d.date)) : "";
+  return (
+    <Modal title="Preview: news page" onClose={onClose} wide>
+      <p class="muted small" style="margin-bottom:12px">Shows your current changes. They are only on the website after saving.</p>
+      <article class="news-pv">
+        <span class="news-pv__back">← All news</span>
+        <p class="news-pv__date">{date}</p>
+        <h1 class="news-pv__title">{d.title || "Title"}</h1>
+        <div class="news-pv__chips">
+          {d.cities.map(c => <span class="news-pv__tag news-pv__tag--city">{data.locations.find(l => l.id === c)?.name ?? c}</span>)}
+          {d.programs.map(x => <span class="news-pv__tag news-pv__tag--program">{data.programs.find(o => o.id === x)?.name ?? x}</span>)}
+          {d.tags.map(t => <span class="news-pv__tag news-pv__tag--other">{t}</span>)}
+        </div>
+        {img && <figure class="news-pv__media"><img src={img} alt={d.image_alt ?? ""} /></figure>}
+        <div class="news-pv__body">
+          {d.excerpt && <p class="news-pv__lead">{d.excerpt}</p>}
+          <div class="news-pv__text" dangerouslySetInnerHTML={{ __html: richText(d.body) }} />
+        </div>
+      </article>
+    </Modal>
   );
 }
 
@@ -532,7 +582,7 @@ function PartnerForm(p: FormProps<PartnerRow>) {
           <Field label="Position in the list" help={`1 = first, ${total} = last`}><input class="input" type="number" min={1} max={total} value={position || ""} onInput={x => setPosition(Number(x.currentTarget.value))} /></Field>
         </div>
         <ImageField logo label="Logo *" help="SVG or PNG with a transparent or white background." url={d.logo_url} file={e.file} onFile={e.setFile} onRemove={() => set({ logo_url: null })} />
-        <label class="check"><input type="checkbox" checked={d.on_landing} onChange={x => set({ on_landing: x.currentTarget.checked })} /><span>Show the logo on the home page</span></label>
+        <label class="check"><input type="checkbox" checked={d.on_landing} onChange={x => set({ on_landing: x.currentTarget.checked })} /><span>Show the logo on the landing page</span></label>
       </section>
     </Frame>
   );

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Account, Application, EventContact, FileRef, Person, Submission, SubmissionStatus } from "../../lib/types";
 import { actorLabel, applicantScore, changePersonEmail, deletePerson, inviteToNetworkSite, mergePeople, updatePersonName, loadEmailSettings, personalize, removeEventContact, ROLE_LABEL, sendGroupEmail, useStore, type EmailSettings } from "../../lib/store";
-import { applicantCity, appTitle, DEGREE_OPTIONS, fmtDate, SEMESTER_OPTIONS, STATUS_LABEL, TEMPLATE_LABEL } from "../../lib/fields";
+import { ALL_CITIES, applicantCity, appTitle, DEGREE_OPTIONS, fmtDate, SEMESTER_OPTIONS, STATUS_LABEL, TEMPLATE_LABEL } from "../../lib/fields";
 import { TeamShell, PageHead } from "./TeamShell";
 import { act, Avatar, confirmDialog, Drawer, errorText, Field, Modal, StatusChip, toast, useParam } from "../ui/Ui";
 import { IconDownload, IconFile, IconMail, IconSearch } from "../ui/Icons";
@@ -27,6 +27,8 @@ type Outcome = "" | "accepted" | "rejected" | "pending";
 const contactCities = (c: EventContact) => [...c.cities, ...(c.anyCity ? ["All cities"] : [])].join(", ");
 
 // Filters can come from the URL (links from the Insights page)
+/** Lower case without accents, for the search */
+const plain = (t: string) => t.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
 const param = (k: string) => (typeof window === "undefined" ? "" : new URLSearchParams(location.search).get(k) ?? "");
 
 function Crm({ acc, initial }: { acc: Account; initial: string | null }) {
@@ -44,8 +46,7 @@ function Crm({ acc, initial }: { acc: Account; initial: string | null }) {
   const [termSem, setTermSem] = useState(param("sem"));
   const [degree, setDegree] = useState(param("degree"));
   const [appId, setAppId] = useState(param("app"));
-  const [teamOnly, setTeamOnly] = useState(param("team") === "1");
-  const [kind, setKind] = useState<"" | "applied" | "event">("");
+  const [kind, setKind] = useState<"" | "applied" | "team" | "event">(param("team") === "1" ? "team" : "");
   const [open, setOpen] = useState<string | null>(initial);
 
   const rows = useMemo(() => {
@@ -65,24 +66,28 @@ function Crm({ acc, initial }: { acc: Account; initial: string | null }) {
   const categoryOf = (name: string) => s.studyPrograms.find(p => p.name === name)?.category ?? "Other";
   const isAccepted = (st: SubmissionStatus) => st === "accepted" || st === "confirmed";
 
+  const terms = plain(q).split(/\s+/).filter(Boolean);
   const filtered = rows.filter(({ p, subs, contact }) => {
     if (kind === "applied" && !subs.length) return false;
     if (kind === "event" && !contact) return false;
-    const ql = q.toLowerCase();
-    if (ql && !`${p.name} ${p.email}`.toLowerCase().includes(ql)) return false;
+    // Every word has to match (any order), accents and capitals ignored: "müller anna" finds "Anna Muller"
+    if (terms.length) { const hay = plain(`${p.name} ${p.email}`); if (!terms.every(t => hay.includes(t))) return false; }
     if (!matchesFilter(p.companies.map(c => c.company), company, s.companies)) return false;
     if (!matchesFilter(p.universities, uni, s.universities)) return false;
     if (!matchesFilter(p.studyPrograms, studyProg, s.studyPrograms)) return false;
     if (field && !p.studyPrograms.some(x => categoryOf(x) === field)) return false;
     if (termSem && p.semester !== termSem) return false;
     if (degree && p.degree !== degree) return false;
-    if (teamOnly && !s.team.some(m => m.personId === p.id)) return false;
+    if (kind === "team" && !s.team.some(m => m.personId === p.id)) return false;
     // Tag filters and outcome apply to the same submission, e.g. "accepted in AIM Connect Aachen"
+    // City of a joint round: the applicant's pick, or "All cities" if they didn't pick one (as in Insights)
     const match = subs.filter(({ app, sub }) => (!appId || app!.id === appId) &&
-      (!program || app!.tags.program === program) && (!location || applicantCity(app!, sub.answers) === location) && (!semester || app!.tags.semester === semester));
-    // City updates have a city, but no program or round
-    const contactHere = !!contact && !program && !semester && !appId && (contact.anyCity || contact.cities.includes(location));
-    if ((program || location || semester || appId) && match.length === 0 && !contactHere) return false;
+      (!program || app!.tags.program === program) && (!location || (applicantCity(app!, sub.answers) || ALL_CITIES) === location) && (!semester || app!.tags.semester === semester));
+    // City updates and team members have a city, but no program or round
+    const cityOnly = !!location && !program && !semester && !appId;
+    const contactHere = cityOnly && !!contact && (contact.anyCity || contact.cities.includes(location));
+    const teamHere = cityOnly && s.team.some(m => m.personId === p.id && m.city === location);
+    if ((program || location || semester || appId) && match.length === 0 && !contactHere && !teamHere) return false;
     const pool = program || location || semester || appId ? match : subs;
     if (outcome === "accepted" && !pool.some(x => isAccepted(x.sub.status))) return false;
     if (outcome === "rejected" && !pool.some(x => x.sub.status === "rejected")) return false;
@@ -94,7 +99,8 @@ function Crm({ acc, initial }: { acc: Account; initial: string | null }) {
   const newsOnly = (r: (typeof rows)[number]) => !!r.contact && !r.subs.length && !s.team.some(m => m.personId === r.p.id);
   const needsCity = filtered.filter(r => newsOnly(r) && !location && !r.contact!.anyCity).length;
   const unsubscribed = filtered.filter(r => r.p.noGroupEmails).length;
-  const mailable = filtered.filter(r => !r.p.noGroupEmails && (!newsOnly(r) || location || r.contact!.anyCity));
+  const noEmail = filtered.filter(r => !r.p.email).length;
+  const mailable = filtered.filter(r => !!r.p.email && !r.p.noGroupEmails && (!newsOnly(r) || location || r.contact!.anyCity));
 
   const exportCsv = () => {
     const head = ["Name", "Email", "Phone", "LinkedIn", "University affiliations", "Study programs", "Company affiliations", "Research groups", "Publications", "Semester", "Degree", "Applications", "Events", "Wants news from"];
@@ -126,7 +132,7 @@ function Crm({ acc, initial }: { acc: Account; initial: string | null }) {
           <button class="btn btn--primary" disabled={!mailable.length} onClick={() => setMailing(true)}
             title="Write one email to everyone matching the current filters"><IconMail width={16} />Email {mailable.length} {mailable.length === 1 ? "person" : "people"}</button>
         </>} />
-      {mailing && <GroupEmailModal people={mailable.map(r => ({ ...r.p, unsubscribeUrl: r.contact?.unsubscribeUrl }))} needsCity={needsCity} unsubscribed={unsubscribed} acc={acc} onClose={() => setMailing(false)} />}
+      {mailing && <GroupEmailModal people={mailable.map(r => ({ ...r.p, unsubscribeUrl: r.contact?.unsubscribeUrl }))} needsCity={needsCity} unsubscribed={unsubscribed} noEmail={noEmail} acc={acc} onClose={() => setMailing(false)} />}
 
       {appId && (
         <div class="row" style="margin-bottom:-6px">
@@ -147,16 +153,15 @@ function Crm({ acc, initial }: { acc: Account; initial: string | null }) {
           <IconSearch width={17} style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--color-text-muted)" />
           <input class="input input--sm" style="padding-left:36px" placeholder="Search name or email…" value={q} onInput={e => setQ(e.currentTarget.value)} aria-label="Search people" />
         </div>
-        <select class="input input--sm" style="width:auto" value={kind} onChange={e => setKind(e.currentTarget.value as typeof kind)} aria-label="Applicants or city updates">
-          <option value="">Everyone</option><option value="applied">Applicants</option><option value="event">City updates</option>
+        <select class="input input--sm" style="width:auto" value={kind} onChange={e => setKind(e.currentTarget.value as typeof kind)} aria-label="Who">
+          <option value="">Everyone</option><option value="applied">Applicants</option><option value="team">Team members</option><option value="event">City updates</option>
         </select>
         {sel("All programs", program, setProgram, s.tagLists.programs)}
-        {sel("All locations", location, setLocation, s.tagLists.locations)}
+        {sel("All locations", location, setLocation, [...s.tagLists.locations, ALL_CITIES])}
         {sel("All semesters", semester, setSemester, s.tagLists.semesters)}
         {sel("All fields", field, setField, fields)}
         {sel("Any semester", termSem, setTermSem, SEMESTER_OPTIONS)}
         {sel("Any degree", degree, setDegree, DEGREE_OPTIONS)}
-        <label class="row small" style="gap:6px;flex-wrap:nowrap"><input type="checkbox" checked={teamOnly} onChange={e => setTeamOnly(e.currentTarget.checked)} />Team members only</label>
         <select class="input input--sm" style="width:auto" value={outcome} onChange={e => setOutcome(e.currentTarget.value as Outcome)} aria-label="Outcome">
           <option value="">Any outcome</option><option value="accepted">Accepted / confirmed</option><option value="pending">In progress</option><option value="rejected">Rejected</option>
         </select>
@@ -177,7 +182,7 @@ function Crm({ acc, initial }: { acc: Account; initial: string | null }) {
             <tbody>
               {filtered.map(({ p, subs, contact }) => (
                 <tr class="is-clickable" onClick={() => setOpen(p.id)}>
-                  <td><div class="cell-person"><Avatar name={p.name} /><div><div class="cell-person__name"><strong>{p.name}</strong>{(() => { const m = s.team.find(t => t.personId === p.id); return m ? <span class="chip chip--purple" title={`${ROLE_LABEL[m.role]}, OneAIM ${m.city}`}>{m.status === "alumni" ? "Alumni" : "Team"} · {m.city}</span> : null; })()}</div><span class="muted small">{p.email}</span></div></div></td>
+                  <td><div class="cell-person"><Avatar name={p.name} src={s.team.find(t => t.personId === p.id)?.photo} /><div><div class="cell-person__name"><strong>{p.name}</strong>{(() => { const m = s.team.find(t => t.personId === p.id); return m ? <span class="chip chip--purple" title={`${ROLE_LABEL[m.role]}, OneAIM ${m.city}`}>{m.status === "alumni" ? "Alumni" : "Team"} · {m.city}</span> : null; })()}</div><span class="muted small">{p.email || "No email yet"}</span></div></div></td>
                   <td><span style="color:var(--color-text-heading)">{p.studyPrograms.join(", ") || "–"}</span><br /><span class="muted small">{p.universities.join(", ")}</span></td>
                   <td>{cvsOf(subs as Entry[]).length
                     ? <span class="chip chip--blue" title={cvsOf(subs as Entry[])[0]!.file.fileName}><IconFile width={14} />CV</span>
@@ -253,7 +258,7 @@ export function PersonDrawer({ person: p, subs, contact, onClose }: { person: Pe
 
   if (contact && !subs.length && !member) return (
     <Drawer onClose={onClose}
-      head={<div class="row" style="flex-wrap:nowrap"><Avatar name={p.name} large /><div><h2 style="font-size:1.25rem">{p.name}</h2><a class="small" href={`mailto:${p.email}`}>{p.email}</a></div></div>}>
+      head={<div class="row" style="flex-wrap:nowrap"><Avatar name={p.name} large /><div><h2 style="font-size:1.25rem">{p.name}</h2>{p.email ? <a class="small" href={`mailto:${p.email}`}>{p.email}</a> : <span class="muted small">No email yet: add it on the team profile (Team overview)</span>}</div></div>}>
       <ContactNote contact={contact} onRemoved={onClose} />
       <p class="muted small">Hasn't applied for a program yet. Once they do, this becomes their full profile.</p>
       <PersonEvents person={p} />
@@ -266,7 +271,7 @@ export function PersonDrawer({ person: p, subs, contact, onClose }: { person: Pe
     <Drawer onClose={onClose}
       head={<div class="row" style="flex-wrap:nowrap"><Avatar name={p.name} large /><div><h2 style="font-size:1.25rem">{p.name}</h2><span class="muted small">First applied {fmtDate(p.firstSeen)} · {subs.length} application{subs.length === 1 ? "" : "s"}</span></div></div>}
       foot={<><a class="btn btn--secondary btn--sm" href={`/outbox?p=${p.id}`}>Emails with {p.name.split(" ")[0]}</a><NetworkSiteStatus person={p} />
-        {!p.id.startsWith("demo-") && <button class="btn btn--ghost btn--sm" onClick={() => setChangeEmail(true)}>Change email</button>}<span class="spacer" />
+        {!p.id.startsWith("demo-") && !!p.email && <button class="btn btn--ghost btn--sm" onClick={() => setChangeEmail(true)}>Change email</button>}<span class="spacer" />
         <span class="muted small">Profile = newest answers from their applications</span></>}>
 
       {changeEmail && <ChangeEmailDialog mode="team" current={p.email} name={p.name}
@@ -480,9 +485,9 @@ function DeleteDialog({ person: p, onClose, onDeleted }: { person: Person; onClo
 /** Every email to and from this person (sent by the portal and received in the mailbox), newest first. */
 function EmailHistory({ person: p }: { person: Person }) {
   const mails = useStore(x => [
-    ...x.outbox.filter(m => m.personId === p.id || m.to.toLowerCase() === p.email.toLowerCase())
+    ...x.outbox.filter(m => m.personId === p.id || (!!p.email && m.to.toLowerCase() === p.email.toLowerCase()))
       .map(m => ({ id: m.id, out: true, subject: m.subject || TEMPLATE_LABEL[m.type as keyof typeof TEMPLATE_LABEL] || "Email", body: m.body, at: m.at, note: m.status === "sent" ? "" : m.status === "queued" ? "waiting to be sent" : "sending failed" })),
-    ...x.inbox.filter(m => m.personId === p.id || m.fromEmail?.toLowerCase() === p.email.toLowerCase())
+    ...x.inbox.filter(m => m.personId === p.id || (!!p.email && m.fromEmail?.toLowerCase() === p.email.toLowerCase()))
       .map(m => ({ id: m.id, out: false, subject: m.subject, body: m.body, at: m.receivedAt, note: "" })),
   ].sort((a, b) => b.at.localeCompare(a.at)));
 
@@ -510,8 +515,8 @@ function EmailHistory({ person: p }: { person: Person }) {
 }
 
 /** One email to everyone matching the CRM filters; each person gets their own copy. */
-function GroupEmailModal({ people, needsCity, unsubscribed, acc, onClose }: {
-  people: (Person & { unsubscribeUrl?: string })[]; needsCity: number; unsubscribed: number; acc: Account; onClose: () => void;
+function GroupEmailModal({ people, needsCity, unsubscribed, noEmail, acc, onClose }: {
+  people: (Person & { unsubscribeUrl?: string })[]; needsCity: number; unsubscribed: number; noEmail: number; acc: Account; onClose: () => void;
 }) {
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState(`Hi {first_name},\n\n\n\nBest,\n${acc.legacy ? `Your OneAIM ${acc.city} team` : `${acc.name.split(" ")[0]}\nOneAIM ${acc.city}`}`);
@@ -540,6 +545,7 @@ function GroupEmailModal({ people, needsCity, unsubscribed, acc, onClose }: {
       <div class="stack">
         <div class="stack-s">
           <p class="small"><strong>{real.length} recipient{real.length === 1 ? "" : "s"}</strong>, everyone matching the current filters. Each person gets their own email.</p>
+          {noEmail > 0 && <p class="muted small">{noEmail} {noEmail === 1 ? "team member is" : "team members are"} left out: no email yet.</p>}
           {needsCity > 0 && <p class="muted small">{needsCity} {needsCity === 1 ? "person is" : "people are"} left out: they only signed up for updates from their city. Choose a location in the filters to write to them.</p>}
           {unsubscribed > 0 && <p class="muted small">{unsubscribed} {unsubscribed === 1 ? "person has" : "people have"} unsubscribed and {unsubscribed === 1 ? "is" : "are"} left out.</p>}
           {demoCount > 0 && <p class="muted small">{demoCount} demo people are left out (made up, they have no real address).</p>}
@@ -580,6 +586,7 @@ function NetworkSiteStatus({ person: p }: { person: Person }) {
     && x.applications.find(a => a.id === s.applicationId)?.pipeline !== "instant"));
   if (!inNetwork || p.id.startsWith("demo-")) return null;
   if (member?.email) return <span class="muted small">Network site: uses the team login</span>;
+  if (member) return <span class="muted small">Network site: they get access with the team invitation (add their email on the team profile)</span>;
   return (
     <span class="row" style="gap:8px">
       {acc?.active ? <span class="muted small">Network site: active</span>

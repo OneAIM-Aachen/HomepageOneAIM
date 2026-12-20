@@ -5,7 +5,7 @@ import {
   saveEmailSettings, sendQueuedNow, useStore, type EmailSettings, type ListKind, type TagListKey,
 } from "../../lib/store";
 import { TeamShell, PageHead } from "./TeamShell";
-import { act, confirmDialog, Field } from "../ui/Ui";
+import { act, confirmDialog, Field, useLeaveGuard } from "../ui/Ui";
 import { IconX } from "../ui/Icons";
 import { ListPicker, type PickerOption } from "../apply/ListPicker";
 import { same } from "../../lib/same";
@@ -108,6 +108,9 @@ function EmailSection() {
   const [saved, setSaved] = useState<EmailSettings | null>(null);
   const [d, setD] = useState<EmailSettings | null>(null);
   useEffect(() => { act(loadEmailSettings).then(x => { if (x) { setSaved(x); setD(x); } }); }, []);
+  useLeaveGuard(!!d && !!saved && !same(d, saved),
+    async () => !!d && !!(await act(async () => { await saveEmailSettings(d); setSaved(d); return true; }, "Email settings saved")),
+    () => setD(saved));
   if (!d || !saved) return null;
 
   const dirty = !same(d, saved);
