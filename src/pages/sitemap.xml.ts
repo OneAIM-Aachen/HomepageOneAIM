@@ -9,7 +9,7 @@ import { liveContent } from "../data/liveContent";
 export const prerender = false;
 
 /** Pages that shouldn't be listed */
-const HIDDEN = ["/404", "/participants"];
+const HIDDEN = ["/404"];
 
 export const GET: APIRoute = async ({ site }) => {
   if (!(await liveContent())) return new Response("Please try again in a moment.", { status: 503 });

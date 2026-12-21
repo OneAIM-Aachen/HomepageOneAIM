@@ -32,8 +32,6 @@ export const locationItems: NavItem[] = cities.map(city => ({
 
 /**
  * Community – people and institutions around OneAIM.
- * "/partners" already exists; "/team" and "/participants" are
- * stub pages for now (content to follow).
  */
 /** Network site for all members (separate address, see docs/deployment.md); only where it's set up */
 const NETWORK_URL = import.meta.env.PUBLIC_NETWORK_URL?.replace(/\/$/, "");
@@ -41,10 +39,8 @@ const NETWORK_URL = import.meta.env.PUBLIC_NETWORK_URL?.replace(/\/$/, "");
 export const communityItems: NavItem[] = [
   { label: "Partners & Sponsors", href: "/partners"     },
   { label: "Team",                href: "/team"         },
-  // Where the members network is set up, this entry leads there
-  NETWORK_URL
-    ? { label: "Members network", href: `${NETWORK_URL}/`, newTab: true }
-    : { label: "Participants",    href: "/participants" },
+  // The members network has its own address; without it (local development) no entry
+  ...(NETWORK_URL ? [{ label: "Members network", href: `${NETWORK_URL}/`, newTab: true }] : []),
 ];
 
 /**
