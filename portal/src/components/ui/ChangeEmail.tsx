@@ -1,7 +1,7 @@
 // "Change email" window.
 // • self (network site, My profile): sends a confirmation link to the new address;
 //   the change only happens when it's clicked.
-// • team (team area): changes it right away; the person gets a notice at the new address.
+// • team (team area): changes it right away; the person gets a notice at the old and the new address.
 import { useState } from "preact/hooks";
 import { emailProblem } from "../../lib/contact";
 import { friendlyError } from "../../lib/supabase";
@@ -51,7 +51,7 @@ export function ChangeEmailDialog({ current, name, mode, submit, onClose }: {
         <p class="muted small">
           {mode === "self"
             ? <>Currently <strong>{current}</strong>. The new address is used to log in and for all emails from OneAIM. We'll send a confirmation link to it first.</>
-            : <>Currently <strong>{current}</strong>. Changes the login, the network profile and the team profile of {name} right away. Past applications stay linked. {name.split(" ")[0]} gets a notice at the new address.</>}
+            : <>Currently <strong>{current}</strong>. Changes the login, the network profile and the team profile of {name} right away. Past applications stay linked. {name.split(" ")[0]} gets a notice at the old and the new address.</>}
         </p>
         <Field label="New email address" error={error || undefined}>
           <EmailInput value={email} onChange={v => { setEmail(v); setError(""); }} placeholder="name@example.com" />
