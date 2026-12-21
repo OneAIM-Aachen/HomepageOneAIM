@@ -12,6 +12,8 @@ import "../styles/global.css";
 
 interface Props {
   title:        string;
+  /** Complete title instead of "title | OneAIM" (home page) */
+  fullTitle?:   string;
   description?: string;
   /** Language of the page content; the legal pages are German */
   lang?:        "en" | "de";
@@ -23,13 +25,14 @@ interface Props {
 
 const {
   title,
+  fullTitle,
   lang = "en",
   image = "/images/og-default.jpg",
   noindex = false,
   description = "OneAIM – Germany's first student-led interdisciplinary initiative in MedTech.",
 } = Astro.props;
 
-const pageTitle = title ? `${title} | OneAIM` : "OneAIM";
+const pageTitle = fullTitle ?? (title ? `${title} | OneAIM` : "OneAIM");
 // Public address of this page (always one-aim.org, see `site` in astro.config.mjs)
 const canonical = new URL(Astro.url.pathname.replace(/(.)\/$/, "$1"), Astro.site);
 const shareImage = new URL(image, Astro.site);

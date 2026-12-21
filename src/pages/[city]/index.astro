@@ -23,11 +23,18 @@ export const prerender = false;
 await liveContent(Astro);
 const city = cities.find(c => c.slug === Astro.params.city);
 if (!city) return new Response(null, { status: 404 });
+// Shown by search engines below the title
+const descriptions: Record<string, string> = {
+  munich:     "Where OneAIM started: students of TUM and LMU from medicine, engineering and business build HealthTech together. Programs, events and how to join in Munich.",
+  aachen:     "OneAIM Aachen brings RWTH students from medicine, engineering and business together. Apply for AIM Connect or AIM Code and join our events in Aachen.",
+  frankfurt:  "OneAIM Frankfurt connects students of Goethe University, Frankfurt School and TU Darmstadt with the HealthTech scene. Programs, events and how to join.",
+  heidelberg: "OneAIM Heidelberg brings students of Heidelberg University from medicine, engineering and business together. Programs, events and how to join in Heidelberg.",
+};
 ---
 
 <BaseLayout
   title={city.displayName}
-  description={`OneAIM ${city.displayName} chapter overview.`}
+  description={descriptions[city.slug] ?? `OneAIM ${city.displayName} chapter overview.`}
 >
   <CityBlueprint citySlug={city.slug} />
 </BaseLayout>
