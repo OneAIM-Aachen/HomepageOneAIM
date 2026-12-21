@@ -45,7 +45,7 @@ Decide between A and B. In both cases trigger a deploy on `oneaim-test` and `lam
 
 ### 1.2b A clean database for the live website
 Today's Supabase project stays the **test database** (lambent and `oneaim-test`). The live website gets a **new project** without test data. Do this right before going live, so nothing entered in between is lost.
-1. Create the project in the OneAIM organization in Supabase, region Frankfurt, and note down its database password.
+1. ~~Create the project~~ Done 21 Dec: `oxjoaytwkjemhoajscov` (Frankfurt). Structure, timer jobs and edge functions are set up (CLI folder `~/Projects/oneaim-live-db`, linked to it). Still to do on launch day: copy the data, secrets, sign-ups off.
 2. Claude can do: run all migrations there (some contain the address of today's project for the email, mailbox, bank and check-in jobs; it must become the new one), deploy the edge functions, and copy the data listed below. The secret key for the timer jobs is created by itself in the new project.
 3. Secrets in the new project (Brevo, mailbox, Cloudflare, Enable Banking, as in `supabase-setup.md`), and switch off “Allow new users to sign up”.
 4. Enter its address and public key on the four live Netlify projects (part 4).
@@ -119,6 +119,7 @@ Rollback of the website: Netlify → Deploys → previous deploy → Publish. Da
 
 ## 5. Afterwards
 - [ ] Google Search Console: submit `https://one-aim.org/sitemap.xml`.
+- [ ] Before Supabase retires the old keys (early 2027): switch from the `anon` key to the `sb_publishable_…` key (Netlify, 4 projects), set `verify_jwt = false` for `files` and `bug-report` (they check the caller themselves), and replace `SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY` in the edge functions. Test project first.
 - [ ] Keep lambent online: emails sent earlier link to it.
 - [ ] Tell everyone who edits the website: rounds are created in the team area, not in `applications.ts`.
 - [ ] New database changes: try them in the test database first, then run them in the live one.
