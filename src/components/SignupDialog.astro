@@ -1,0 +1,259 @@
+---
+// src/components/SignupDialog.astro
+// Pop-up with two short forms, on every page (BaseLayout):
+//   • Event sign-up (name, email):      any button with data-signup-event="<slug>"
+//     (EventCard). The address …#signup-<slug> opens it directly, e.g. for Instagram.
+//     With an optional box to hear about other programs and events in the city
+//     (data-news-city on the button); it counts after a click in the email.
+//   • "Keep me posted about OneAIM in <city>" (name, email): any button with
+//     data-alert-city="aachen" (the "Keep me posted" buttons). With
+//     data-alert-cities="aachen munich" instead, people choose the city in the pop-up.
+//     One list per city: emails when applications open and about new events.
+// data-title / data-meta / data-text on the button fill the event pop-up.
+// Saved by the database functions sign_up_for_event() and subscribe_city_updates(),
+// which also send the confirmation email.
+
+import { cities } from "../data/cityData";
+---
+
+<dialog class="sud" aria-labelledby="sud-title">
+  <button type="button" class="sud__close" data-close aria-label="Close">×</button>
+  <form class="sud__form">
+    <p class="sud__overline" data-overline></p>
+    <h2 id="sud-title" class="sud__title" data-title></h2>
+    <p class="sud__text" data-text></p>
+    <label class="sud__field" data-city-field>
+      <span>City</span>
+      <select name="city" required>
+        <option value="">Please choose</option>
+        {cities.map(c => <option value={c.slug}>{c.displayName}</option>)}
+      </select>
+    </label>
+    <label class="sud__field">
+      <span>Name</span>
+      <input name="name" type="text" autocomplete="name" minlength="2" maxlength="80" required />
+    </label>
+    <label class="sud__field">
+      <span>Email</span>
+      <input name="email" type="email" autocomplete="email" maxlength="200" required />
+    </label>
+    <label class="sud__news" data-news-field>
+      <input name="news" type="checkbox" />
+      <span data-news></span>
+    </label>
+    <p class="sud__error" data-error role="alert" hidden></p>
+    <button type="submit" class="sud__btn" data-submit></button>
+    <p class="sud__note"><span data-note></span> <a href="/datenschutz" target="_blank" rel="noopener">Privacy policy</a></p>
+  </form>
+  <div class="sud__done" data-done tabindex="-1" hidden>
+    <span class="sud__check" aria-hidden="true">✓</span>
+    <h2 class="sud__title" data-done-title></h2>
+    <p class="sud__text" data-done-text></p>
+    <button type="button" class="sud__btn" data-close>Done</button>
+  </div>
+</dialog>
+
+<script>
+  const SUPABASE_URL = (import.meta.env.PUBLIC_SUPABASE_URL ?? "").trim().replace(/\/$/, "");
+  const SUPABASE_KEY = (import.meta.env.PUBLIC_SUPABASE_ANON_KEY ?? "").trim();
+
+  const ERRORS: Record<string, string> = {
+    invalid_email: "Please check your email address.",
+    invalid_name: "Please enter your name (no links or special characters).",
+    signup_closed: "Sign-up for this event is closed.",
+    too_many_submissions: "Too many sign-ups from this internet connection. Please try again in an hour.",
+  };
+
+  const dialog = document.querySelector<HTMLDialogElement>(".sud");
+  if (dialog) {
+    const $ = <T extends HTMLElement>(sel: string) => dialog.querySelector<T>(sel)!;
+    const form = $<HTMLFormElement>("form");
+    const submit = $<HTMLButtonElement>("[data-submit]");
+    const nameInput = form.elements.namedItem("name") as HTMLInputElement;
+    const citySelect = form.elements.namedItem("city") as HTMLSelectElement;
+    const emailInput = form.elements.namedItem("email") as HTMLInputElement;
+    const newsInput = form.elements.namedItem("news") as HTMLInputElement;
+    const error = $("[data-error]");
+    const done = $("[data-done]");
+    let trigger: HTMLElement | undefined;
+
+    const open = (el: HTMLElement) => {
+      const event = !!el.dataset.signupEvent;
+      trigger = el;
+      const cityName = [...citySelect.options].find(o => o.value && o.value === el.dataset.alertCity)?.text ?? el.dataset.alertCityName;
+      $("[data-overline]").textContent = event ? el.dataset.meta ?? "" : "Keep me posted";
+      $("[data-title]").textContent = event ? el.dataset.title ?? "" : `OneAIM in ${cityName ?? "your city"}`;
+      $("[data-text]").textContent = event
+        ? el.dataset.text ?? ""
+        : "We'll email you when applications open and about upcoming events in the city.";
+      const choice = event || el.dataset.alertCity ? [] : (el.dataset.alertCities ?? "").split(" ");
+      for (const o of citySelect.options) o.hidden = o.disabled = !!o.value && !choice.includes(o.value);
+      citySelect.value = choice.length === 1 ? choice[0] : "";
+      $("[data-city-field]").hidden = citySelect.disabled = choice.length < 2;
+      $("[data-news-field]").hidden = !event;
+      newsInput.checked = false;
+      $("[data-news]").textContent = `Keep me posted about other OneAIM programs and events${el.dataset.newsCity ? " in my city" : ""}`;
+      submit.textContent = event ? "Sign me up" : "Keep me posted";
+      $("[data-note]").textContent = event
+        ? "Free to cancel anytime. Without the box ticked, we won't email you about other programs or events."
+        : "First we send you a link to confirm your address. You can unsubscribe with one click in every email.";
+      error.hidden = done.hidden = true;
+      form.hidden = false;
+      if (!dialog.open) dialog.showModal();
+      (choice.length > 1 ? citySelect : nameInput).focus();
+    };
+
+    document.addEventListener("click", e => {
+      const el = (e.target as Element).closest<HTMLElement>("[data-signup-event], [data-alert-city], [data-alert-cities]");
+      if (el) { e.preventDefault(); open(el); }
+    });
+    // Close: ×, Done, or a click beside the pop-up
+    dialog.addEventListener("click", e => {
+      if (e.target === dialog || (e.target as Element).closest("[data-close]")) dialog.close();
+    });
+
+    const fromHash = () => {
+      const slug = location.hash.match(/^#signup-(.+)$/)?.[1];
+      const el = slug && document.querySelector<HTMLElement>(`[data-signup-event="${CSS.escape(slug)}"]`);
+      if (el) open(el);
+    };
+    dialog.addEventListener("close", () => {
+      if (location.hash.startsWith("#signup-")) history.replaceState(null, "", location.pathname + location.search);
+    });
+    window.addEventListener("hashchange", fromHash);
+    fromHash();
+
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      if (!trigger) return;
+      const { signupEvent, alertCity } = trigger.dataset;
+      const email = emailInput.value.trim();
+      const [fn, body] = signupEvent
+        ? ["sign_up_for_event", { p_event: signupEvent, p_name: nameInput.value, p_email: email, p_news: newsInput.checked }]
+        : ["subscribe_city_updates", { p_location: alertCity ?? citySelect.value, p_name: nameInput.value, p_email: email }];
+      submit.disabled = true;
+      error.hidden = true;
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+          method: "POST",
+          headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message);
+        // Event: 'already' = this email was signed up before, no new confirmation
+        const already = signupEvent && (await res.json().catch(() => null)) === "already";
+        $("[data-done-title]").textContent = !signupEvent ? "Almost done" : already ? "You're already signed up" : "You're in!";
+        $("[data-done-text]").textContent = !signupEvent
+          ? `Please check ${email}: if you're not on the list yet, we've sent you a link to confirm. After the click you're on the list.`
+          : already
+            ? `${email} is already on the list for this event. Your confirmation email has the details and a link to cancel.`
+            : `We're sending a confirmation to ${email}. You can also cancel there if something comes up.${newsInput.checked ? " To hear about other programs and events, please click the link in it." : ""}`;
+        form.hidden = true;
+        done.hidden = false;
+        done.focus();
+      } catch (err) {
+        error.textContent = ERRORS[(err as Error).message] ?? "That didn't work. Please try again in a moment.";
+        error.hidden = false;
+      } finally {
+        submit.disabled = false;
+      }
+    });
+  }
+</script>
+
+<style>
+  .sud {
+    width:         min(440px, calc(100vw - 32px));
+    max-height:    calc(100dvh - 32px);
+    margin:        auto;
+    padding:       32px;
+    border:        0;
+    border-radius: 24px;
+    background:    #fff;
+    color:         var(--color-text-body);
+    box-shadow:    0 24px 80px rgba(6, 10, 30, 0.3);
+  }
+
+  .sud::backdrop { background: rgba(6, 10, 30, 0.55); }
+
+  .sud__form, .sud__done { display: flex; flex-direction: column; gap: 14px; }
+  .sud [hidden] { display: none; }
+  .sud__done { align-items: center; text-align: center; outline: none; }
+
+  .sud__close {
+    position:      absolute;
+    top:           14px;
+    right:         14px;
+    width:         40px;
+    height:        40px;
+    border:        0;
+    border-radius: 50%;
+    background:    none;
+    color:         var(--color-text-muted);
+    font-size:     26px;
+    line-height:   1;
+    cursor:        pointer;
+  }
+  .sud__close:hover { background: #EDF2FF; }
+
+  .sud__overline {
+    padding-right:  36px;
+    font-size:      13px;
+    font-weight:    800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color:          var(--color-accent-purple);
+  }
+
+  .sud__title { font-size: 24px; line-height: 1.2; color: var(--color-text-heading); }
+  .sud__text  { font-size: 15px; line-height: 1.6; white-space: pre-line; }
+  .sud__text:empty { display: none; }
+
+  .sud__field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 700; color: var(--color-text-heading); }
+  .sud__field input, .sud__field select {
+    background:    #fff;
+    color:         inherit;
+    padding:       12px 14px;
+    border:        1px solid #C9D3EA;
+    border-radius: 12px;
+    font:          inherit;
+    font-size:     16px;   /* below 16px iPhones zoom in */
+    font-weight:   500;
+  }
+  .sud__field input:focus-visible, .sud__field select:focus-visible { outline: 2px solid var(--color-brand-blue); outline-offset: 1px; }
+
+  .sud__news { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.5; cursor: pointer; }
+  .sud__news input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--color-brand-blue); }
+
+  .sud__error { font-size: 14px; font-weight: 700; color: #C4162A; }
+
+  .sud__btn {
+    padding:       13px 28px;
+    border:        0;
+    border-radius: var(--radius-pill);
+    background:    var(--color-brand-blue);
+    color:         #fff;
+    font:          inherit;
+    font-size:     16px;
+    font-weight:   800;
+    cursor:        pointer;
+  }
+  .sud__btn:hover    { background: var(--color-brand-blue-dark); }
+  .sud__btn:disabled { opacity: 0.6; cursor: default; }
+
+  .sud__note { font-size: 13px; line-height: 1.5; color: var(--color-text-muted); }
+  .sud__note a { text-decoration: underline; }
+
+  .sud__check {
+    display:         flex;
+    align-items:     center;
+    justify-content: center;
+    width:           56px;
+    height:          56px;
+    border-radius:   50%;
+    background:      #1fbf75;
+    color:           #fff;
+    font-size:       26px;
+    font-weight:     800;
+  }
+</style>

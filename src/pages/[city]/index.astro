@@ -2,8 +2,7 @@
 // src/pages/[city]/index.astro
 //
 // City page – automatically generates one page per entry in the
-// city database (src/data/cityData.ts), currently /munich, /aachen
-// and /frankfurt.
+// city database (src/data/cityData.ts).
 //
 // The page consists only of the blueprint CityBlueprint.astro. All
 // content comes from the central databases:
@@ -16,15 +15,14 @@
 import BaseLayout     from "../../layouts/BaseLayout.astro";
 import CityBlueprint  from "../../components/sections/CityBlueprint.astro";
 
-import { getCityStaticPaths } from "../../data/cityData";
-import type { CityData }       from "../../data/cityData";
+import { cities }     from "../../data/cityData";
+import { liveContent } from "../../data/liveContent";
 
-export function getStaticPaths() {
-  return getCityStaticPaths();
-}
-
-interface Props { city: CityData }
-const { city } = Astro.props as Props;
+// Created when opened, with the rounds published in the team area
+export const prerender = false;
+await liveContent(Astro);
+const city = cities.find(c => c.slug === Astro.params.city);
+if (!city) return new Response(null, { status: 404 });
 ---
 
 <BaseLayout

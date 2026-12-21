@@ -2,8 +2,7 @@
 // src/components/sections/PartnersSection.astro
 //
 // Endlessly running logo band ("marquee") instead of a carousel.
-// Adding new partners: put the image into public/images/partners/
-// and add an entry in src/data/partners.ts – nothing to do here.
+// Partners are added in the team area (Website → Partners).
 //
 // Technique: the partner list is rendered twice and the band shifted by
 // exactly -50 %. This makes the jump at the end of the animation exactly
@@ -11,9 +10,10 @@
 // The second copy is purely decorative (aria-hidden + tabindex="-1"),
 // so screen readers and keyboard navigation see each partner only once.
 
-// Only the entries marked for the homepage (onLanding: true in
-// partners.ts). The full list is on /partners.
-import { landingPartners } from "../../data/partners";
+// Only the partners marked for the home page. The full list is on /partners.
+import { getLandingPartners } from "../../data/partners";
+
+const landingPartners = getLandingPartners();
 
 // Random order (Fisher-Yates), reshuffled on every build –
 // this makes the band look mixed instead of sorted by database order.
@@ -68,7 +68,7 @@ for (let tries = 0; tries < 1000; tries++) {
                 >
                   <img
                     src={p.logo}
-                    alt={p.logoAlt ?? `${p.name} Logo`}
+                    alt={`${p.name} Logo`}
                     loading="lazy"
                     decoding="async"
                   />
@@ -76,7 +76,7 @@ for (let tries = 0; tries < 1000; tries++) {
               ) : (
                 <img
                   src={p.logo}
-                  alt={p.logoAlt ?? `${p.name} Logo`}
+                  alt={`${p.name} Logo`}
                   loading="lazy"
                   decoding="async"
                 />

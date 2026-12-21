@@ -3,9 +3,9 @@
 //
 // News band at the end of the homepage – same card look as the
 // "News from {City}" band of the location pages (CityBlueprint), but
-// cross-location: the latest posts from newsData.ts.
+// cross-location: the latest posts (team area: Website).
 
-import { getSortedNews } from "../../data/newsData";
+import { getSortedNews, NEWS_FALLBACK_IMAGE } from "../../data/newsData";
 
 // All posts, newest first – two are visible, the arrows page through.
 const news = getSortedNews();
@@ -32,7 +32,7 @@ const dateFmt = new Intl.DateTimeFormat("en-GB", {
             <span class="lnews__thumb">
               {n.image
                 ? <img src={n.image} alt="" loading="lazy" decoding="async" />
-                : <span class="lnews__slot">Photo</span>}
+                : <img class="lnews__logo" src={NEWS_FALLBACK_IMAGE} alt="" loading="lazy" decoding="async" />}
             </span>
             <span class="lnews__body">
               <span class="lnews__title">{n.title}</span>
@@ -72,6 +72,11 @@ const dateFmt = new Intl.DateTimeFormat("en-GB", {
   .lnews__head h2 { font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.125rem); }
 
   .lnews__more { font-size: 14px; font-weight: var(--fw-bold); color: var(--color-brand-blue); }
+
+  /* Phones: at least 44 px tap height */
+  @media (max-width: 560px) {
+    .lnews__more { display: inline-flex; align-items: center; min-height: 44px; }
+  }
 
   .lnews__grid {
     display:          flex;
@@ -147,23 +152,13 @@ const dateFmt = new Intl.DateTimeFormat("en-GB", {
 
   .lnews__thumb { display: block; height: 80px; border-radius: 10px; overflow: hidden; }
   .lnews__thumb img { width: 100%; height: 100%; object-fit: cover; }
+  /* No photo: the OneAIM logo on light blue */
+  .lnews__thumb .lnews__logo { object-fit: contain; padding: 14px 18%; background: #EEF3FF; }
 
   .lnews__body  { display: flex; flex-direction: column; gap: 4px; }
   .lnews__title { font-family: var(--font-display); font-weight: var(--fw-bold); font-size: 16px; color: var(--color-text-heading); }
   .lnews__date  { font-size: 13px; color: var(--color-text-muted); }
 
-  .lnews__slot {
-    display:         flex;
-    align-items:     center;
-    justify-content: center;
-    width:           100%;
-    height:          100%;
-    border:          2px dashed #C4CBD9;
-    border-radius:   10px;
-    font-size:       12px;
-    font-weight:     var(--fw-bold);
-    color:           #98A1B4;
-  }
 
   @media (max-width: 560px) {
     .lnews__card  { grid-template-columns: minmax(0, 1fr); }

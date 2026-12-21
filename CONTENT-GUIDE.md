@@ -1,59 +1,34 @@
 # OneAIM Website: Content Guide
 
-All content on this website is driven by a handful of TypeScript "databases" in
-`src/data/`. Adding or changing content means editing one of these files. You
-never have to touch a page: every page reads from the databases and rebuilds
-automatically.
+**Most content needs no code.** It is written in the team area (team portal) and
+shows on the website within about 5 minutes:
 
-**General workflow**
+| What | Where in the team area |
+|---|---|
+| News, publications, events (with sign-up), partners and sponsors | **Website** |
+| Team list (names, photos, roles, LinkedIn) | **Team overview** → open a person; “Show on one-aim.org” |
+| Application rounds | **Applications** |
 
-1. If the entry needs an image, copy it into the right folder under `public/images/`.
-2. Add or edit the entry in the database file (each file starts with a boxed
-   comment explaining its fields).
-3. Run `npm run dev` to check the result, then commit and push.
+- **Draft or published:** entries are only on the website once you choose *Publish*.
+  *Take off the website* hides them again without deleting them.
+- **Photos** are made smaller automatically and stored on Cloudflare, in folders
+  such as `news/2026/summit-aachen.jpg`, `team/aachen/first-last.jpg`,
+  `partners/company.svg`, `events/2026/…`, `publications/…`.
+- **Text formatting:** select text and use the buttons (bold, heading, list, link …);
+  *Preview* shows the result.
+- When someone becomes alumni they disappear from the website; switch “Show on
+  one-aim.org” on again if they should stay visible as alumni.
 
-**Formats used everywhere**
+The rest (city pages, program pages, menu) is in `src/data/` and needs a commit.
+
+**Formats in these files**
 
 - Dates are ISO strings: `"2026-09-01"` (year-month-day).
-- City slugs are exactly `"munich"`, `"aachen"` or `"frankfurt"`.
+- City slugs are the keys in `cityData.ts`, e.g. `"munich"`.
 - Program slugs come from `programs.ts`: `"aim-connect"`, `"aim-code"`,
-  `"aim-innovate"`, `"aim-educate"`, `"aim-science"`.
-- Image paths are relative to `public/`, e.g. `"/images/news/photo.jpg"`.
-- `id` values become URLs, so keep them lowercase-with-dashes and stable.
+  `"aim-innovate"`.
+- Image paths are relative to `public/`, e.g. `"/images/cities/photo.jpg"`.
 - Fields marked `(optional)` below can simply be left out.
-
-**Important:** the site is static. Anything derived from dates (applications
-flipping to "open", events moving to "past") only changes with the next
-build/deploy after that date.
-
----
-
-## Applications: `src/data/applications.ts`
-
-One entry = one application round. The status (upcoming / open / closed) is
-**computed from the dates**, never set by hand. Drives the application cards on
-the city heroes and program pages, the semester timelines, all apply buttons
-and the announcement banner on the landing page.
-
-```ts
-{
-  id:       "aachen-aim-connect-ws26",   // "<city>-<program>-<ws|ss><year>"
-  city:     "aachen",                    // city slug
-  program:  "aim-connect",               // program slug
-  semester: "WS",                        // "WS" | "SS"
-  year:     2026,                        // WS 2026 renders as "WS 26/27"
-  opensAt:  "2026-08-30",                // applications open on this date
-  deadline: "2026-09-21",                // (optional) missing = "to be announced"
-  interviewsFrom: "2026-09-25",          // (optional) interview window start
-  interviewsTo:   "2026-09-27",          // (optional) interview window end
-  interviewsLabel: "Oct",                // (optional) free text if only the month is known
-  decisionBy: "2026-09-27",              // (optional) offers sent by this date
-  startsAt:  "2026-10-23",               // (optional) program start
-  spots:     20,                         // (optional) number of spots
-  applyUrl:  "https://tally.so/r/XXXXX", // (optional) Tally form, needed once open
-  note:      "Extra line on the card",   // (optional)
-}
-```
 
 ---
 
@@ -87,16 +62,16 @@ is hidden.
   story: "1-2 extra sentences",                         // (optional)
   introImage: "...", introImageAlt: "...",              // (optional) photo next to the text
 
+  // Academic advisor, line below the intro (optional; without photo: initials)
+  advisor: { name: "Prof. Dr. ...", affiliations: ["..."], photo: "/images/advisors/....jpg", linkedIn: "https://..." },
+
   // AIM Connect panel
   connectImage: "...", connectImageAlt: "...",   // (optional) photo next to the Connect intro
-  connectUpcomingEvents: [ /* TimelineRow[] */ ],// (optional) fixed dates of the next round
-  connectPastTimeline:   [ /* TimelineRow[] */ ],// (optional) "How the last batch went"
-  connectPastTerm: "SS 26",                      // (optional) semester caption of the recap
-  connectPastToggleLabel: "Example program",     // (optional) recap toggle label override
-  connectPastNote: "Shown above the recap",      // (optional) note box
-  connectExampleFrom: ["munich", "aachen"],      // (optional) show other cities as example
-  connectSecuredPartners: [ /* SecuredPartner[] */ ], // (optional) "Already on board"
-  connectShowSecuredPartners: false,             // (optional) hide that section entirely
+  // Upcoming / current / past batches come from the team area: the application's program dates
+  // (Setup & dates) and Website → AIM Connect partners. A batch is "current" from its first
+  // program date on and joins the past ones after its last.
+  connectExampleFrom: ["munich", "aachen"],      // (optional) until the city has a past batch: other cities as example
+  connectExampleNote: "Shown above the example", // (optional) note box
   connectShowFee: true,                          // (optional) show the participation-fee card
 
   // Program availability flags
@@ -106,7 +81,7 @@ is hidden.
 }
 ```
 
-The two helper shapes used above:
+The helper shape used above:
 
 ```ts
 // One row in a timeline (upcoming events or past recap)
@@ -121,115 +96,6 @@ The two helper shapes used above:
       logo: "/images/partners/amboss-icon.svg",                 // logo optional
       wide: true },                      // (optional) wide tile for wordmark logos
   ],
-}
-
-// One secured partner in "Already on board for the next batch"
-{
-  name: "Cinven",
-  text: "Who this partner is and what participants will experience.",
-  logo: "/images/partners/cinven.svg",   // (optional)
-  wide: true,                            // (optional) wide tile for wordmark logos
-  chips: ["Company visit", "Name · Position"],  // (optional, currently not rendered)
-}
-```
-
----
-
-## Team: `src/data/teamData.ts`
-
-All members of all chapters in one array. Photo goes into `public/images/team/`.
-
-```ts
-{
-  name: "Lucas Gildehaus",
-  team: "Board",                         // e.g. "AIM Connect", "Marketing", "Board"
-  teamLead: false,                       // true = light card in the leads row
-  president: true,                       // true = blue card, first in the row
-  city: "aachen",                        // city slug, determines the page
-  position: "Vice-President | Board",    // (optional) overrides the derived role line
-  photo: "/images/team/lucas-gildehaus.jpg",  // (optional)
-  linkedIn: "https://www.linkedin.com/in/...",// (optional) enables the hover overlay
-  formerMember: true,                    // (optional) hides the person, keeps the entry
-  alumni: true,                          // (optional) stays visible, marked as "Alumni"
-  founder: true,                         // (optional) shown right after the presidents
-}
-```
-
-Both flags false = regular tile in "The full team" row. When someone leaves,
-set `formerMember: true` instead of deleting. Former members who should stay
-visible get `alumni: true` instead: their role line reads "Alumni" (unless
-`position` is set), their card moves to the very end, and on /team the city
-line reads "Munich | Alumni" and the "Alumni" filter shows them. `alumni`
-overrides `president`/`teamLead`; `formerMember` still hides the person.
-
-Order on /team and the city pages: presidents → founders (`founder: true`,
-also as alumni) → team leads → everyone else → alumni.
-
----
-
-## Partners & sponsors: `src/data/partners.ts`
-
-Logo goes into `public/images/partners/`.
-
-```ts
-{
-  id: "abiomed",                         // unique, URL-safe
-  type: "partner",                       // "sponsor" | "partner" (group on /partners)
-  name: "Abiomed (J&J MedTech)",
-  logo: "/images/partners/abiomed.svg",
-  logoAlt: "Abiomed – Logo",             // (optional)
-  website: "https://www.abiomed.com/",   // (optional) makes the logo a link
-  onLanding: true,                       // (optional) shows it in the landing marquee
-}
-```
-
----
-
-## News: `src/data/newsData.ts`
-
-Photo goes into `public/images/news/`. The newest post automatically becomes
-the featured story; `cities`/`programs` place the post on the matching city
-and program pages and feed the filters.
-
-```ts
-{
-  id: "aachen-semester-wrapup-2026",     // becomes /news/<id>
-  title: "Semester Wrap-Up Aachen",
-  date: "2026-08-19",                    // drives sorting and the year filter
-  excerpt: "One-liner shown on the cards.",
-  body: [                                // (optional) one string per paragraph;
-    "First paragraph.",                  // missing = article page shows only the teaser
-    "Second paragraph.",
-  ],
-  image: "/images/news/wrapup.jpg",      // (optional)
-  imageAlt: "...",                       // (optional)
-  cities: ["aachen"],                    // (optional) city slugs
-  programs: ["aim-connect"],             // (optional) program slugs
-  tags: ["Wrap-Up"],                     // (optional) shown on the card, not filterable
-}
-```
-
----
-
-## AIM Educate events: `src/data/eventsData.ts`
-
-Whether an event shows under "Upcoming" or "Past events" is derived from the
-date. Upcoming events also appear on the AIM Educate tab of their city page.
-
-```ts
-{
-  id: "winter-summit-2025",
-  title: "OneAIM Winter Summit 2025",
-  date: "2025-02-28",                    // start date
-  endDate: "2025-03-01",                 // (optional) multi-day events
-  dateLabel: "Oct 2023 to Feb 2024",     // (optional) free display, overrides the dates
-  city: "munich",                        // (optional) missing = shown for every city
-  location: "TranslaTUM",                // (optional) venue
-  text: "1-2 sentences about the event.",// (optional)
-  image: "/images/events/....jpg",       // (optional) photo on the past-event card
-  imageAlt: "...",                       // (optional)
-  registerUrl: "https://...",            // (optional) Register button while upcoming
-  recapUrl: "https://...",               // (optional) makes the past card a link
 }
 ```
 
@@ -252,28 +118,6 @@ The dedicated program pages under `src/pages/programs/` hold their own content.
   intro: "Intro on the program page.",
   highlights: [{ title: "...", text: "..." }],
   citySlugs: ["munich"],                 // (optional) per-city links
-}
-```
-
----
-
-## Publications: `src/data/publicationsData.ts`
-
-Cover image goes into `public/images/publications/`.
-
-```ts
-{
-  id: "ki-in-der-medizin-buch",          // becomes /publications/<id>
-  title: "Künstliche Intelligenz in der Medizin",
-  authors: ["F. Lastname", "S. Other"],  // always "F. Lastname" format
-  year: 2026,
-  description: "Short description for spotlight and list.",
-  image: "/images/publications/cover.jpg",
-  imageAlt: "...",                       // (optional)
-  kind: "Book",                          // (optional) e.g. "Paper", "Course material"
-  badge: "New release",                  // (optional) spotlight label
-  link: { label: "Publisher", href: "https://..." },  // (optional)
-  body: ["Paragraph 1.", "Paragraph 2."],// (optional) detail page text
 }
 ```
 

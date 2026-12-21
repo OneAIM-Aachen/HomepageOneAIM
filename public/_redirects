@@ -4,14 +4,21 @@
 /aim-connect     /programs/aim-connect     301
 /aim-code        /programs/aim-code        301
 /aim-innovate    /programs/aim-innovate    301
-/aim-educate     /programs/aim-educate     301
-/aim-science     /programs/aim-science     301
-/events          /programs/aim-educate     301
+/aim-educate     /#events                  301
+/aim-science     /                         302
 /apply           /programs/aim-connect     301
 /join            /contact                  301
 /imprint         /impressum                301
 /privacy         /datenschutz              301
 /privacy-policy  /datenschutz              301
+
+# The events page was removed: events are on the homepage now. Without a
+# #… of its own the address keeps one, so …/events#signup-<slug> links still work.
+/events                /                  301
+
+# AIM Educate became Events; AIM Science is off for now (302 = temporary).
+/programs/aim-educate  /#events           301
+/programs/aim-science  /                  302
 
 # Actual URLs of the old WordPress site (from the Wayback Machine index).
 /program               /programs/aim-connect     301

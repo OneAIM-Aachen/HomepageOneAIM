@@ -26,8 +26,11 @@
 //   5. News            – fills itself automatically from newsData.ts (see citySlug)
 
 import CityProgramsPanel from "./CityProgramsPanel.astro";
+import EventCard from "../EventCard.astro";
+import { getUpcomingEvents } from "../../data/eventsData";
 import CityTeamCarousel from "./CityTeamCarousel.astro";
-import { getNewsByCity } from "../../data/newsData";
+import { getNewsByCity, NEWS_FALLBACK_IMAGE } from "../../data/newsData";
+import { getVisibleMembersByCity } from "../../data/teamData";
 import { cityData, type CitySlug } from "../../data/cityData";
 import {
   getFeaturedApplication,
@@ -132,6 +135,11 @@ const story          = props.story          ?? db?.story;
 const introHeading   = db?.introHeading ?? `Rooted in ${city}, part of something bigger`;
 const introText      = db?.introText;
 const introImage     = props.introImage     ?? db?.introImage;
+const advisor        = db?.advisor;
+const Avatar         = advisor?.linkedIn ? "a" : "div";
+// Initials of first and last name, without titles ("Prof. Jane Doe, MSc" → "JD")
+const advisorInitials = advisor?.name.split(",")[0].split(" ").filter(w => !w.endsWith("."))
+  .map(w => w[0]).filter((_, i, a) => i === 0 || i === a.length - 1).join("");
 const introImageAlt  = props.introImageAlt  ?? db?.introImageAlt  ?? "";
 
 // ── Applications ────────────────────────────────────────────────────────
@@ -199,6 +207,13 @@ const resolvedUpcoming = upcoming ?? (nextUp && nextUp.id !== featured?.id
 // → placeholders (as long as there is nothing for this location yet).
 const cityNews = citySlug ? getNewsByCity(citySlug, 2) : [];
 
+// Upcoming events in this city (team area: Website → Events)
+const cityEvents = citySlug ? getUpcomingEvents().filter(e => e.city === citySlug) : [];
+
+// A city without team or news yet: leave the section out
+const hasTeam = !citySlug || getVisibleMembersByCity(citySlug).length > 0;
+const hasNews = !citySlug || cityNews.length > 0;
+
 const newsDateFmt = new Intl.DateTimeFormat("en-GB", {
   day: "numeric", month: "long", year: "numeric",
 });
@@ -239,11 +254,11 @@ const resolvedNews = news ?? (cityNews.length
                       <img src={logo.src} alt={logo.alt} loading="lazy" decoding="async" />
                     </span>
                   ))
-                : <span class="bp__chip bp__chip--logo">
+                : !citySlug && <span class="bp__chip bp__chip--logo">
                     <span class="bp__slot bp__slot--logo">University logo</span>
                   </span>}
 
-              <a class="bp__chip bp__chip--ig" href={instagramHref ?? "#"}>
+              {(instagramHref || !citySlug) && <a class="bp__chip bp__chip--ig" href={instagramHref ?? "#"}>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
@@ -251,18 +266,12 @@ const resolvedNews = news ?? (cityNews.length
                   <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
                 </svg>
                 {instagram}
-              </a>
+              </a>}
             </div>
           </div>
 
           {citySlug ? (
-            <ApplicationCard city={citySlug} cityName={city} variant="hero" hideEmptyCta>
-              {resolvedUpcoming && (
-                <div class="bp__upcoming">
-                  <span><strong>Coming up:</strong> {resolvedUpcoming.text}</span>
-                </div>
-              )}
-            </ApplicationCard>
+            <ApplicationCard city={citySlug} cityName={city} events={cityEvents} />
           ) : (
           <div class="bp__app">
             <div class={`bp__status bp__status--${resolvedApplication.status}`}>
@@ -317,15 +326,58 @@ const resolvedNews = news ?? (cityNews.length
         )}
       </section>
 
+      <!-- Academic advisor (cityData.ts → advisor) -->
+      {advisor && (
+        <section class="bp__advisor" aria-labelledby="bp-advisor">
+          <div class="bp__advisor-line">
+            {/* Photo with a LinkedIn badge; the whole photo is the link */}
+            <Avatar class="bp__advisor-avatar" {...(advisor.linkedIn ? {
+              href: advisor.linkedIn, target: "_blank", rel: "noopener noreferrer",
+              "aria-label": `${advisor.name} on LinkedIn (opens in a new tab)`,
+            } : {})}>
+              {advisor.photo
+                ? <img class="bp__advisor-photo" src={advisor.photo} alt={advisor.linkedIn ? "" : advisor.name} loading="lazy" decoding="async" />
+                : <span class="bp__advisor-photo bp__advisor-initials" aria-hidden="true">{advisorInitials}</span>}
+              {advisor.linkedIn && (
+                <span class="bp__advisor-badge">
+                  <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false">
+                    <path fill="currentColor" d="M20.45 20.45h-3.55v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.36V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.56V9h3.56v11.45z"/>
+                  </svg>
+                </span>
+              )}
+            </Avatar>
+            <div class="bp__advisor-copy">
+              <p class="bp__overline">Academic advisor</p>
+              <h3 id="bp-advisor" class="bp__advisor-name">{advisor.name}</h3>
+            </div>
+            <div class="bp__advisor-affiliations">
+              {advisor.affiliations.map(a => <p>{a}</p>)}
+            </div>
+          </div>
+        </section>
+      )}
+
       <!-- ③ Programs on site (draft 6a: "Full Connect panel" –
            program pills, structure, semester timeline, partners) -->
       <CityProgramsPanel city={city} citySlug={citySlug} contactHref={contactHref} />
 
+      <!-- Events in this city, left out while none are planned -->
+      {cityEvents.length > 0 && <section class="bp__news bp__events" id="events" aria-labelledby="bp-events">
+        <div class="bp__news-head">
+          <h2 id="bp-events">Events in {city}</h2>
+          <a class="bp__more" href="/#events">All events →</a>
+        </div>
+        <div class="bp__events-grid">
+          {cityEvents.map(e => <EventCard event={e} />)}
+        </div>
+        {citySlug && <button type="button" class="bp__posted" data-alert-city={citySlug} data-title={`OneAIM in ${city}`}>Keep me posted about {city}</button>}
+      </section>}
+
       <!-- ④ Team (draft 3a, City Team Options: two scroll rows) -->
-      <CityTeamCarousel city={city} citySlug={citySlug} teamHref={teamHref ?? (citySlug ? `/team?city=${citySlug}` : undefined)} />
+      {hasTeam && <CityTeamCarousel city={city} citySlug={citySlug} teamHref={teamHref ?? (citySlug ? `/team?city=${citySlug}` : undefined)} />}
 
       <!-- ⑤ News -->
-      <section class="bp__news" aria-labelledby="bp-news">
+      {hasNews && <section class="bp__news" aria-labelledby="bp-news">
         <div class="bp__news-head">
           <h2 id="bp-news">News from {city}</h2>
           <a class="bp__more" href={newsHref}>All news →</a>
@@ -336,7 +388,7 @@ const resolvedNews = news ?? (cityNews.length
               <span class="bp__news-thumb">
                 {n.image
                   ? <img src={n.image} alt="" loading="lazy" decoding="async" />
-                  : <span class="bp__slot">Photo</span>}
+                  : <img class="bp__news-logo" src={NEWS_FALLBACK_IMAGE} alt="" loading="lazy" decoding="async" />}
               </span>
               <span class="bp__news-body">
                 <span class="bp__news-title">{n.title}</span>
@@ -345,7 +397,7 @@ const resolvedNews = news ?? (cityNews.length
             </a>
           ))}
         </div>
-      </section>
+      </section>}
 
     </div>
   </div>
@@ -452,6 +504,7 @@ const resolvedNews = news ?? (cityNews.length
 
   .bp__chips {
     display:    flex;
+    align-items: center;
     gap:        10px;
     flex-wrap:  wrap;
     margin-top: 6px;
@@ -574,8 +627,61 @@ const resolvedNews = news ?? (cityNews.length
   .bp__intro-media { height: 300px; border-radius: 16px; overflow: hidden; }
   .bp__intro-media img { width: 100%; height: 100%; object-fit: cover; }
 
+  /* ── Academic advisor: slim line below the intro ───────────── */
+  .bp__advisor { padding: 0 clamp(var(--space-6), 5vw, 64px) clamp(var(--space-10, 40px), 4.5vw, 56px); }
+
+  .bp__advisor-line {
+    display:       flex;
+    align-items:   center;
+    gap:           24px;
+    border-block:  1px solid var(--color-border-subtle);
+    padding-block: 20px;
+  }
+
+  .bp__advisor-avatar { position: relative; flex: none; text-decoration: none; }
+  .bp__advisor-photo  { display: block; width: 84px; height: 84px; border-radius: 50%; object-fit: cover; }
+
+  .bp__advisor-initials {
+    display:         flex;
+    align-items:     center;
+    justify-content: center;
+    background:      #EDF2FF;
+    color:           var(--color-brand-blue);
+    font-family:     var(--font-display);
+    font-size:       22px;
+    font-weight:     800;
+  }
+
+  .bp__advisor-copy           { flex: 1 1 0; display: flex; flex-direction: column; gap: 4px; }
+  .bp__advisor-name           { font-size: 19px; line-height: 1.3; }
+  .bp__advisor-affiliations   { flex: 1.1 1 0; display: flex; flex-direction: column; gap: 4px; }
+  .bp__advisor-affiliations p { font-size: 14px; line-height: 1.5; }
+
+  .bp__advisor-badge {
+    position:        absolute;
+    right:           -4px;
+    bottom:          -2px;
+    display:         flex;
+    align-items:     center;
+    justify-content: center;
+    width:           30px;
+    height:          30px;
+    border:          2px solid #fff;
+    border-radius:   50%;
+    background:      var(--color-brand-blue);
+    color:           #fff;
+    transition:      background var(--transition-fast), transform var(--transition-fast);
+  }
+
+  .bp__advisor-avatar:hover .bp__advisor-badge { background: var(--color-brand-blue-dark); transform: scale(1.1); }
+
   /* ── ③ Programs ───────────────────────────────────────────── */
   .bp__more { font-size: 14px; font-weight: var(--fw-bold); color: var(--color-brand-blue); }
+
+  /* Phones: at least 44 px tap height */
+  @media (max-width: 560px) {
+    .bp__more { display: inline-flex; align-items: center; min-height: 44px; }
+  }
 
   /* ── ⑤ News ───────────────────────────────────────────────── */
   .bp__news {
@@ -592,6 +698,21 @@ const resolvedNews = news ?? (cityNews.length
     gap:             var(--space-8);
     flex-wrap:       wrap;
   }
+
+  /* City updates (SignupDialog), also while every program is open */
+  .bp__posted {
+    display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; padding: 0;
+    border: 0; background: none; cursor: pointer; font: inherit; font-size: 14px; font-weight: 700;
+    color: var(--color-brand-blue); text-decoration: underline; text-underline-offset: 3px;
+  }
+  .bp__posted:hover { color: var(--color-brand-blue-dark); }
+
+  .bp__events-grid {
+    display:               grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    gap:                   var(--space-6);
+  }
+  .bp__events-grid > :global(:only-child) { max-width: 640px; }
 
   .bp__news-head h2 { font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.125rem); }
 
@@ -635,6 +756,8 @@ const resolvedNews = news ?? (cityNews.length
 
   .bp__news-thumb { display: block; height: 80px; border-radius: 10px; overflow: hidden; }
   .bp__news-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  /* No photo: the OneAIM logo on light blue */
+  .bp__news-thumb .bp__news-logo { object-fit: contain; padding: 14px 18%; background: #EEF3FF; }
 
   .bp__news-body { display: flex; flex-direction: column; gap: 4px; }
   .bp__news-title { font-family: var(--font-display); font-weight: var(--fw-bold); font-size: 16px; color: var(--color-text-heading); }
@@ -685,6 +808,13 @@ const resolvedNews = news ?? (cityNews.length
     }
 
     .bp__intro { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  /* Narrow: affiliations below the name */
+  @media (max-width: 760px) {
+    .bp__advisor-line         { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 8px 20px; }
+    .bp__advisor-photo        { width: 68px; height: 68px; }
+    .bp__advisor-affiliations { grid-column: 2; }
   }
 
   @media (max-width: 560px) {

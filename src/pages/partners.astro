@@ -2,12 +2,15 @@
 // src/pages/partners.astro
 // Complete overview of all partners and sponsors.
 //
-// The page is generated entirely from src/data/partners.ts – whoever adds an
-// entry there automatically appears here AND in the marquee on the home
-// page (PartnersSection.astro). Nothing needs to be adjusted here.
+// The partners are maintained in the team area (Website → Partners).
 
 import BaseLayout from "../layouts/BaseLayout.astro";
-import { sponsors, partnersOnly } from "../data/partners";
+import { getSponsors, getPartnersOnly } from "../data/partners";
+import { liveContent } from "../data/liveContent";
+
+// Created when opened, with the content from the team area (see data/liveContent.ts)
+export const prerender = false;
+await liveContent(Astro);
 
 // Sponsors first, then the partners. Empty groups are skipped so the
 // page also works when a category is (still) empty.
@@ -17,7 +20,7 @@ const groups = [
     description:
       "Sponsors support OneAIM financially. Their funding is what makes our " +
       "programs and events possible.",
-    items: sponsors,
+    items: getSponsors(),
   },
   {
     heading: "Partners",
@@ -25,7 +28,7 @@ const groups = [
       "Partners are the startups, companies, research groups, clinics and other " +
       "institutions we run our programs with. In cooperation with them we host " +
       "our visits and workshops.",
-    items: partnersOnly,
+    items: getPartnersOnly(),
   },
 ].filter(g => g.items.length > 0);
 ---
@@ -89,7 +92,7 @@ const groups = [
                   <span class="partners-page__logo">
                     <img
                       src={p.logo}
-                      alt={p.logoAlt ?? `${p.name} Logo`}
+                      alt={`${p.name} Logo`}
                       loading="lazy"
                       decoding="async"
                     />
@@ -101,7 +104,7 @@ const groups = [
                   <span class="partners-page__logo">
                     <img
                       src={p.logo}
-                      alt={p.logoAlt ?? `${p.name} Logo`}
+                      alt={`${p.name} Logo`}
                       loading="lazy"
                       decoding="async"
                     />
@@ -351,10 +354,12 @@ const groups = [
 
   /* ── Grid ─────────────────────────────────────────────────────
      auto-fill: the column count is derived from the width so that
-     new partners simply join without any layout adjustment.      */
+     new partners simply join without any layout adjustment.
+     min(…, 100%) and minmax(0, …): a column never gets wider than the
+     window, so small phones don't scroll sideways.               */
   .partners-page__grid {
     display:               grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
     gap:                   var(--space-6);
   }
 
@@ -412,7 +417,7 @@ const groups = [
   /* Without a toggle: desktop shows the grid, mobile automatically the list */
   @media (max-width: 760px) {
     .partners-page__grid {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       gap:                   var(--space-3);
     }
 
@@ -433,8 +438,10 @@ const groups = [
     .partners-page__logo img { max-height: 44px; }
 
     .partners-page__name {
-      text-align: left;
-      font-size:  var(--fs-body);
+      min-width:     0;
+      text-align:    left;
+      font-size:     var(--fs-body);
+      overflow-wrap: anywhere;
     }
   }
 </style>

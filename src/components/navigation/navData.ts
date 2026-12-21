@@ -16,6 +16,8 @@ export interface NavItem {
    * button with a dropdown instead of a link (see Header.astro).
    */
   children?: NavItem[];
+  /** Opens in a new tab (separate sites such as the members network) */
+  newTab?: boolean;
 }
 
 /**
@@ -33,10 +35,16 @@ export const locationItems: NavItem[] = cities.map(city => ({
  * "/partners" already exists; "/team" and "/participants" are
  * stub pages for now (content to follow).
  */
+/** Network site for all members (separate address, see docs/deployment.md); only where it's set up */
+const NETWORK_URL = import.meta.env.PUBLIC_NETWORK_URL?.replace(/\/$/, "");
+
 export const communityItems: NavItem[] = [
   { label: "Partners & Sponsors", href: "/partners"     },
   { label: "Team",                href: "/team"         },
-  { label: "Participants",        href: "/participants" },
+  // Where the members network is set up, this entry leads there
+  NETWORK_URL
+    ? { label: "Members network", href: `${NETWORK_URL}/`, newTab: true }
+    : { label: "Participants",    href: "/participants" },
 ];
 
 /**

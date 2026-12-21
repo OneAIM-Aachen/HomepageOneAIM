@@ -33,7 +33,7 @@ const {
   date,
   excerpt,
   image,
-  imageAlt = "News-Vorschaubild",
+  imageAlt = "News preview image",
   tags,
   variant  = "horizontal",
   isDummy  = false,
@@ -55,7 +55,7 @@ type TagCategory = "location" | "program" | "event" | "research" | "default";
 
 function getTagCategory(tag: string): TagCategory {
   const locations = ["Munich", "Aachen"];
-  const programs  = ["AIM Connect", "AIM Code", "AIM Innovate", "AIM Educate"];
+  const programs  = ["AIM Connect", "AIM Code", "AIM Innovate"];
   const events    = ["Event", "Workshop", "Conference", "Makeathon", "Summit"];
   const research  = ["Research", "Partnership", "Announcement"];
 

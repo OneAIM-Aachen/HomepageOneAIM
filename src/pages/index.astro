@@ -7,17 +7,24 @@
 //   1. MapHero         – DACH map with location pins, headline, CTAs
 //   2. PartnersSection – logo marquee (selection from partners.ts)
 //   3. WhatIsOneAIM    – photo + scrim, "What is OneAIM?"
-//   4. ProgramsBento   – bento grid of all programs
-//   5. JoinSection     – closing banner "Sounds interesting?"
+//   4. ProgramsBento   – bento grid of all programs (by application)
+//      EventsSection  – events open to everyone
+//   5. JoinSection     – closing banner "Want to work with us?"
 
 import BaseLayout        from "../layouts/BaseLayout.astro";
-import AnnouncementBanner from "../components/sections/AnnouncementBanner.astro";
+import WhatsOnBar        from "../components/sections/WhatsOnBar.astro";
 import MapHero           from "../components/sections/MapHero.astro";
 import PartnersSection   from "../components/sections/PartnersSection.astro";
 import WhatIsOneAIM      from "../components/sections/WhatIsOneAIM.astro";
 import ProgramsBento     from "../components/sections/ProgramsBento.astro";
+import EventsSection     from "../components/sections/EventsSection.astro";
 import JoinSection       from "../components/sections/JoinSection.astro";
 import NewsSection       from "../components/sections/NewsSection.astro";
+import { liveContent } from "../data/liveContent";
+
+// Created when opened, with the rounds published in the team area (bar at the top)
+export const prerender = false;
+await liveContent(Astro);
 // LogoGallery was deliberately removed – replaced by PartnersSection with a carousel.
 ---
 
@@ -25,8 +32,8 @@ import NewsSection       from "../components/sections/NewsSection.astro";
   title="Home"
   description="Europe's biggest student-led interdisciplinary initiative in MedTech. We equip the next generation with the network and skills to shape the future of healthcare!"
 >
-  <!-- ⓪ Announcement band: open/announced AIM Connect rounds -->
-  <AnnouncementBanner />
+  <!-- ⓪ Open applications and the next event (only if there are any) -->
+  <WhatsOnBar />
 
   <!-- ① Hero: headline, branding, CTA buttons -->
   <MapHero />
@@ -39,6 +46,9 @@ import NewsSection       from "../components/sections/NewsSection.astro";
 
   <!-- ④ Programs – bento mosaic (draft 4A) -->
   <ProgramsBento />
+
+  <!-- Events: open to everyone, no application -->
+  <EventsSection />
 
   <!-- ⑤ Closing banner: ways to OneAIM (draft 9A) -->
   <JoinSection />

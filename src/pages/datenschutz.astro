@@ -1,10 +1,17 @@
 ---
 // src/pages/datenschutz.astro
-// Privacy policy (as of 24.06.2026), text taken over from the association.
+// Privacy policy (as of 17.12.2026). DRAFT until approved by the board: sections
+// 3–11 were rewritten for the new portal. It names processing agreements (AVV) with
+// Netlify, Supabase, Cloudflare and Brevo; all must be signed before going live.
 // Please make changes to the text here; structure: one <section> with <h2>
 // per section, sub-items as <h3> or lists.
 
 import LegalLayout from "../layouts/LegalLayout.astro";
+import { liveContent } from "../data/liveContent";
+
+// Created when opened: the "Apply" button in the menu bar needs the open applications
+export const prerender = false;
+await liveContent(Astro);
 ---
 
 <LegalLayout
@@ -47,7 +54,8 @@ import LegalLayout from "../layouts/LegalLayout.astro";
     <p>
       <strong>Verarbeitete Datenarten:</strong> IP-Adressen, Nutzungsdaten
       (besuchte Seiten, Zugriffszeiten, verwendeter Browser), Kontaktdaten (Name,
-      E-Mail-Adresse, Nachrichteninhalt bei Nutzung des Kontaktformulars).
+      E-Mail-Adresse, Inhalt Ihrer Nachricht, wenn Sie uns schreiben) sowie
+      Bewerbungs- und Profildaten (siehe Abschnitte 5 und 6).
     </p>
     <p><strong>Betroffene Personen:</strong> Besucher und Nutzer dieser Website.</p>
     <p>
@@ -57,127 +65,252 @@ import LegalLayout from "../layouts/LegalLayout.astro";
   </section>
 
   <section>
-    <h2>3. Hosting durch Strato</h2>
+    <h2>3. Hosting (Netlify)</h2>
     <p>
-      Diese Website wird gehostet bei der Strato AG, Pascalstraße 10, 10587
-      Berlin, Deutschland (Teil der IONOS SE). Strato ist ein deutsches
-      Unternehmen; die Server befinden sich ausschließlich in Deutschland bzw.
-      der Europäischen Union.
-    </p>
-    <p>
-      Beim Aufruf unserer Website werden automatisch technische Zugriffsdaten in
-      sogenannten Server-Logfiles gespeichert. Dazu gehören:
-    </p>
-    <p>
-      IP-Adresse des anfragenden Rechners, Datum und Uhrzeit des Zugriffs, Name
-      und URL der abgerufenen Datei, Website, von der aus der Zugriff erfolgt
-      (Referrer-URL), verwendeter Browser sowie ggf. das Betriebssystem und der
-      Name des Access-Providers.
-    </p>
-    <p>
-      Diese Daten werden von Strato zur Sicherstellung eines störungsfreien
-      Betriebs der Website sowie zur Verbesserung unseres Angebots ausgewertet.
-      Eine Zusammenführung dieser Daten mit anderen Datenquellen wird nicht
-      vorgenommen. Die Daten werden nach einer statistischen Auswertung gelöscht.
+      Diese Website, das Bewerbungsportal, das Netzwerk und unser internes
+      Teamsystem werden bei Netlify (Netlify, Inc., USA) gehostet. Beim Aufruf
+      verarbeitet Netlify technisch notwendige Zugriffsdaten: IP-Adresse, Datum
+      und Uhrzeit, aufgerufene Adresse, zuvor besuchte Seite (Referrer), Browser
+      und Betriebssystem. Die Auslieferung erfolgt über ein weltweites
+      Servernetz; eine Verarbeitung in den USA ist möglich.
     </p>
     <p>
       <strong>Rechtsgrundlage:</strong> Art. 6 Abs. 1 lit. f DSGVO (berechtigtes
       Interesse an einer sicheren und funktionsfähigen Bereitstellung der
-      Website).
+      Website). Mit Netlify besteht ein Vertrag zur Auftragsverarbeitung
+      (Art. 28 DSGVO), der die Standardvertragsklauseln der EU-Kommission umfasst.
+      Weitere Informationen:{" "}
+      <a href="https://www.netlify.com/privacy/" target="_blank" rel="noopener noreferrer">netlify.com/privacy</a>.
     </p>
     <p>
-      Mit Strato wurde ein Auftragsverarbeitungsvertrag (AVV) gemäß Art. 28
-      DSGVO abgeschlossen. Weitere Informationen zum Datenschutz bei Strato
-      finden Sie unter:
-      <a href="https://www.strato.de/datenschutz/" target="_blank" rel="noopener noreferrer">strato.de/datenschutz</a>.
+      Schriftarten, Kartendaten und Skripte liegen auf unserer eigenen Website. Es
+      wird dafür keine Verbindung zu Google oder anderen Anbietern aufgebaut.
     </p>
   </section>
 
   <section>
-    <h2>4. Schriftarten (Google Fonts)</h2>
+    <h2>4. Kontaktaufnahme</h2>
     <p>
-      Diese Website verwendet die Schriftart Raleway, die über den Dienst Google
-      Fonts von Google LLC (1600 Amphitheatre Parkway, Mountain View, CA 94043,
-      USA) eingebunden wird.
+      Wenn Sie uns per E-Mail schreiben, verarbeiten wir Ihre Angaben (Name,
+      E-Mail-Adresse, Inhalt der Nachricht), um Ihre Anfrage zu bearbeiten. Unser
+      E-Mail-Postfach wird bei der Strato AG (Deutschland) geführt.{" "}
+      <strong>Rechtsgrundlage:</strong> Art. 6 Abs. 1 lit. b bzw. lit. f DSGVO
+      (Bearbeitung von Anfragen). Wir löschen Anfragen, sobald sie erledigt sind
+      und keine Aufbewahrungspflichten bestehen.
+    </p>
+  </section>
+
+<section>
+    <h2>5. Bewerbungen und internes Talentnetzwerk</h2>
+    <p>
+      Für unsere Programme (z. B. AIM Connect, AIM Code, AIM Innovate) und
+      Veranstaltungen kann man sich über unser Bewerbungsportal
+      (apply.one-aim.org) bewerben bzw. anmelden. Verantwortlich ist
+      ausschließlich der OneAIM e.V. Die OneAIM-Teams an unseren Standorten
+      (derzeit München, Aachen, Frankfurt und Heidelberg) handeln dabei im Auftrag und nach
+      den Weisungen des Vereins. Alle Standortteams haben Zugriff auf die
+      Bewerbungs- und Netzwerkdaten, damit wir Programme standortübergreifend
+      organisieren und Bewerberinnen und Bewerber auch auf passende Angebote an
+      anderen Standorten hinweisen können.
+    </p>
+    <h3>Verarbeitete Daten</h3>
+    <ul>
+      <li>Angaben aus dem Formular: Name, E-Mail-Adresse und Telefonnummer sowie, je nach Programm, LinkedIn-Profil, Hochschule, Studiengang, Fachsemester, Abschluss und Antworten auf die Fragen des Formulars</li>
+      <li>hochgeladene Dateien, insbesondere Lebenslauf</li>
+      <li>Ablauf des Verfahrens: Status der Bewerbung, gebuchter Termin für ein Auswahlgespräch, interne Bewertungen und Notizen unseres Teams</li>
+      <li>E-Mail-Kommunikation im Zusammenhang mit der Bewerbung (siehe Abschnitt 8)</li>
+      <li>Zeitpunkt der Einwilligung</li>
+      <li>IP-Adresse beim Absenden des Formulars, zum Schutz vor automatisierten Masseneinsendungen (Art. 6 Abs. 1 lit. f DSGVO); sie wird nach 24 Stunden gelöscht</li>
+    </ul>
+    <h3>Zwecke und Rechtsgrundlagen</h3>
+    <ul>
+      <li>
+        <strong>Durchführung des Auswahlverfahrens</strong> (Prüfung der Bewerbung,
+        Einladung zum Gespräch, Zu- oder Absage, Organisation der Teilnahme):
+        Art. 6 Abs. 1 lit. b DSGVO. Zur Organisation der Teilnahme gehört die
+        WhatsApp-Gruppe des Programms: Mit der Telefonnummer nehmen wir
+        Teilnehmende in die Gruppe auf. Die Nummer ist dann für die anderen
+        Mitglieder der Gruppe sichtbar und wird von der WhatsApp Ireland Limited
+        verarbeitet. Die Gruppe kann jederzeit verlassen werden.
+      </li>
+      <li>
+        <strong>Internes Talentnetzwerk:</strong> Wir speichern die Daten über das
+        Auswahlverfahren hinaus in unserem internen Talentnetzwerk, um Sie zu
+        künftigen Programmen, Veranstaltungen und Möglichkeiten einzuladen und
+        Alumni-Aktivitäten zu organisieren. Rechtsgrundlage ist Ihre
+        Einwilligung, die Sie bei der Bewerbung erteilen (Art. 6 Abs. 1 lit. a
+        DSGVO), sowie unser berechtigtes Interesse am Aufbau und an der Pflege
+        unseres Netzwerks als Kernzweck des Vereins (Art. 6 Abs. 1 lit. f DSGVO).
+        Das Talentnetzwerk ist nicht öffentlich; die Daten werden nicht verkauft
+        und nicht an Außenstehende weitergegeben. Wer in ein Programm aufgenommen
+        wird, erhält außerdem ein Profil im OneAIM-Netzwerk, das andere
+        Mitglieder sehen können (siehe Abschnitt 6).
+      </li>
+    </ul>
+    <p>
+      Eine Bewerbung ist nur mit dieser Einwilligung möglich. Eine
+      ausschließlich automatisierte Entscheidung (Art. 22 DSGVO) findet nicht
+      statt; über jede Bewerbung entscheidet unser Team.
+    </p>
+    <h3>Speicherdauer und Löschung</h3>
+    <p>
+      Wir speichern die Daten im Talentnetzwerk, bis Sie die Löschung verlangen
+      oder Ihre Einwilligung widerrufen. Eine formlose E-Mail an{" "}
+      <span class="email">contact@one-aim.org</span> genügt. Wir löschen Ihre Daten dann innerhalb eines
+      Monats an allen Standorten und in allen genannten Diensten, soweit keine
+      gesetzlichen Aufbewahrungspflichten entgegenstehen. Der Widerruf wirkt
+      für die Zukunft; die Rechtmäßigkeit der bis dahin erfolgten Verarbeitung
+      bleibt unberührt.
+    </p>
+    <h3>Anmeldung zu Veranstaltungen auf dieser Website</h3>
+    <p>
+      Wenn Sie sich auf dieser Website zu einer Veranstaltung anmelden,
+      verarbeiten wir Ihren Namen und Ihre E-Mail-Adresse, um die Veranstaltung
+      zu organisieren, Ihnen eine Bestätigung zu senden und Sie über Änderungen
+      zu informieren (Art. 6 Abs. 1 lit. b DSGVO). Über den Link in der
+      Bestätigung können Sie sich jederzeit abmelden; Ihre Anmeldung wird dann
+      gelöscht.
     </p>
     <p>
-      Beim Laden der Schriftart stellt Ihr Browser eine direkte Verbindung zu
-      den Servern von Google in den USA her. Dabei wird Ihre IP-Adresse an Google
-      übermittelt. Google kann diese Verbindungsdaten verarbeiten und speichern.
-      Eine Datenübermittlung in die USA, ein Drittland ohne
-      Angemessenheitsbeschluss der EU-Kommission, findet statt. Google LLC hat
-      sich den Standardvertragsklauseln der EU-Kommission unterworfen.
+      Nach der Veranstaltung bewahren wir Ihre Anmeldung (Name, E-Mail-Adresse,
+      Veranstaltung) in unserer Kontaktdatenbank auf, damit wir nachvollziehen
+      können, wer an unseren Veranstaltungen teilgenommen hat, und Sie bei einer
+      späteren Bewerbung oder Anmeldung wiedererkennen. Haben Sie bereits ein
+      Profil bei uns, etwa aus einer Bewerbung, wird die Anmeldung diesem Profil
+      zugeordnet. Rechtsgrundlage ist unser berechtigtes Interesse an einer
+      vollständigen Übersicht über unsere Teilnehmenden (Art. 6 Abs. 1 lit. f
+      DSGVO). E-Mails über weitere Programme schicken wir Ihnen allein deshalb
+      nicht. Sie können der Speicherung jederzeit widersprechen (Art. 21 DSGVO),
+      formlos an <span class="email">contact@one-aim.org</span>; wir löschen Ihre Daten dann innerhalb
+      eines Monats.
     </p>
     <p>
-      <strong>Rechtsgrundlage:</strong> Ihre Einwilligung gemäß Art. 6 Abs. 1
-      lit. a DSGVO, die Sie über unseren Datenschutzhinweis erteilen können.
+      <strong>Auf dem Laufenden bleiben (freiwillig):</strong> Kreuzen Sie bei der
+      Anmeldung an, dass Sie über weitere Programme und Veranstaltungen von OneAIM
+      in Ihrer Stadt informiert werden möchten, oder tragen Sie sich auf dieser
+      Website direkt dafür ein (z. B. „Keep me posted“),
+      speichern wir Ihren Namen, Ihre
+      E-Mail-Adresse, die Stadt und die besuchten Veranstaltungen in unserer
+      Kontaktdatenbank und schreiben Ihnen gelegentlich per E-Mail. Das gilt erst,
+      wenn Sie Ihre Adresse über den Link in der Bestätigungs-E-Mail bestätigt
+      haben (Double-Opt-in); unbestätigte Einträge löschen wir nach einer Woche.
+      Rechtsgrundlage ist Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Sie
+      können sie jederzeit für die Zukunft widerrufen, formlos per E-Mail an{" "}
+      <span class="email">contact@one-aim.org</span> oder, als Mitglied des Netzwerks, in Ihrem Profil. Wir
+      löschen den Eintrag dann.
     </p>
     <p>
-      Sie können Ihre Einwilligung jederzeit mit Wirkung für die Zukunft
-      widerrufen, indem Sie Ihren Browser-Cache leeren und beim nächsten Besuch
-      unserer Website die Einwilligung nicht erneut erteilen.
-    </p>
-    <p>
-      Weitere Informationen zum Datenschutz bei Google:
-      <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">policies.google.com/privacy</a>.
+      Für beide Formulare speichern wir zum Schutz vor Missbrauch Ihre
+      IP-Adresse für 24 Stunden (Art. 6 Abs. 1 lit. f DSGVO). Die E-Mails, die wir
+      Ihnen senden, bewahren wir in unserer Kontaktdatenbank auf, solange wir Ihre
+      übrigen Daten speichern.
     </p>
   </section>
 
   <section>
-    <h2>5. Kontaktformular</h2>
+    <h2>6. OneAIM-Netzwerk (network.one-aim.org)</h2>
     <p>
-      Auf unserer Website steht ein Kontaktformular zur Verfügung. Wenn Sie uns
-      über dieses Formular kontaktieren, verarbeiten wir die von Ihnen
-      eingegebenen Daten (Vorname, Nachname, E-Mail-Adresse, Nachrichteninhalt)
-      ausschließlich zur Bearbeitung Ihrer Anfrage und für den Fall von
-      Anschlussfragen.
+      Wer nach einem Auswahlverfahren in ein Programm aufgenommen wird oder
+      Mitglied eines OneAIM-Teams ist (auch ehemalige), wird Mitglied des
+      OneAIM-Netzwerks und erhält einen Zugang. Das Netzwerk ist nur nach
+      Anmeldung zugänglich.
     </p>
     <p>
-      Die Übertragung der Nachricht an unsere E-Mail-Adresse erfolgt über den
-      Dienst Resend (Resend, Inc., 2261 Market Street #5039, San Francisco, CA
-      94114, USA). Die Nachricht wird dabei nicht dauerhaft bei Resend
-      gespeichert, sondern ausschließlich an unsere E-Mail-Adresse
-      weitergeleitet. Mit Resend wurde ein Auftragsverarbeitungsvertrag gemäß
-      Art. 28 DSGVO abgeschlossen.
+      <strong>Für andere Mitglieder sichtbar</strong> sind, soweit vorhanden:
+      Name, Foto, E-Mail-Adresse, Telefonnummer, LinkedIn-Profil, Hochschule,
+      Studiengang, Semester, Abschluss, Unternehmen, Forschungsgruppen,
+      Publikationen, Teilnahmen an OneAIM-Programmen, Rollen im Team sowie eigene
+      Beiträge. <strong>Nicht sichtbar</strong> sind Bewerbungsantworten,
+      Lebenslauf, Bewertungen und Notizen.
     </p>
     <p>
-      <strong>Rechtsgrundlage:</strong> Art. 6 Abs. 1 lit. b DSGVO (Bearbeitung
-      Ihrer Anfrage) sowie Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse an
-      der Kommunikation mit Interessierten).
-    </p>
-    <p>
-      Ihre Daten werden nicht an weitere Dritte weitergegeben und nach
-      abgeschlossener Bearbeitung Ihrer Anfrage gelöscht, sofern keine
-      gesetzliche Aufbewahrungspflicht entgegensteht.
+      <strong>Rechtsgrundlage</strong> ist Ihre Einwilligung bei der Bewerbung
+      (Art. 6 Abs. 1 lit. a DSGVO), für Teammitglieder unser berechtigtes
+      Interesse an der Zusammenarbeit im Verein (Art. 6 Abs. 1 lit. f DSGVO). Die
+      meisten Angaben können Sie unter „My profile“ selbst ändern oder entfernen.
+      Auf Wunsch entfernen wir Ihr Profil vollständig: eine E-Mail an{" "}
+      <span class="email">contact@one-aim.org</span> genügt.
     </p>
   </section>
 
   <section>
-    <h2>6. Newsletter</h2>
+    <h2>7. Technische Dienste des Portals</h2>
+    <h3>Datenbank und Anmeldung (Supabase)</h3>
     <p>
-      Auf unserer Website besteht die Möglichkeit, einen kostenfreien Newsletter
-      zu abonnieren. Bei der Anmeldung zum Newsletter werden die in der
-      Eingabemaske eingegebenen Daten (Vorname, Nachname, E-Mail-Adresse) an uns
-      übermittelt.
+      Bewerbungsportal, Netzwerk, Teamsystem und die Anmeldeformulare dieser
+      Website nutzen als Datenbank und für die Anmeldung den Dienst Supabase (Supabase, Inc., USA). Die Daten werden auf
+      Servern in der Europäischen Union (Irland) gespeichert. Mit Supabase besteht
+      ein Vertrag zur Auftragsverarbeitung (Art. 28 DSGVO). Soweit ein Zugriff aus
+      den USA nicht ausgeschlossen werden kann, ist er durch die
+      Standardvertragsklauseln der EU-Kommission abgesichert.
+    </p>
+    <h3>Dateien (Cloudflare R2)</h3>
+    <p>
+      Lebensläufe und andere hochgeladene Dateien werden in einem nicht
+      öffentlichen Speicher bei Cloudflare (Cloudflare, Inc., USA) innerhalb der
+      Europäischen Union abgelegt. Abrufen können sie nur angemeldete Teamkonten
+      und die Person, die sie hochgeladen hat. Mit Cloudflare besteht ein Vertrag
+      zur Auftragsverarbeitung (Art. 28 DSGVO) einschließlich der
+      Standardvertragsklauseln.
     </p>
     <p>
-      Für die Verarbeitung der Daten wird im Rahmen des Anmeldevorgangs Ihre
-      Einwilligung eingeholt und auf diese Datenschutzerklärung verwiesen. Es
-      wird ein Double-Opt-In-Verfahren eingesetzt: Nach der Anmeldung erhalten
-      Sie eine Bestätigungs-E-Mail. Der Newsletter wird erst nach Bestätigung
-      dieser E-Mail versendet.
+      Bilder dieser Website (z. B. Fotos zu Neuigkeiten und Veranstaltungen,
+      Logos, Fotos unseres Teams) liegen in einem getrennten, öffentlichen
+      Speicher bei Cloudflare. Sie werden über unsere eigene Adresse
+      ausgeliefert; beim Besuch der Website stellt Ihr Browser dafür keine
+      Verbindung zu Cloudflare her.
     </p>
-    <p><strong>Rechtsgrundlage:</strong> Art. 6 Abs. 1 lit. a DSGVO (Einwilligung).</p>
+    <h3>Prüfung von E-Mail-Adressen</h3>
     <p>
-      Sie können Ihre Einwilligung zur Speicherung der Daten und deren Nutzung
-      zum Newsletterversand jederzeit widerrufen, etwa über den Abmelde-Link am
-      Ende jedes Newsletters oder durch eine E-Mail an unsere
-      Datenschutz-Adresse.
+      Bei der Eingabe einer E-Mail-Adresse prüft Ihr Browser über den DNS-Dienst
+      von Cloudflare, ob die Domain (der Teil nach dem @) existiert. Dabei werden
+      die Domain und Ihre IP-Adresse übermittelt, nicht die vollständige
+      E-Mail-Adresse. Rechtsgrundlage ist unser berechtigtes Interesse, Tippfehler
+      zu vermeiden (Art. 6 Abs. 1 lit. f DSGVO).
+    </p>
+    <h3>Vereinsfinanzen (Enable Banking)</h3>
+    <p>
+      Für die Buchhaltung rufen wir die Umsätze unserer Vereinskonten über Enable
+      Banking (Enable Banking Oy, Finnland) nur lesend ab. Wenn Sie Geld an uns
+      überweisen oder von uns erhalten, verarbeiten wir Ihren Namen, die
+      Bankverbindung, Betrag und Verwendungszweck. Rechtsgrundlagen sind Art. 6
+      Abs. 1 lit. b, c und f DSGVO. Es gelten die gesetzlichen
+      Aufbewahrungsfristen.
     </p>
   </section>
 
   <section>
-    <h2>7. Externe Links und Dienste</h2>
+    <h2>8. E-Mail-Kommunikation</h2>
+    <h3>Versand von E-Mails</h3>
+    <p>
+      E-Mails im Rahmen des Bewerbungsverfahrens (z. B. Eingangsbestätigung,
+      Einladung und Bestätigung eines Auswahlgesprächs, Zu- und Absagen sowie
+      persönliche Antworten unseres Teams) sowie zu Veranstaltungen und zum
+      Bewerbungsstart versenden wir über den Dienst Brevo
+      (Sendinblue SAS, Frankreich). Dabei werden Name, E-Mail-Adresse, Inhalt
+      der E-Mail sowie technische Versanddaten verarbeitet. Mit Brevo besteht
+      ein Vertrag zur Auftragsverarbeitung (Art. 28 DSGVO). Rechtsgrundlage ist
+      Art. 6 Abs. 1 lit. b DSGVO.
+    </p>
+    <h3>Eingehende E-Mails</h3>
+    <p>
+      E-Mails an unsere Bewerbungsadresse werden in unserem E-Mail-Postfach bei
+      der Strato AG gespeichert und zur Bearbeitung in unser internes
+      Teamsystem (siehe Abschnitt 7) übernommen. Stammt eine E-Mail von einer
+      Person, die sich bei uns beworben hat, ordnen wir sie der jeweiligen
+      Bewerbung zu, damit alle Standortteams den Verlauf nachvollziehen können.
+      Dies gilt auch für E-Mails von Personen, die sich nicht beworben haben
+      (z. B. Anfragen von Partnern). Rechtsgrundlage ist unser berechtigtes
+      Interesse an der geordneten Bearbeitung von Anfragen (Art. 6 Abs. 1
+      lit. f DSGVO) bzw. bei Bewerbungen Art. 6 Abs. 1 lit. b DSGVO. Für die
+      Speicherdauer gilt Abschnitt 5 entsprechend; Anfragen ohne Bewerbung
+      löschen wir, sobald sie erledigt sind und keine Aufbewahrungspflichten
+      bestehen, oder auf Ihren Wunsch.
+    </p>
+  </section>
+
+  <section>
+    <h2>9. Externe Links und Dienste</h2>
     <p>
       Unsere Website enthält Links zu externen Websites Dritter, insbesondere zu
       LinkedIn (LinkedIn Ireland Unlimited Company, Wilton Place, Dublin 2,
@@ -199,25 +332,18 @@ import LegalLayout from "../layouts/LegalLayout.astro";
   </section>
 
   <section>
-    <h2>8. Cookies und lokale Speichertechnologien</h2>
-    <p>Diese Website verwendet selbst keine Tracking- oder Analyse-Cookies.</p>
+    <h2>10. Cookies und lokale Speichertechnologien</h2>
+    <p>Wir verwenden keine Cookies zu Tracking-, Analyse- oder Werbezwecken.</p>
     <p>
-      Wir setzen ausschließlich die Browser-Technologie localStorage ein, um Ihre
-      Entscheidung bezüglich unseres Datenschutzhinweises zu speichern. Diese
-      Information verlässt Ihr Endgerät nicht und wird nicht an uns oder Dritte
-      übermittelt. Es handelt sich dabei um eine technisch notwendige Maßnahme,
-      für die keine Einwilligung erforderlich ist.
-    </p>
-    <p>
-      Drittanbieter, deren Dienste wir einbinden (insbesondere Google Fonts),
-      können beim Laden ihrer Ressourcen eigene Cookies oder Speichertechnologien
-      einsetzen. Hierauf haben wir keinen Einfluss. Nähere Informationen
-      entnehmen Sie bitte den Datenschutzerklärungen der jeweiligen Anbieter.
+      Wenn Sie sich im Netzwerk oder im Teamsystem anmelden, speichert Ihr Browser
+      Ihre Anmeldung lokal (localStorage), damit Sie angemeldet bleiben. Das ist
+      technisch notwendig und erfordert keine Einwilligung (§ 25 Abs. 2 Nr. 2
+      TDDDG). Beim Abmelden wird diese Information gelöscht.
     </p>
   </section>
 
   <section>
-    <h2>9. Ihre Rechte als betroffene Person</h2>
+    <h2>11. Ihre Rechte als betroffene Person</h2>
     <p>
       Ihnen stehen bezüglich Ihrer bei uns gespeicherten personenbezogenen Daten
       folgende Rechte zu:
@@ -263,13 +389,13 @@ import LegalLayout from "../layouts/LegalLayout.astro";
       </li>
     </ul>
     <p>
-      Zur Ausübung dieser Rechte wenden Sie sich bitte an:
+      Zur Ausübung dieser Rechte wenden Sie sich bitte an:{" "}
       <a href="mailto:contact@one-aim.org">contact@one-aim.org</a>
     </p>
   </section>
 
   <section>
-    <h2>10. Beschwerderecht bei der Aufsichtsbehörde</h2>
+    <h2>12. Beschwerderecht bei der Aufsichtsbehörde</h2>
     <p>
       Unbeschadet eines anderweitigen verwaltungsrechtlichen oder gerichtlichen
       Rechtsbehelfs steht Ihnen das Recht auf Beschwerde bei einer
@@ -292,10 +418,10 @@ import LegalLayout from "../layouts/LegalLayout.astro";
   </section>
 
   <section>
-    <h2>11. Aktualität und Änderungen dieser Datenschutzerklärung</h2>
+    <h2>13. Aktualität und Änderungen dieser Datenschutzerklärung</h2>
     <p>
       Diese Datenschutzerklärung ist aktuell gültig und hat den Stand
-      24.06.2026.
+      17.12.2026.
     </p>
     <p>
       Durch die Weiterentwicklung unserer Website oder aufgrund geänderter

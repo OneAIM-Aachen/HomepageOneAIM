@@ -3,10 +3,15 @@
 
 const year = new Date().getFullYear();
 
+const networkUrl = import.meta.env.PUBLIC_NETWORK_URL?.replace(/\/$/, "");
+// Internal team area (separate address); only where it's set up
+const teamUrl = import.meta.env.PUBLIC_TEAM_URL?.replace(/\/$/, "");
 const footerLinks = [
   { label: "Contact Us",    href: "/contact",      external: false },
   { label: "Privacy Policy", href: "/datenschutz",  external: false },
   { label: "Legal Notice",   href: "/impressum",    external: false },
+  ...(networkUrl ? [{ label: "Members network", href: `${networkUrl}/`, external: true }] : []),
+  ...(teamUrl ? [{ label: "Team portal", href: `${teamUrl}/`, external: false }] : []),
 ];
 ---
 
@@ -14,7 +19,7 @@ const footerLinks = [
 
   <div class="site-footer__base">
     <div class="container site-footer__base-inner">
-      <nav aria-label="Footer-Navigation">
+      <nav aria-label="Footer navigation">
         <ul class="site-footer__links">
           {footerLinks.map(link => (
             <li>
@@ -25,7 +30,7 @@ const footerLinks = [
               >
                 {link.label}
                 {link.external && (
-                  <span class="visually-hidden"> (öffnet in neuem Tab)</span>
+                  <span class="visually-hidden"> (opens in a new tab)</span>
                 )}
               </a>
             </li>
@@ -55,10 +60,14 @@ const footerLinks = [
   .site-footer__links {
     display:   flex;
     flex-wrap: wrap;
-    gap:       var(--space-6);
+    gap:       0 var(--space-6);
   }
 
+  /* At least 44 px tall, so the links are easy to tap on a phone */
   .site-footer__links a {
+    display:     inline-flex;
+    align-items: center;
+    min-height:  44px;
     color:      var(--color-text-on-dark);
     font-size:  var(--fs-small);
     transition: color var(--transition-fast);

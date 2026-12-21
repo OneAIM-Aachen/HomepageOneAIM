@@ -1,61 +1,64 @@
 ---
 // src/layouts/BaseLayout.astro
 //
-// Global layout. Includes the CookieBanner.
-//
-// TO DISABLE THE COOKIE BANNER:
-//   Comment out <CookieBanner />.
-//
-// SELF-HOSTING GOOGLE FONTS (cleaner for GDPR, no banner needed):
-//   1. Download Raleway from https://fonts.google.com/specimen/Raleway
-//   2. Copy the files to public/fonts/
-//   3. Replace the Google Fonts <link> below with @font-face in tokens.css
-//   4. Comment out <CookieBanner />
+// Global layout: head tags, header, footer.
+// Fonts and scripts are served from our own site (src/styles/fonts.css,
+// public/vendor), so no cookie / Google Fonts notice is needed.
 
 import Header      from "../components/navigation/Header.astro";
 import Footer      from "../components/navigation/Footer.astro";
-import CookieBanner from "../components/ui/CookieBanner.astro";
+import SignupDialog from "../components/SignupDialog.astro";
 import "../styles/global.css";
 
 interface Props {
   title:        string;
   description?: string;
+  /** Language of the page content; the legal pages are German */
+  lang?:        "en" | "de";
+  /** Preview image when the page is shared, path under public/ */
+  image?:       string;
+  /** Keep this page out of search engines */
+  noindex?:     boolean;
 }
 
 const {
   title,
+  lang = "en",
+  image = "/images/og-default.jpg",
+  noindex = false,
   description = "OneAIM – Germany's first student-led interdisciplinary initiative in MedTech.",
 } = Astro.props;
 
 const pageTitle = title ? `${title} | OneAIM` : "OneAIM";
+// Public address of this page (always one-aim.org, see `site` in astro.config.mjs)
+const canonical = new URL(Astro.url.pathname.replace(/(.)\/$/, "$1"), Astro.site);
+const shareImage = new URL(image, Astro.site);
+// Test copies of the website (PUBLIC_NOINDEX = "true") stay out of search engines
+const hidden = noindex || import.meta.env.PUBLIC_NOINDEX === "true";
 ---
 
 <!doctype html>
-<html lang="de">
+<html lang={lang}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
+    {hidden ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
     <title>{pageTitle}</title>
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
-    <!--
-      Google Fonts – Raleway (400, 500, 600, 700).
-      GDPR note: when loading from Google servers, the user's IP is
-      transmitted. That is why the CookieBanner is shown.
-      Alternative: self-host Raleway (public/fonts/) → then no banner needed.
-    -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Raleway:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
+    <meta property="og:site_name" content="OneAIM" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={shareImage} />
+    <meta name="twitter:card" content="summary_large_image" />
   </head>
 
   <body>
-    <a href="#page-content" class="skip-link">Zum Inhalt springen</a>
+    <a href="#page-content" class="skip-link">{lang === "de" ? "Zum Inhalt springen" : "Skip to content"}</a>
 
     <Header />
 
@@ -64,11 +67,11 @@ const pageTitle = title ? `${title} | OneAIM` : "OneAIM";
     </main>
 
     <Footer />
+    <SignupDialog />
 
-    <!-- Cookie banner: appears on the first visit.
-         To disable: turn this line into a comment. -->
-    <!-- CookieBanner disabled (request: no Google Fonts notice).
-         To re-enable: remove the comment. -->
-    <!-- <CookieBanner /> -->
+    <script>
+      // Gliding within the page; links from elsewhere jump straight to their target
+      window.addEventListener("load", () => setTimeout(() => document.documentElement.classList.add("smooth-scroll"), 800));
+    </script>
   </body>
 </html>

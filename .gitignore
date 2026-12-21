@@ -22,3 +22,11 @@ pnpm-debug.log*
 
 # jetbrains setting folder
 .idea/
+
+# Local Netlify folder
+.netlify
+
+# Browser tests (e2e/): dependencies, local test logins, screenshots
+e2e/node_modules/
+e2e/.env.test
+e2e/report/

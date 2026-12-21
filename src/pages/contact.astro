@@ -7,11 +7,16 @@
 
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { cities } from "../data/cityData";
+import { liveContent } from "../data/liveContent";
+
+// Created when opened: the "Apply" button in the menu bar needs the open applications
+export const prerender = false;
+await liveContent(Astro);
 ---
 
 <BaseLayout
   title="Contact Us"
-  description="Contact OneAIM: Instagram and email for the chapters in Munich, Aachen and Frankfurt."
+  description="Contact OneAIM: Instagram and email for the chapters in all our cities."
 >
   <!-- Header area -->
   <section class="contact-header" aria-labelledby="contact-page-heading">
@@ -158,5 +163,10 @@ import { cities } from "../data/cityData";
     font-size:   var(--fs-small);
     font-weight: var(--fw-semibold);
     color:       var(--color-brand-blue);
+  }
+
+  /* Phones: at least 44 px tap height */
+  @media (max-width: 560px) {
+    .contact-card__link { display: inline-flex; align-items: center; min-height: 44px; }
   }
 </style>

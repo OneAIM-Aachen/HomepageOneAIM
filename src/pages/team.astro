@@ -4,40 +4,28 @@
 // Org-wide team page (draft 1a, "Org Team Page Options":
 // city filter + one large grid).
 //
-// Everything fills itself automatically from the databases:
-//   • teamData.ts – the members (formerMember is filtered out;
-//     presidents first, then founders, then team leads, then all
-//     others, alumni last)
-//   • cityData.ts – the city pills and the city counter
-//
-// As long as teamData.ts is empty, the grid shows placeholder tiles.
-// As soon as entries exist, they appear here without further changes.
+// The members come from the team area (Team overview, "Show on one-aim.org"),
+// the cities from cityData.ts.
 //
 // Filters (city, role, search) run purely client-side: each tile
 // carries its data as data attributes, the script below hides
 // whatever does not match via `hidden`.
 
 import BaseLayout from "../layouts/BaseLayout.astro";
-import { getVisibleMembers, type TeamMember } from "../data/teamData";
+import { getVisibleMembers, isPresident, roleLine, type TeamMember } from "../data/teamData";
+import { liveContent } from "../data/liveContent";
 import { cities, cityData } from "../data/cityData";
+
+// Created when opened, with the content from the team area (see data/liveContent.ts)
+export const prerender = false;
+await liveContent(Astro);
 
 const members = getVisibleMembers();
 const hasAlumni = members.some(m => m.alumni);
 
-// Position line as on the city pages (CityTeamCarousel):
-// President → "President | Team", Team Lead → "Team Lead | Team",
-// Alumni → "Alumni", otherwise Team.
-// A set `position` field completely overrides the derivation.
-const roleLine = (m: TeamMember): string =>
-  m.position
-  ?? (m.alumni ? "Alumni"
-    : m.president ? `President | ${m.team}`
-    : m.teamLead ? `Team Lead | ${m.team}`
-    : m.team);
-
 // Role slug for the role filter.
 const roleOf = (m: TeamMember): string =>
-  m.alumni ? "alumni" : m.president ? "president" : m.teamLead ? "lead" : "member";
+  m.alumni ? "alumni" : isPresident(m) ? "president" : m.role === "lead" ? "lead" : "member";
 
 // Initials as a photo substitute, e.g. "Lucas Gildehaus" → "LG".
 const initials = (name: string): string =>
@@ -67,13 +55,13 @@ const hasMembers = tiles.length > 0;
     <div class="container">
       <div class="team-page__panel">
 
-        <!-- Header: heading on the left, counter on the right -->
+        <!-- Header: "Our team" on the left, counter on the right -->
         <div class="team-page__head">
           <div class="team-page__heading">
             <p class="team-page__overline">Our team</p>
-            <h1 class="team-page__title">One team, {cities.length} cities</h1>
+            <h1 class="team-page__title">The people behind OneAIM</h1>
           </div>
-          <p class="team-page__count" data-count>
+          <p class="team-page__count" data-count aria-live="polite">
             {hasMembers ? `${tiles.length} members` : "[N] members"}
           </p>
         </div>
@@ -222,11 +210,12 @@ const hasMembers = tiles.length > 0;
     color:       var(--color-text-body);
   }
 
+
   /* ── Filter row ───────────────────────────────────────────── */
   .team-page__toolbar {
     display:         flex;
     justify-content: space-between;
-    align-items:     center;
+    align-items:     flex-end;
     gap:             var(--space-6);
     flex-wrap:       wrap;
   }
