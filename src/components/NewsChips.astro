@@ -1,0 +1,56 @@
+---
+// src/components/NewsChips.astro
+//
+// Small labels of a news post: its cities, its programs and (with showTags) the free tags.
+// The row is there even without any label: the cards count on it for their spacing.
+
+import { getCityName } from "../data/applications";
+import type { NewsItem } from "../data/newsData";
+import { getProgram } from "../data/programs";
+
+interface Props {
+  item: NewsItem;
+  /** Also show the free tags of the post */
+  showTags?: boolean;
+  /** See-through chips, for on top of a photo */
+  glass?: boolean;
+}
+
+const { item, showTags = false, glass = false } = Astro.props;
+
+const cities = item.cities ?? [];
+const programs = item.programs ?? [];
+const tags = showTags ? item.tags ?? [] : [];
+const look = (kind: string) => ["news-chip", `news-chip--${glass ? "glass" : kind}`];
+---
+
+<span class="news-chips">
+  {cities.map(city => <span class:list={look("city")}>{getCityName(city)}</span>)}
+  {programs.map(slug => <span class:list={look("program")}>{getProgram(slug)?.name ?? slug}</span>)}
+  {tags.map(tag => <span class:list={look("tag")}>{tag}</span>)}
+</span>
+
+<style>
+  .news-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  .news-chip {
+    white-space:   nowrap;
+    font-size:     11px;
+    font-weight:   var(--fw-bold);
+    border-radius: var(--radius-pill);
+    padding:       4px 10px;
+  }
+
+  .news-chip--city    { color: var(--color-brand-blue);      background: #E5EDFF; }
+  .news-chip--program { color: var(--color-accent-purple);   background: #F1E5FE; }
+  .news-chip--tag     { color: var(--color-brand-blue-dark); background: var(--color-brand-blue-light); }
+
+  .news-chip--glass {
+    font-size:               12px;
+    color:                   var(--color-text-on-dark);
+    background:              rgba(255, 255, 255, 0.18);
+    backdrop-filter:         blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    padding:                 5px 12px;
+  }
+</style>

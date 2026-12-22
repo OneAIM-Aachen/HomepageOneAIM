@@ -8,6 +8,7 @@ const { title, noindex: hidden = true } = Astro.props;
 // Only pages that ask for it (application pages), and only where the deployment
 // allows it (PUBLIC_INDEXABLE = "true" on the live site), may be listed by search engines
 const noindex = hidden || import.meta.env.PUBLIC_INDEXABLE !== "true";
+const database = import.meta.env.PUBLIC_SUPABASE_URL;
 ---
 <!doctype html>
 <html lang="en">
@@ -15,6 +16,8 @@ const noindex = hidden || import.meta.env.PUBLIC_INDEXABLE !== "true";
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     {noindex && <meta name="robots" content="noindex" />}
+    {/* Every page asks the database first: connect while the scripts load */}
+    {database && <link rel="preconnect" href={database} crossorigin />}
     <link rel="icon" type="image/png" href="/favicon.png" />
     <title>{title}</title>
   </head>

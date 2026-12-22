@@ -34,90 +34,81 @@ The rest (city pages, program pages, menu) is in `src/data/` and needs a commit.
 
 ## Locations: `src/data/cityData.ts`
 
-One entry per chapter. Filling a city page = editing only this file. Almost
-every field is optional: whatever is missing shows a bracketed placeholder or
-is hidden.
+One entry per chapter, and everything on the city pages that doesn't come from the team
+area. A new city needs its slug in the type `CitySlug` and an entry here; the page, the
+menu entry and the pin on the map follow from it. Almost every field is optional:
+whatever is missing shows a bracketed placeholder or is hidden.
 
 ```ts
 {
   slug: "aachen",
   displayName: "Aachen",
+  metaDescription: "...",                // (optional) text in search results, about 160 characters
   coords: { lon: 6.08, lat: 50.77 },     // pin on the landing page map
   uniShort: "RWTH",                      // short label next to the pin
 
   // Hero
-  heroImage: "/images/cities/aachen-hero.jpg",   // (optional)
+  heroImage: "/images/cities/aachen-hero.jpg",   // (optional) landscape photo, at least 1080 px high
   heroImageAlt: "...",                           // (optional)
-  universityLogos: [                             // (optional) white chips in the hero
-    { src: "/images/universities/....svg", alt: "RWTH Aachen" },
+  universityLogos: [                             // (optional) white chips in the hero; width and
+                                                 // height: the size of the file
+    { src: "/images/universities/....svg", alt: "RWTH Aachen", width: 300, height: 80 },
   ],
   instagram: "@oneaimaachen",                    // (optional)
-  instagramHref: "https://instagram.com/...",    // (optional)
+  instagramHref: "https://instagram.com/...",    // (optional) also used on /contact
   contactEmail: "aachen@one-aim.org",            // (optional) also used on /contact
 
   // About-us section
   introHeading: "The first chapter outside of Munich",  // (optional) heading override
   introText: "Full custom paragraph...",                // (optional) replaces the default text
   foundedYear: 2025, universities: "RWTH Aachen",       // (optional) used if introText is absent
-  story: "1-2 extra sentences",                         // (optional)
+  story: "1-2 extra sentences",                         // (optional) used if introText is absent
   introImage: "...", introImageAlt: "...",              // (optional) photo next to the text
 
   // Academic advisor, line below the intro (optional; without photo: initials)
   advisor: { name: "Prof. Dr. ...", affiliations: ["..."], photo: "/images/advisors/....jpg", linkedIn: "https://..." },
 
-  // AIM Connect panel
+  // Programs. Upcoming, current and past batches come from the team area: the application's
+  // program dates (Setup & dates) and Website → AIM Connect partners. A batch is "current"
+  // from its first program date on and joins the past ones after its last.
   connectImage: "...", connectImageAlt: "...",   // (optional) photo next to the Connect intro
-  // Upcoming / current / past batches come from the team area: the application's program dates
-  // (Setup & dates) and Website → AIM Connect partners. A batch is "current" from its first
-  // program date on and joins the past ones after its last.
-  connectExampleFrom: ["munich", "aachen"],      // (optional) until the city has a past batch: other cities as example
-  connectExampleNote: "Shown above the example", // (optional) note box
-  connectShowFee: true,                          // (optional) show the participation-fee card
-
-  // Program availability flags
+  connectFieldTerm: "HealthTech",                // (optional) word for the field in the Connect texts,
+                                                 // "MedTech" if absent
   showInnovate: true,                            // (optional) show the Impact Hub tab
   showCode: false,                               // (optional) false hides the AIM Code tab
-  codeComingSoon: true,                          // (optional) Code tab shows "Coming soon"
-}
-```
-
-The helper shape used above:
-
-```ts
-// One row in a timeline (upcoming events or past recap)
-{
-  date: "23–25 Oct",                     // display string; "Week 1–8" and "[Date]" also fine
-  title: "Kickoff Weekend in Berlin",
-  text: "One or two sentences.",
-  dot: "filled",                         // (optional) "hollow" = application step,
-                                         // "filled" = event, "accent" = highlight
-  partners: [                            // (optional) mini logo tiles under the row
-    { name: "AMBOSS", detail: "Madjid Salimi (Founder & CEO)",  // detail optional
-      logo: "/images/partners/amboss-icon.svg",                 // logo optional
-      wide: true },                      // (optional) wide tile for wordmark logos
+  codeScheduleTerm: "WS 26/27",                  // (optional) semester of the last AIM Code course
+  codeSchedule: [                                // (optional) its schedule, day by day
+    {
+      day: "Day 1", date: "Saturday, 14 November",
+      slots: [
+        { title: "Python basics", time: "10:00–12:00" },
+        { title: "Lunch", time: "12:00–13:00", type: "break" },   // shown smaller, without a number
+      ],
+    },
   ],
 }
 ```
+
+**Replacing a photo in `public/images/`:** give the new file a new name and change the path.
+Under the old name, visitors can keep seeing the old photo for up to 8 days.
 
 ---
 
 ## Programs: `src/data/programs.ts`
 
-Rarely edited. Controls the landing page cards and the Programs dropdown.
-The dedicated program pages under `src/pages/programs/` hold their own content.
+Rarely edited. Controls the landing page cards and the Programs dropdown. The program
+pages under `src/pages/programs/` hold their own content: a new program needs an entry
+here **and** a page file with the same name as its slug.
 
 ```ts
 {
-  slug: "aim-innovate",                  // URL segment under /programs/
+  slug: "aim-innovate",                  // address /programs/aim-innovate
   name: "AIM Innovate",                  // name used everywhere (dropdown, titles)
   text: "Card text on the landing grid.",
-  variant: "gradient",                   // "feature" | "photo" | "gradient" | "light" | "outline"
+  variant: "gradient",                   // look of the card: "feature" | "photo" | "gradient"
   badges: ["New"],                       // (optional) small pills on the card
   cardName: "AIM Innovate Impact Hub",   // (optional) card-only title override
-  image: "...", imageAlt: "...",         // (optional) for feature/photo variants
-  intro: "Intro on the program page.",
-  highlights: [{ title: "...", text: "..." }],
-  citySlugs: ["munich"],                 // (optional) per-city links
+  image: "...", imageAlt: "...",         // for the feature and photo variants
 }
 ```
 
@@ -125,5 +116,6 @@ The dedicated program pages under `src/pages/programs/` hold their own content.
 
 ## Navigation: `src/components/navigation/navData.ts`
 
-The header/footer structure and the canonical city labels other files
-reference. Only needs editing when a whole new page or city is added.
+The entries of the menu bar. Cities and programs appear there by themselves (from
+`cityData.ts` and `programs.ts`), so this file only changes for a whole new page.
+The links in the footer are in `Footer.astro` next to it.

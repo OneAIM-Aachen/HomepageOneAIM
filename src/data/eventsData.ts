@@ -2,6 +2,7 @@
 // helpers. Maintained in the team area (Website → Events) and loaded by
 // liveContent(). An event moves from "upcoming" to "past" by its date.
 
+import { day, todayBerlin } from "../lib/dates";
 import { cityData, type CitySlug } from "./cityData";
 
 export interface OneAimEvent {
@@ -10,7 +11,7 @@ export interface OneAimEvent {
   title: string;
   /** ISO YYYY-MM-DD – start */
   date: string;
-  /** ISO YYYY-MM-DD – end for multi-day events */
+  /** ISO YYYY-MM-DD – last day of an event over several days */
   endDate?: string;
   /** Free-form date display, e.g. "Oct 2023 – Feb 2024" (overrides date/endDate) */
   dateLabel?: string;
@@ -39,15 +40,6 @@ export const events: OneAimEvent[] = [];
 // Derived helpers
 // ─────────────────────────────────────────────────────────────────────────────
 
-function day(iso: string): number {
-  return new Date(`${iso}T00:00:00`).getTime();
-}
-
-/** "Today" as a German calendar date (the server runs on UTC). */
-function todayBerlin(): number {
-  return day(new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date()));
-}
-
 const dayMonthYear = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 const dayOnly      = new Intl.DateTimeFormat("en-GB", { day: "2-digit" });
 
@@ -62,11 +54,20 @@ export function getEventDateLabel(e: OneAimEvent): string {
     : `${dayMonthYear.format(a)} – ${dayMonthYear.format(b)}`;
 }
 
+/** "18:00–20:00", or "18:00" without an end */
+export function getEventTime(e: OneAimEvent): string | undefined {
+  if (!e.startTime) return undefined;
+  return e.endTime ? `${e.startTime}–${e.endTime}` : e.startTime;
+}
+
 /** With the time: "14 Jan 2027, 18:00–20:00" */
 export const getEventWhen = (e: OneAimEvent): string =>
-  getEventDateLabel(e) + (e.startTime ? `, ${e.startTime}${e.endTime ? `–${e.endTime}` : ""}` : "");
+  [getEventDateLabel(e), getEventTime(e)].filter(Boolean).join(", ");
 
-export const getEventCity = (e: OneAimEvent): string => (e.city ? cityData[e.city].displayName : e.online ? "Online" : "All cities");
+export function getEventCity(e: OneAimEvent): string {
+  if (e.city) return cityData[e.city].displayName;
+  return e.online ? "Online" : "All cities";
+}
 
 /** The event's card with all details: on its city's page, otherwise on the homepage */
 export const getEventHref = (e: OneAimEvent): string => `/${e.city ?? ""}#event-${e.id}`;
@@ -82,22 +83,20 @@ export function signupAttributes(e: OneAimEvent) {
   };
 }
 
-/** Upcoming events (end ≥ today), earliest first. */
-export function getUpcomingEvents(today?: Date): OneAimEvent[] {
-  const now = today
-    ? new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()
-    : todayBerlin();
+const lastDay = (e: OneAimEvent): number => day(e.endDate ?? e.date);
+
+/** Events that aren't over yet, earliest first. */
+export function getUpcomingEvents(): OneAimEvent[] {
+  const today = todayBerlin();
   return events
-    .filter(e => day(e.endDate ?? e.date) >= now)
+    .filter(e => lastDay(e) >= today)
     .sort((a, b) => day(a.date) - day(b.date));
 }
 
 /** Past events, most recent first. */
-export function getPastEvents(today?: Date): OneAimEvent[] {
-  const now = today
-    ? new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()
-    : todayBerlin();
+export function getPastEvents(): OneAimEvent[] {
+  const today = todayBerlin();
   return events
-    .filter(e => day(e.endDate ?? e.date) < now)
+    .filter(e => lastDay(e) < today)
     .sort((a, b) => day(b.date) - day(a.date));
 }

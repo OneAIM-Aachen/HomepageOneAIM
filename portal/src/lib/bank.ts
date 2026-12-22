@@ -2,7 +2,7 @@
 // Keys and bank sessions stay on the server (edge function "bank");
 // the portal reads connection status and transactions of the cities the
 // signed-in person is finance for (presidents, Finance & Legal lead).
-import { friendlyError, supabase } from "./supabase";
+import { callFunction, check, loadRows, supabase } from "./supabase";
 
 export interface BankStatus { configured: boolean }
 
@@ -30,26 +30,15 @@ export interface BankTransaction {
   purpose: string;
 }
 
-export const BANK_CALLBACK_PATH = "/bank-callback";
+const BANK_CALLBACK_PATH = "/bank-callback";
 
-async function call<T>(body: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.functions.invoke("bank", { body });
-  if (error) {
-    // The function answers with {error}; show that instead of the generic HTTP message
-    const ctx = (error as { context?: Response }).context;
-    const out = ctx ? await ctx.json().catch(() => null) : null;
-    throw new Error(bankError(out?.error ?? friendlyError(error)));
-  }
-  return data as T;
-}
-
-function bankError(code: string): string {
-  if (code === "not_allowed") return "Only the presidents and the head of Finance & Legal can do this.";
-  if (code === "bank_not_configured") return "Bank access isn't set up yet: the Enable Banking keys are missing in the Supabase secrets.";
-  if (code === "bank_link_invalid") return "This bank link is not valid any more. Please start connecting again.";
-  if (code === "bank_cancelled") return "Connecting was cancelled at the bank.";
-  return code;
-}
+const MESSAGES = {
+  not_allowed: "Only the presidents and the head of Finance & Legal can do this.",
+  bank_not_configured: "Bank access isn't set up yet: the Enable Banking keys are missing in the Supabase secrets.",
+  bank_link_invalid: "This bank link is not valid any more. Please start connecting again.",
+  bank_cancelled: "Connecting was cancelled at the bank.",
+};
+const call = <T>(body: object) => callFunction<T>("bank", body, { messages: MESSAGES });
 
 /** Are the Enable Banking keys set (Supabase secrets, see docs/supabase-setup.md)? */
 export const bankStatus = () => call<BankStatus>({ action: "status" });
@@ -60,27 +49,42 @@ export async function isFinance(location: string | null): Promise<boolean> {
   return data === true;
 }
 
-export const listBanks = (country = "DE") => call<{ banks: { name: string; country: string; logo: string | null }[] }>({ action: "banks", country }).then(r => r.banks);
+interface Bank { name: string; country: string; logo: string | null }
+
+export const listBanks = (country = "DE") =>
+  call<{ banks: Bank[] }>({ action: "banks", country }).then(r => r.banks);
 
 /** Starts the bank login; returns the URL of the bank's page */
 export const connectBank = (locationId: string, aspspName: string) =>
-  call<{ url: string }>({ action: "connect", location_id: locationId, aspsp_name: aspspName, redirect_url: `${location.origin}${BANK_CALLBACK_PATH}` }).then(r => r.url);
+  call<{ url: string }>({
+    action: "connect", location_id: locationId, aspsp_name: aspspName,
+    redirect_url: `${location.origin}${BANK_CALLBACK_PATH}`,
+  }).then(r => r.url);
 
-export const finishBankLogin = (p: { code?: string | null; state?: string | null; error?: string | null; error_description?: string | null }) =>
-  call<{ ok: true; location_id: string; accounts: number }>({ action: "callback", ...p });
+/** What the bank's page adds to the address when it sends the person back */
+interface BankCallback {
+  code?: string | null;
+  state?: string | null;
+  error?: string | null;
+  error_description?: string | null;
+}
 
-export const disconnectBank = (locationId: string) => call<{ ok: true }>({ action: "disconnect", location_id: locationId });
+export const finishBankLogin = (callback: BankCallback) =>
+  call<{ ok: true; location_id: string; accounts: number }>({ action: "callback", ...callback });
+
+export const disconnectBank = (locationId: string) =>
+  call<{ ok: true }>({ action: "disconnect", location_id: locationId });
 
 export async function loadBankData(): Promise<{ connections: BankConnection[]; transactions: BankTransaction[] }> {
-  const [c, t] = await Promise.all([
-    supabase.from("bank_connections").select("*"),
-    supabase.from("bank_transactions").select("id, location_id, booking_date, amount, currency, counterparty, purpose").order("booking_date", { ascending: false }).limit(5000),
-  ]);
-  if (c.error) throw new Error(friendlyError(c.error));
-  if (t.error) throw new Error(friendlyError(t.error));
+  const rows = await loadRows({
+    connections: supabase.from("bank_connections").select("*"),
+    transactions: supabase.from("bank_transactions")
+      .select("id, location_id, booking_date, amount, currency, counterparty, purpose")
+      .order("booking_date", { ascending: false }).limit(5000),
+  });
   return {
-    connections: (c.data ?? []).map(x => ({ ...x, balance: x.balance === null ? null : Number(x.balance) })) as BankConnection[],
-    transactions: (t.data ?? []).map(x => ({ ...x, amount: Number(x.amount) })) as BankTransaction[],
+    connections: rows.connections.map((c: BankConnection) => ({ ...c, balance: c.balance === null ? null : Number(c.balance) })),
+    transactions: rows.transactions.map((t: BankTransaction) => ({ ...t, amount: Number(t.amount) })),
   };
 }
 
@@ -106,21 +110,17 @@ export function ibanValid(s: string): boolean {
 }
 
 export async function loadMyIbans(memberId: string): Promise<SavedIban[]> {
-  const { data, error } = await supabase.from("member_bank_accounts").select("id, iban, holder, label").eq("member_id", memberId).order("created_at");
-  if (error) throw new Error(friendlyError(error));
-  return (data ?? []) as SavedIban[];
+  return check(await supabase.from("member_bank_accounts")
+    .select("id, iban, holder, label").eq("member_id", memberId).order("created_at")) as SavedIban[];
 }
 
 export async function saveIban(memberId: string, iban: string, holder: string, label?: string): Promise<SavedIban> {
-  const { data, error } = await supabase.from("member_bank_accounts")
-    .upsert({ member_id: memberId, iban: normalizeIban(iban), holder: holder.trim(), label: label?.trim() || null }, { onConflict: "member_id,iban" })
-    .select("id, iban, holder, label").single();
-  if (error) throw new Error(friendlyError(error));
-  return data as SavedIban;
+  const row = { member_id: memberId, iban: normalizeIban(iban), holder: holder.trim(), label: label?.trim() || null };
+  return check(await supabase.from("member_bank_accounts")
+    .upsert(row, { onConflict: "member_id,iban" }).select("id, iban, holder, label").single()) as SavedIban;
 }
 
 export async function deleteIban(id: string): Promise<true> {
-  const { error } = await supabase.from("member_bank_accounts").delete().eq("id", id);
-  if (error) throw new Error(friendlyError(error));
+  check(await supabase.from("member_bank_accounts").delete().eq("id", id));
   return true;
 }

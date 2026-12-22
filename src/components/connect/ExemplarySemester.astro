@@ -1,0 +1,329 @@
+---
+// src/components/connect/ExemplarySemester.astro
+//
+// Cards on the AIM Connect page: kickoff, partner visits, makeathon. Exactly one
+// card shows its box with example photos. The boxes take turns every 5 seconds
+// until someone clicks a card.
+
+import { resized, srcSet } from "../../data/media";
+
+interface Photo {
+  src: string;
+  alt: string;
+  caption: string;
+  /** Which part of the photo stays visible, e.g. "center 22%" (otherwise the middle) */
+  position?: string;
+}
+
+interface Stage {
+  name: string;
+  cardImage: string;
+  text: string;
+  photosLabel: string;
+  photos: Photo[];
+}
+
+const stages: Stage[] = [
+  {
+    name: "Kickoff weekend",
+    cardImage: "/images/events/aachenKickoff2026.jpg",
+    text:
+      "The semester starts with intro talks, team building and a first look at the " +
+      "semester ahead. Depending on the batch, the kickoff is an excursion together " +
+      "with the other chapters or takes place in your own city.",
+    photosLabel: "Example moments",
+    photos: [
+      {
+        src: "/images/connect/kickoff-intro.jpg",
+        alt: "Welcome and intro talks at the kickoff",
+        caption: "Welcome & intro talks",
+      },
+      {
+        src: "/images/connect/kickoff-teambuilding.jpg",
+        alt: "Team building at the kickoff weekend",
+        caption: "Cross-city team building",
+      },
+      {
+        src: "/images/connect/kickoff-evening.jpg",
+        alt: "Evening get-together at the kickoff weekend",
+        caption: "Evening get-together",
+      },
+      {
+        src: "/images/connect/kickoff-project-ideas.jpg",
+        alt: "First project ideas session",
+        caption: "First project ideas",
+        position: "center 22%",
+      },
+    ],
+  },
+  {
+    name: "Partner visits",
+    cardImage: "/images/connect/partner-visits-card.jpg",
+    text:
+      "Weeks 1–8 follow an arc through the HealthTech ecosystem: clinical sessions " +
+      "and hospital visits show real workflows and where technology meets patient " +
+      "care; research visits open the doors of leading labs; startup and corporate " +
+      "visits reveal how MedTech products are founded, funded, built and brought to " +
+      "market.",
+    photosLabel: "Example events",
+    photos: [
+      {
+        src: "/images/connect/hospital-visit.jpg",
+        alt: "Clinical session and hospital visit",
+        caption: "Clinical session & hospital visit",
+      },
+      {
+        src: "/images/connect/lab-visit.jpg",
+        alt: "Research session and lab visit",
+        caption: "Research session & lab visit",
+      },
+      {
+        src: "/images/connect/startup-visit.jpg",
+        alt: "Startup visit",
+        caption: "Startup visits",
+      },
+      {
+        src: "/images/connect/corporate-visit.jpg",
+        alt: "Corporate visit",
+        caption: "Corporate visits",
+      },
+    ],
+  },
+  {
+    name: "Makeathon & Summit",
+    cardImage: "/images/connect/makeathon-summit-card.jpg",
+    text:
+      "The finale of every batch: a Makeathon weekend & Summit. Your team works on a " +
+      "MedTech project, builds a tangible prototype and pitches it in front of " +
+      "partners and guests.",
+    photosLabel: "Example moments",
+    photos: [
+      {
+        src: "/images/connect/project-prep.jpg",
+        alt: "Project preparation session",
+        caption: "Project preparation sessions",
+      },
+      {
+        src: "/images/connect/makeathon-build.jpg",
+        alt: "Makeathon build",
+        caption: "48-hour Makeathon build",
+      },
+      {
+        src: "/images/connect/summit-pitch.jpg",
+        alt: "Final pitches at the summit",
+        caption: "Final pitches at the summit",
+      },
+      {
+        src: "/images/connect/award-ceremony.jpg",
+        alt: "Award ceremony at the summit",
+        caption: "Award ceremony",
+      },
+    ],
+  },
+];
+---
+
+<div class="semester">
+  {stages.map((stage, i) => (
+    <>
+      <button type="button" class="semester__card" data-semester-card aria-expanded={i === 0 ? "true" : "false"}>
+        <img
+          loading="lazy"
+          decoding="async"
+          srcset={srcSet(stage.cardImage, [400, 700, 1000, 1200])}
+          sizes="(max-width: 960px) calc(92vw - 77px), 335px"
+          src={stage.cardImage}
+          alt=""
+        />
+        <span class="semester__card-row">
+          <span class="semester__name">{stage.name}</span>
+          <span class="semester__arrow" aria-hidden="true">↓</span>
+        </span>
+      </button>
+
+      <div class="semester__box" data-semester-box hidden={i !== 0}>
+        <h3 class="semester__title">{stage.name}</h3>
+        <p class="semester__text">{stage.text}</p>
+        <p class="semester__photos-label">{stage.photosLabel}</p>
+        <div class="semester__photos">
+          {stage.photos.map(photo => (
+            <figure>
+              <img
+                loading="lazy"
+                decoding="async"
+                src={resized(photo.src, 600)}
+                alt={photo.alt}
+                style={photo.position && `object-position: ${photo.position}`}
+              />
+              <figcaption>{photo.caption}</figcaption>
+            </figure>
+          ))}
+        </div>
+      </div>
+    </>
+  ))}
+</div>
+
+<style>
+  /* Cards and boxes in ONE grid. Desktop: the three cards in row 1, the open box
+     over the full width below them. Phones: one column, each box right after its
+     card (the order in the page). */
+  .semester {
+    display:               grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap:                   20px;
+  }
+
+  .semester__card {
+    grid-row:       1;
+    display:        flex;
+    flex-direction: column;
+    gap:            12px;
+    align-items:    stretch;
+    border:         none;
+    background:     transparent;
+    padding:        0;
+    font-family:    var(--font-display);
+    cursor:         pointer;
+    border-radius:  16px;
+    text-align:     left;
+  }
+
+  .semester__card img {
+    width:         100%;
+    height:        200px;
+    object-fit:    cover;
+    border-radius: 16px;
+    display:       block;
+  }
+
+  .semester__card-row {
+    display:         flex;
+    justify-content: space-between;
+    align-items:     center;
+    gap:             12px;
+  }
+
+  .semester__name { font-size: 16px; font-weight: 800; color: var(--color-text-heading); }
+
+  .semester__arrow {
+    width:           28px;
+    height:          28px;
+    border-radius:   50%;
+    background:      #EEF1F7;
+    color:           var(--color-brand-blue);
+    display:         flex;
+    align-items:     center;
+    justify-content: center;
+    font-size:       14px;
+    font-weight:     800;
+    flex-shrink:     0;
+    transition:      background var(--transition-fast), color var(--transition-fast),
+                     transform var(--transition-fast);
+  }
+
+  .semester__card[aria-expanded="true"] .semester__arrow {
+    background: var(--color-brand-blue);
+    color:      #fff;
+    transform:  rotate(180deg);
+  }
+
+  /* Box of the open card */
+  .semester__box {
+    grid-column:    1 / -1;
+    background:     var(--color-bg-tint);
+    border-radius:  20px;
+    padding:        32px 36px;
+    display:        flex;
+    flex-direction: column;
+    gap:            12px;
+  }
+
+  /* "display: flex" above would show closed boxes as well */
+  .semester__box[hidden] { display: none; }
+
+  .semester__title { font-size: 18px; font-weight: 800; color: var(--color-brand-blue-dark); }
+
+  .semester__text {
+    font-size:   15px;
+    line-height: 1.7;
+    color:       var(--color-text-body);
+    max-width:   900px;
+  }
+
+  .semester__photos-label {
+    font-size:      12px;
+    font-weight:    800;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color:          var(--color-accent-purple);
+    margin-top:     8px;
+  }
+
+  .semester__photos {
+    display:               grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap:                   12px;
+  }
+
+  .semester__photos figure {
+    display:        flex;
+    flex-direction: column;
+    gap:            10px;
+    margin:         0;
+  }
+
+  .semester__photos img {
+    width:         100%;
+    height:        150px;
+    object-fit:    cover;
+    border-radius: 12px;
+    display:       block;
+  }
+
+  .semester__photos figcaption {
+    font-size:   13px;
+    font-weight: 800;
+    color:       var(--color-brand-blue-dark);
+    text-align:  center;
+  }
+
+  @media (max-width: 960px) {
+    .semester         { grid-template-columns: minmax(0, 1fr); }
+    .semester__card   { grid-row: auto; }
+    .semester__box    { grid-column: auto; }
+    .semester__photos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>
+
+<script>
+  const semester = document.querySelector<HTMLElement>(".semester")!;
+  const cards = Array.from(semester.querySelectorAll<HTMLButtonElement>("[data-semester-card]"));
+  const boxes = Array.from(semester.querySelectorAll<HTMLElement>("[data-semester-box]"));
+
+  const NONE = -1;
+  let openCard = 0;
+
+  function open(index: number) {
+    openCard = index;
+    cards.forEach((card, i) => card.setAttribute("aria-expanded", String(i === index)));
+    boxes.forEach((box, i) => { box.hidden = i !== index; });
+  }
+
+  // The boxes have different heights. Out of view they stand still, otherwise
+  // the text below would move while someone is reading it.
+  function isOnScreen() {
+    const area = semester.getBoundingClientRect();
+    return area.bottom > 0 && area.top < window.innerHeight;
+  }
+
+  const rotation = setInterval(() => {
+    if (document.hidden || !isOnScreen()) return;
+    open((openCard + 1) % cards.length);
+  }, 5000);
+
+  cards.forEach((card, i) => card.addEventListener("click", () => {
+    clearInterval(rotation);
+    open(i === openCard ? NONE : i);
+  }));
+</script>

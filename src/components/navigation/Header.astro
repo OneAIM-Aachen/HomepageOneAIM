@@ -1,36 +1,30 @@
 ---
 // src/components/navigation/Header.astro
 //
-// Global navigation – included on every page via BaseLayout.
-// Navigation structure comes from navData.ts (single source of truth).
-//
-// Special case "Contact Us":
-//   href="#contact" → anchor link, no page navigation.
-//   isActive() returns false (anchor ≠ path) → no aria-current.
-//   The mobile menu also closes for hash links via JS (see <script>).
+// Menu bar of every page (BaseLayout). The entries come from navData.ts.
 
-import { globalNavItems as navItems } from "./navData";
+import { globalNavItems as navItems, type NavItem } from "./navData";
+import logo from "../../assets/logo.webp";
 import WhatsOnBar from "../sections/WhatsOnBar.astro";
 import { getOpenApplications } from "../../data/applications";
 
 // "Apply" button: only while applications are open (the page must load them: liveContent).
+// Never on the 404 page: it loads none and would show what an earlier visit left in memory.
 // It drops the banner of the homepage down from the menu bar.
-const canApply = getOpenApplications().length > 0;
+const canApply = Astro.routePattern !== "/404" && getOpenApplications().length > 0;
 
-const currentPath = new URL(Astro.request.url).pathname;
+const currentPath = Astro.url.pathname;
+const isHome = currentPath === "/";
 
-function isActive(href: string): boolean {
-  // Hash links (#...) are never "active" in the sense of the current page
-  if (!href || href.startsWith("#")) return false;
-  if (href === "/") return currentPath === "/";
-  return currentPath === href || currentPath.startsWith(href + "/");
-}
+/** The current page, or a page below it (/news/… belongs to /news) */
+const isCurrent = ({ href }: NavItem) => currentPath === href || currentPath.startsWith(`${href}/`);
 
-// A group entry ("Locations") counts as active as soon as one of its
-// sub-entries is the current page.
-function isGroupActive(item: { children?: { href: string }[] }): boolean {
-  return (item.children ?? []).some(child => isActive(child.href));
-}
+const linkAttributes = (item: NavItem) => ({
+  href: item.href,
+  target: item.newTab ? "_blank" : undefined,
+  rel: item.newTab ? "noopener" : undefined,
+  "aria-current": isCurrent(item) ? "page" as const : undefined,
+});
 ---
 
 <header class="site-header">
@@ -39,15 +33,16 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
     <!-- Logo -->
     <a href="/" class="site-header__logo" aria-label="OneAIM – Home">
       <img
-        src="/logo.png"
+        src={logo.src}
         alt="OneAIM Logo"
         class="site-header__logo-img"
+        width="121"
         height="44"
         decoding="async"
       />
     </a>
 
-    <!-- Desktop navigation -->
+    <!-- Menu on wide screens: groups open a dropdown -->
     <nav class="site-header__nav" aria-label="Main navigation">
       <ul class="site-header__nav-list">
         {navItems.map(item => item.children ? (
@@ -57,8 +52,7 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
               class="site-header__nav-link site-header__dropdown-toggle"
               aria-expanded="false"
               aria-haspopup="true"
-              data-group={item.label}
-              data-current={isGroupActive(item) ? "true" : undefined}
+              data-current={item.children.some(isCurrent) ? "true" : undefined}
             >
               {item.label}
               <svg class="site-header__caret" viewBox="0 0 12 12" width="10" height="10"
@@ -69,43 +63,27 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
             <ul class="site-header__dropdown-menu">
               {item.children.map(child => (
                 <li>
-                  <a
-                    href={child.href}
-                    target={child.newTab ? "_blank" : undefined}
-                    rel={child.newTab ? "noopener" : undefined}
-                    class="site-header__dropdown-link"
-                    aria-current={isActive(child.href) ? "page" : undefined}
-                  >
-                    {child.label}
-                  </a>
+                  <a class="site-header__dropdown-link" {...linkAttributes(child)}>{child.label}</a>
                 </li>
               ))}
             </ul>
           </li>
         ) : (
           <li>
-            <a
-              href={item.href}
-              target={item.newTab ? "_blank" : undefined}
-              rel={item.newTab ? "noopener" : undefined}
-              class="site-header__nav-link"
-              aria-current={isActive(item.href) ? "page" : undefined}
-            >
-              {item.label}
-            </a>
+            <a class="site-header__nav-link" {...linkAttributes(item)}>{item.label}</a>
           </li>
         ))}
       </ul>
     </nav>
 
-    <!-- Actions: Apply + LinkedIn icon + burger button -->
+    <!-- "Apply", LinkedIn, menu button (narrow screens) -->
     <div class="site-header__actions">
       {canApply && (
         <button
           type="button"
           id="apply-toggle"
-          class:list={["site-header__apply", currentPath === "/" && "is-joined"]}
-          aria-expanded={currentPath === "/" ? "true" : "false"}
+          class:list={["site-header__apply", { "is-joined": isHome }]}
+          aria-expanded={String(isHome)}
           aria-controls="apply-panel"
         ><span class="site-header__tab" aria-hidden="true"></span><span class="site-header__apply-label">Apply</span></button>
       )}
@@ -146,10 +124,11 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
 
   {canApply && <div id="apply-panel" class="site-header__panel" hidden><WhatsOnBar /></div>}
 
-  {/* Draws the tab, and: switching pages folds the banner up: if it was open on the page before, this page starts
-      with it open and closes it (script below). Coming from another page, the homepage starts
-      with its banner folded; opened directly or reloaded, it is extended. Runs before the
-      first paint, so nothing flickers. */}
+  {/* Runs before the first paint, so nothing flickers. Two things:
+      1. Switching pages folds the banner up: if it was open on the page before, this page
+         starts with it open and closes it (script below). Coming from another page, the
+         homepage starts with its banner folded; opened directly or reloaded, it is extended.
+      2. Draws the tab, the shape around the "Apply" button while the banner is open. */}
   {canApply && (
     <script is:inline>
       (() => {
@@ -182,12 +161,25 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
         // The tab continues the banner's gradient, so it needs its own position in it, and its outline
         const tab = toggle.querySelector(".site-header__tab");
         const draw = () => {
-          const { left, width: w, height: h } = tab.getBoundingClientRect();
+          const { left, width, height } = tab.getBoundingClientRect();
           toggle.style.setProperty("--banner-w", `${document.documentElement.clientWidth}px`);
           toggle.style.setProperty("--tab-x", `${left}px`);
-          // c = curve at the bottom, r = corner at the top (starts gently, so no visible kink)
-          const c = parseFloat(getComputedStyle(tab).getPropertyValue("--curve")), r = 26;
-          tab.style.clipPath = `path("M0 ${h}C${c * 0.65} ${h} ${c} ${h - c * 0.35} ${c} ${h - c}V${r}C${c} ${r * 0.3} ${c + r * 0.3} 0 ${c + r} 0H${w - c - r}C${w - c - r * 0.3} 0 ${w - c} ${r * 0.3} ${w - c} ${r}V${h - c}C${w - c} ${h - c * 0.35} ${w - c * 0.65} ${h} ${w} ${h}Z")`;
+
+          // Clockwise from the bottom left. Straight sides, "curve" px in from both ends;
+          // the top corners start gently, so there is no visible kink.
+          const curve = parseFloat(getComputedStyle(tab).getPropertyValue("--curve"));
+          const corner = 26;
+          const right = width - curve;
+          const curveTop = height - curve;
+          const bottomLeft = `M0 ${height}C${curve * 0.65} ${height} ${curve} ${height - curve * 0.35} ${curve} ${curveTop}`;
+          const leftSide = `V${corner}`;
+          const topLeft = `C${curve} ${corner * 0.3} ${curve + corner * 0.3} 0 ${curve + corner} 0`;
+          const topSide = `H${right - corner}`;
+          const topRight = `C${right - corner * 0.3} 0 ${right} ${corner * 0.3} ${right} ${corner}`;
+          const rightSide = `V${curveTop}`;
+          const bottomRight = `C${right} ${height - curve * 0.35} ${width - curve * 0.65} ${height} ${width} ${height}Z`;
+          const outline = [bottomLeft, leftSide, topLeft, topSide, topRight, rightSide, bottomRight].join("");
+          tab.style.clipPath = `path("${outline}")`;
         };
         draw();
         const sizes = new ResizeObserver(draw);
@@ -197,7 +189,7 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
     </script>
   )}
 
-  <!-- Mobile navigation (via burger menu) -->
+  <!-- Menu on narrow screens: covers the page, all entries are listed below each other -->
   <nav
     id="mobile-nav"
     class="site-header__mobile-nav"
@@ -207,19 +199,11 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
     <ul class="site-header__mobile-list">
       {navItems.map(item => item.children ? (
         <li>
-          {/* No dropdown in the mobile menu: the locations are listed
-              directly below each other, saving an extra tap. */}
           <span class="site-header__mobile-group">{item.label}</span>
           <ul>
             {item.children.map(child => (
               <li>
-                <a
-                  href={child.href}
-                  target={child.newTab ? "_blank" : undefined}
-                  rel={child.newTab ? "noopener" : undefined}
-                  class="site-header__mobile-link site-header__mobile-link--child"
-                  aria-current={isActive(child.href) ? "page" : undefined}
-                >
+                <a class="site-header__mobile-link site-header__mobile-link--child" {...linkAttributes(child)}>
                   {child.label}
                 </a>
               </li>
@@ -228,15 +212,7 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
         </li>
       ) : (
         <li>
-          <a
-            href={item.href}
-            target={item.newTab ? "_blank" : undefined}
-            rel={item.newTab ? "noopener" : undefined}
-            class="site-header__mobile-link"
-            aria-current={isActive(item.href) ? "page" : undefined}
-          >
-            {item.label}
-          </a>
+          <a class="site-header__mobile-link" {...linkAttributes(item)}>{item.label}</a>
         </li>
       ))}
     </ul>
@@ -310,10 +286,9 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
     color: var(--color-brand-blue);
   }
 
-  /* ── Locations dropdown ───────────────────────────────────────
-     Opens on hover, on keyboard focus (:focus-within) and via
-     click (.is-open, set by the script). The click path is needed
-     for touch devices, which have no hover.                       */
+  /* ── Dropdowns ────────────────────────────────────────────────
+     Open on hover, on keyboard focus and, for touch devices,
+     by a click (.is-open, set by the script). */
   .site-header__dropdown { position: relative; }
 
   .site-header__dropdown-toggle {
@@ -343,8 +318,7 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
     left:          50%;
     transform:     translateX(-50%) translateY(-4px);
     min-width:     180px;
-    /* The spacing sits as padding INSIDE, so no gap opens up between
-       button and menu over which the hover would break. */
+    /* No gap between button and menu: the mouse would lose the menu on its way there */
     margin-top:    0;
     padding:       var(--space-2);
     background:    var(--color-bg-surface);
@@ -411,16 +385,16 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
   @media (hover: hover) { .site-header__apply:hover { background: var(--color-brand-blue-dark); } }
   .site-header__apply-label { position: relative; }
 
-  /* While the banner is open the button is a folder tab of it: rounded at the top,
-     curving out into the banner at the bottom (outline from the script above), in the banner's colour at
-     this spot (--banner-w and --tab-x). It fades in and out
-     together with the banner. */
+  /* While the banner is open the button is a folder tab of it: rounded at the top, curving
+     out into the banner at the bottom (outline from the script above), in the banner's
+     colour at this spot (--banner-w and --tab-x). It fades in and out with the banner. */
   .site-header__tab {
     --out:               10px;   /* wider than the button, per side */
     --curve:             16px;
     position:            absolute;
     inset:               -10px calc(-1 * (var(--out) + var(--curve))) calc((var(--header-height) - 36px) / -2 - 1px);
-    background:          linear-gradient(90deg, var(--color-brand-blue), var(--color-accent-purple)) no-repeat calc(-1 * var(--tab-x, 85vw)) 0 / var(--banner-w, 100vw) 100%;
+    background:          linear-gradient(90deg, var(--color-brand-blue), var(--color-accent-purple))
+                         no-repeat calc(-1 * var(--tab-x, 85vw)) 0 / var(--banner-w, 100vw) 100%;
     opacity:             0;
     pointer-events:      none;
     transition:          opacity 0.1s linear;
@@ -473,14 +447,10 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
   .site-header__menu-toggle[aria-expanded="true"] .site-header__menu-icon { display: none; }
   .site-header__menu-toggle[aria-expanded="true"] .site-header__close-icon { display: block; }
 
-  /* ── Mobile menu ──────────────────────────────────────────── */
+  /* ── Menu on narrow screens ───────────────────────────────────
+     Fills the screen below the bar and scrolls by itself. */
   .site-header__mobile-nav {
-    /* Full-screen overlay below the header bar, scrollable within itself.
-       Without this the page behind kept scrolling while the short menu
-       stayed put. Body scrolling is locked via .menu-open (see script). */
-    /* Anchored to the sticky header itself: its backdrop-filter makes it
-       the containing block for fixed children, which collapsed the old
-       position: fixed overlay to the bar's height. */
+    /* Not `fixed`: inside the header (backdrop-filter) that would only be as tall as the bar */
     position:                   absolute;
     top:                        100%;
     left:                       0;
@@ -552,11 +522,10 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
   const toggle    = document.getElementById("menu-toggle");
   const mobileNav = document.getElementById("mobile-nav");
 
-  // ── Locations dropdown ─────────────────────────────────────
+  // ── Dropdowns ──────────────────────────────────────────────
   //
-  // Hover and keyboard focus are handled by CSS. The click path is
-  // added here: touch devices have no hover, so the menu would otherwise
-  // be unreachable there. Plus: only one dropdown open at a time.
+  // The styles open them on hover and keyboard focus. Here: by a click, for touch
+  // devices, and only one at a time.
 
   const dropdowns = Array.from(
     document.querySelectorAll<HTMLElement>(".site-header__dropdown")
@@ -566,9 +535,15 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
     dropdowns.forEach(d => {
       if (d === except) return;
       d.classList.remove("is-open");
-      d.querySelector(".site-header__dropdown-toggle")
-        ?.setAttribute("aria-expanded", "false");
+      d.querySelector(".site-header__dropdown-toggle")?.setAttribute("aria-expanded", "false");
     });
+  }
+
+  /** Takes the focus out of the dropdowns: it would keep one open */
+  function blurDropdowns(except?: HTMLElement) {
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement) || except?.contains(active)) return;
+    if (dropdowns.some(d => d.contains(active))) active.blur();
   }
 
   dropdowns.forEach(dropdown => {
@@ -580,17 +555,13 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
       closeDropdowns(dropdown);
     });
 
-    // Only one menu at a time: pointing at another group closes the one
-    // opened by a click (and takes the focus from its button, which would
-    // otherwise keep it open through :focus-within).
+    // Pointing at another group closes the one opened by a click
     dropdown.addEventListener("mouseenter", () => {
       closeDropdowns(dropdown);
-      const active = document.activeElement;
-      if (active instanceof HTMLElement && !dropdown.contains(active)
-          && dropdowns.some(d => d.contains(active))) active.blur();
+      blurDropdowns(dropdown);
     });
 
-    // If focus leaves the group via Tab, it closes again.
+    // Tabbing out of the group closes it
     dropdown.addEventListener("focusout", event => {
       const next = event.relatedTarget as Node | null;
       if (next && dropdown.contains(next)) return;
@@ -599,7 +570,7 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
     });
   });
 
-  // A click anywhere else closes open dropdowns.
+  // A click anywhere else closes them
   document.addEventListener("click", event => {
     const target = event.target as Node;
     if (!dropdowns.some(d => d.contains(target))) closeDropdowns();
@@ -638,9 +609,8 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
       applyPanel.style.animation = "";
       applyPanel.hidden = !open;
     } else {
-      applyPanel.animate({ clipPath: ["inset(0 0 -60px 0)", "inset(0 0 100% 0)"] }, motion(280)).onfinish = () => {
-        applyPanel.hidden = !panelOpen;
-      };
+      const closing = applyPanel.animate({ clipPath: ["inset(0 0 -60px 0)", "inset(0 0 100% 0)"] }, motion(280));
+      closing.onfinish = () => { applyPanel.hidden = !panelOpen; };
     }
   }
 
@@ -653,7 +623,8 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
     folded = fold;
     bannerShown = !fold;
     joinButton();
-    banner.animate({ height: [`${from}px`, `${fold ? 0 : banner.scrollHeight}px`] }, motion(280)).onfinish = () => {
+    const to = fold ? 0 : banner.scrollHeight;
+    banner.animate({ height: [`${from}px`, `${to}px`] }, motion(280)).onfinish = () => {
       if (folded !== fold) return;   // clicked again meanwhile
       banner.hidden = fold;
       banner.style.overflow = "";
@@ -663,13 +634,11 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
   }
 
   applyToggle?.addEventListener("click", () => {
-    if (bannerShown) foldBanner(true);
-    else if (panelOpen) setPanel(false);
-    else {
-      closeMenu();
-      if (folded && !phone.matches && window.scrollY < 40) foldBanner(false);
-      else setPanel(true);
-    }
+    if (bannerShown) return foldBanner(true);
+    if (panelOpen) return setPanel(false);
+    closeMenu();
+    if (folded && !phone.matches && window.scrollY < 40) foldBanner(false);
+    else setPanel(true);
   });
 
   // Switching pages: the next page opens with the banner and folds it up
@@ -687,9 +656,11 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
   window.addEventListener("pageshow", event => { if (event.persisted) setPanel(false); });
 
   /** Does the click lead to another page of the website (in this tab)? */
-  const leaves = (event: MouseEvent, link: HTMLAnchorElement | null) =>
-    !!link && !event.defaultPrevented && !link.target && !event.metaKey && !event.ctrlKey && !event.shiftKey
-    && link.origin === location.origin && link.pathname !== location.pathname;
+  function leaves(event: MouseEvent, link: HTMLAnchorElement | null): boolean {
+    if (!link || event.defaultPrevented) return false;
+    const inNewTab = link.target || event.metaKey || event.ctrlKey || event.shiftKey;
+    return !inNewTab && link.origin === location.origin && link.pathname !== location.pathname;
+  }
 
   // Closes on a click beside it, and after choosing a line (form or pop-up)
   document.addEventListener("click", event => {
@@ -718,8 +689,11 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
     // Scrolled past it: it stays closed, so it isn't there again when scrolling back up. "Apply" opens it.
     // The page moves up by the same height, so nothing jumps.
     const putAway = () => {
-      if (folded || banner.hidden || phone.matches || banner.getAnimations().length || banner.getBoundingClientRect().bottom > 0) return;
-      const root = document.documentElement, height = banner.offsetHeight, y = window.scrollY;
+      if (folded || banner.hidden || phone.matches) return;
+      if (banner.getAnimations().length || banner.getBoundingClientRect().bottom > 0) return;
+      const root = document.documentElement;
+      const height = banner.offsetHeight;
+      const y = window.scrollY;
       root.style.overflowAnchor = "none";   // otherwise some browsers correct the position a second time
       folded = true;
       bannerShown = false;
@@ -729,65 +703,66 @@ function isGroupActive(item: { children?: { href: string }[] }): boolean {
       joinButton();
       requestAnimationFrame(() => requestAnimationFrame(() => { root.style.overflowAnchor = ""; }));
     };
-    let lastY = window.scrollY, rest = 0;
+    let lastY = window.scrollY;
+    let rest = 0;   // runs out once the scrolling stops
     window.addEventListener("scroll", () => {
       const up = window.scrollY < lastY;
       lastY = window.scrollY;
       clearTimeout(rest);
-      if (up) putAway(); else rest = window.setTimeout(putAway, 150);
+      if (up) putAway();
+      else rest = window.setTimeout(putAway, 150);
     }, { passive: true });
   }
 
-  // ── Burger toggle ──────────────────────────────────────────
+  // ── Menu on narrow screens ─────────────────────────────────
+
+  // The page behind the open menu: out of reach for the keyboard and screen readers
+  const behindMenu = document.querySelectorAll<HTMLElement>("#page-content, body > footer");
+  let menuOpen = false;
+
+  function setMenu(open: boolean) {
+    menuOpen = open;
+    if (mobileNav) mobileNav.hidden = !open;
+    toggle?.setAttribute("aria-expanded", String(open));
+    toggle?.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+    document.body.classList.toggle("menu-open", open);
+    behindMenu.forEach(part => { part.inert = open; });
+  }
 
   function openMenu() {
     setPanel(false, true);
-    mobileNav?.removeAttribute("hidden");
-    toggle?.setAttribute("aria-expanded", "true");
-    toggle?.setAttribute("aria-label", "Close menu");
-    document.body.classList.add("menu-open");
+    setMenu(true);
   }
 
   function closeMenu() {
-    mobileNav?.setAttribute("hidden", "");
-    toggle?.setAttribute("aria-expanded", "false");
-    toggle?.setAttribute("aria-label", "Open menu");
-    document.body.classList.remove("menu-open");
+    setMenu(false);
   }
 
   toggle?.addEventListener("click", () => {
-    const isOpen = toggle.getAttribute("aria-expanded") === "true";
-    isOpen ? closeMenu() : openMenu();
+    if (menuOpen) closeMenu();
+    else openMenu();
   });
 
-  // ── Close menu when a link is clicked ──────────────────────
-  //
-  // For normal links the menu closes automatically through the
-  // page reload. For hash links (#contact) the page stays the
-  // same – so we have to close the menu explicitly.
-
-  mobileNav?.querySelectorAll("a").forEach(link => {
-    link.addEventListener("click", () => closeMenu());
-  });
-
-  // ── Close menu on resize to desktop width ─────────────────
+  // Also for a link that opens a new tab, and for coming back to this page later
+  mobileNav?.querySelectorAll("a").forEach(link => link.addEventListener("click", closeMenu));
 
   window.matchMedia("(min-width: 981px)").addEventListener("change", e => {
     if (e.matches) closeMenu();
   });
 
-  // ── Escape key closes the menu ─────────────────────────────
+  // ── Escape closes whatever is open ─────────────────────────
 
   document.addEventListener("keydown", e => {
     if (e.key !== "Escape") return;
-    if (toggle?.getAttribute("aria-expanded") === "true") {
+    if (menuOpen) {
       closeMenu();
-      toggle?.focus();   // Focus back on the toggle button
+      toggle?.focus();
     }
     if (panelOpen) {
       setPanel(false);
       applyToggle?.focus();
     }
     closeDropdowns();
+    blurDropdowns();
   });
 </script>

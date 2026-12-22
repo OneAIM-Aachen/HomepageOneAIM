@@ -1,8 +1,7 @@
 ---
 // src/layouts/LegalLayout.astro
-// Slim layout for legal texts (e.g. Impressum). Uses BaseLayout,
-// deliberately omits Hero/CityTabs, since no gradient look
-// and no subnavigation are needed here.
+//
+// The legal pages (Impressum, Datenschutz): a title and one narrow column of German text.
 
 import BaseLayout from "./BaseLayout.astro";
 
@@ -56,7 +55,7 @@ const { title, description } = Astro.props;
     font-size: var(--fs-body);
     font-weight: var(--fw-bold);
     color: var(--color-text-heading);
-    margin-top: var(--space-5, 20px);
+    margin-top: var(--space-5);
     margin-bottom: var(--space-2);
   }
 

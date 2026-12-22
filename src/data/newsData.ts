@@ -32,6 +32,11 @@ export const NEWS_FALLBACK_IMAGE = "/logo.png";
 // Helper functions
 // ─────────────────────────────────────────────────────────────────────────────
 
+const longDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" });
+
+/** "1 September 2026" */
+export const newsDateLabel = (item: NewsItem) => longDate.format(new Date(item.date));
+
 /** All posts, newest first. */
 export function getSortedNews(): NewsItem[] {
   return [...newsItems].sort(

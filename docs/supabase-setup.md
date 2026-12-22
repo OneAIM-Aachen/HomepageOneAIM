@@ -52,8 +52,13 @@ The database lives in `supabase/migrations/`:
 
 ## One-time setup
 
-Project: **OneAIM Website**, ref `wenkvkkfmclhycyxnxxu`, region West EU (Ireland).
-Steps 1–3 are done (25 Oct 2026); all migrations are pushed.
+There are two projects, and both get the same migrations and edge functions (test first):
+
+- **Test:** OneAIM Website, ref `wenkvkkfmclhycyxnxxu`, region West EU (Ireland), since 25 Oct 2026.
+- **Live** (since the launch on 21 Dec 2026): ref `oxjoaytwkjemhoajscov`, region Frankfurt.
+
+The live project was set up following part 4 of `launch-checklist.md`; for the test project
+steps 1–3 below are done and all migrations are pushed.
 
 1. **Create the project** on supabase.com in an EU region, strong database password (keep it in your password manager).
 2. **Log in and link the CLI** (in the repo folder; you type the token/password yourself):
@@ -134,7 +139,6 @@ Steps 1–3 are done (25 Oct 2026); all migrations are pushed.
 
 ## Later steps
 
-- Main site: read `published_applications()` at build time instead of `src/data/applications.ts`.
 - Spam protection for the public form (e.g. Cloudflare Turnstile).
 
 ## Secrets (Enable Banking, Cloudflare R2)

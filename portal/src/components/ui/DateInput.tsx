@@ -7,7 +7,18 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 
 type Kind = "date" | "time" | "datetime";
-interface Part { name: string; max: number; min: number; top: number; before: string; hint: string }
+interface Part {
+  name: string;
+  /** Number of digits */
+  max: number;
+  /** Smallest and largest value */
+  min: number;
+  top: number;
+  /** Separator in front of it */
+  before: string;
+  /** Shown in grey while it's empty */
+  hint: string;
+}
 
 const DATE: Part[] = [
   { name: "Day", max: 2, min: 1, top: 31, before: "", hint: "dd" },
@@ -22,28 +33,47 @@ const PARTS: Record<Kind, Part[]> = { date: DATE, time: TIME, datetime: [...DATE
 
 /** "2027-01-14", "18:00" or "2027-01-14T18:00" → the parts in the order they are typed */
 function split(kind: Kind, value: string): string[] {
-  const d = /^(\d{4})-(\d{2})-(\d{2})/.exec(value), t = /(?:^|T)(\d{2}):(\d{2})/.exec(value);
-  return [...(kind !== "time" ? (d ? [d[3]!, d[2]!, d[1]!] : ["", "", ""]) : []), ...(kind !== "date" ? (t ? [t[1]!, t[2]!] : ["", ""]) : [])];
+  const d = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  const t = /(?:^|T)(\d{2}):(\d{2})/.exec(value);
+  return partsOf(kind, d && [d[3]!, d[2]!, d[1]!], t && [t[1]!, t[2]!]);
+}
+
+/** The parts this kind of field has; empty where date or time are missing */
+function partsOf(kind: Kind, date: string[] | null, time: string[] | null): string[] {
+  const dateParts = kind === "time" ? [] : date ?? ["", "", ""];
+  const timeParts = kind === "date" ? [] : time ?? ["", ""];
+  return [...dateParts, ...timeParts];
+}
+
+const KIND_NAME: Record<Kind, string> = { date: "date", time: "time", datetime: "date and time" };
+
+/** Whether the numbers are in range, and the month has that many days */
+function exists(kind: Kind, p: string[]): boolean {
+  const inRange = PARTS[kind].every((x, i) => Number(p[i]) >= x.min && Number(p[i]) <= x.top);
+  if (!inRange || kind === "time") return inRange;
+  const [day, month, year] = p.map(Number);
+  return day! <= new Date(Date.UTC(year!, month!, 0)).getUTCDate();
 }
 
 /** Finished value, or what is still wrong */
 function read(kind: Kind, p: string[]): { value: string; problem?: string } {
   if (p.every(x => !x)) return { value: "" };
-  const what = kind === "time" ? "time" : kind === "date" ? "date" : "date and time";
-  if (PARTS[kind].some((x, i) => p[i]!.length < x.max)) return { value: "", problem: `Please finish the ${what}, or clear it.` };
-  const known = PARTS[kind].every((x, i) => Number(p[i]) >= x.min && Number(p[i]) <= x.top)
-    && (kind === "time" || Number(p[0]) <= new Date(Date.UTC(Number(p[2]), Number(p[1]), 0)).getUTCDate());
-  if (!known) return { value: "", problem: `This ${what} doesn't exist.` };
+  const unfinished = PARTS[kind].some((x, i) => p[i]!.length < x.max);
+  if (unfinished) return { value: "", problem: `Please finish the ${KIND_NAME[kind]}, or clear it.` };
+  if (!exists(kind, p)) return { value: "", problem: `This ${KIND_NAME[kind]} doesn't exist.` };
+  if (kind === "time") return { value: `${p[0]}:${p[1]}` };
   const date = `${p[2]}-${p[1]}-${p[0]}`;
-  return { value: kind === "date" ? date : kind === "time" ? `${p[0]}:${p[1]}` : `${date}T${p[3]}:${p[4]}` };
+  return { value: kind === "date" ? date : `${date}T${p[3]}:${p[4]}` };
 }
 
 /** Pasted text: 14.01.2027, 14/1/2027, 2027-01-14, 18:00, or date and time together */
 function parse(kind: Kind, text: string): string[] | null {
-  const iso = /(\d{4})-(\d{1,2})-(\d{1,2})/.exec(text), dmy = /(\d{1,2})[./\- ]+(\d{1,2})[./\- ]+(\d{4})/.exec(text), t = /(\d{1,2}):(\d{2})/.exec(text);
-  const date = iso ? [iso[3]!, iso[2]!, iso[1]!] : dmy ? [dmy[1]!, dmy[2]!, dmy[3]!] : null;
-  if (kind === "time" ? !t : !date) return null;
-  return [...(kind !== "time" ? date! : []), ...(kind !== "date" ? (t ? [t[1]!, t[2]!] : ["", ""]) : [])].map(x => x && x.padStart(2, "0"));
+  const iso = /(\d{4})-(\d{1,2})-(\d{1,2})/.exec(text);
+  const dmy = /(\d{1,2})[./\- ]+(\d{1,2})[./\- ]+(\d{4})/.exec(text);
+  const time = /(\d{1,2}):(\d{2})/.exec(text)?.slice(1) ?? null;
+  const date = iso?.slice(1).reverse() ?? dmy?.slice(1) ?? null;
+  if (kind === "time" ? !time : !date) return null;
+  return partsOf(kind, date, time).map(x => x && x.padStart(2, "0"));
 }
 
 export function DateInput({ kind = "date", value, onChange, onUnfinished, invalid, disabled, small, min, label }: {
@@ -89,9 +119,17 @@ export function DateInput({ kind = "date", value, onChange, onUnfinished, invali
   const change = (next: string[]) => {
     setP(now.current = next);
     const v = read(kind, next).value;
-    if (v !== told.current) { told.current = v; onChange(v); }
+    if (v === told.current) return;
+    told.current = v;
+    onChange(v);
   };
-  const go = (i: number) => { const el = inputs.current[i]; if (el) { el.focus(); el.select(); fresh.current = i; } };
+  const go = (i: number) => {
+    const el = inputs.current[i];
+    if (!el) return;
+    el.focus();
+    el.select();
+    fresh.current = i;
+  };
   const put = (i: number, v: string) => change(now.current.map((x, j) => (j === i ? v : x)));
 
   /** Digit by digit, also when several arrive at once (dictation, autofill): a full part leads to the next one */
@@ -99,7 +137,12 @@ export function DateInput({ kind = "date", value, onChange, onUnfinished, invali
     const next = [...now.current];
     let i = from, moved = false;
     next[i] = "";
-    const on = () => { if (i < parts.length - 1) { i++; moved = true; return true; } return false; };
+    const on = () => {
+      if (i === parts.length - 1) return false;
+      i++;
+      moved = true;
+      return true;
+    };
     for (const c of el.value) {
       const part = parts[i]!, v = next[i]!;
       if (/\d/.test(c)) {
@@ -121,46 +164,81 @@ export function DateInput({ kind = "date", value, onChange, onUnfinished, invali
   const key = (i: number, e: KeyboardEvent & { currentTarget: HTMLInputElement }) => {
     const el = e.currentTarget, start = el.selectionStart === 0, end = el.selectionEnd === el.value.length;
     if (e.key.length > 1 && e.key !== "Tab" && e.key !== "Shift") fresh.current = null;
-    if (e.key === "Backspace" && !el.value && i > 0) { e.preventDefault(); const b = inputs.current[i - 1]; b?.focus(); b?.setSelectionRange(9, 9); }
-    else if (e.key === "ArrowLeft" && start && i > 0) { e.preventDefault(); go(i - 1); }
-    else if (e.key === "ArrowRight" && end && i < parts.length - 1) { e.preventDefault(); go(i + 1); }
+    if (e.key === "Backspace" && !el.value && i > 0) {
+      e.preventDefault();
+      const before = inputs.current[i - 1];
+      before?.focus();
+      before?.setSelectionRange(9, 9);   // cursor at the end
+    } else if (e.key === "ArrowLeft" && start && i > 0) {
+      e.preventDefault();
+      go(i - 1);
+    } else if (e.key === "ArrowRight" && end && i < parts.length - 1) {
+      e.preventDefault();
+      go(i + 1);
+    }
+  };
+  /** Clicking or tabbing into a part selects it, so typing replaces it */
+  const select = (i: number, el: HTMLInputElement) => {
+    el.select();
+    fresh.current = i;
+  };
+  /** "4" becomes "04" when the field is left */
+  const fillUp = (i: number) => {
+    const v = now.current[i]!, part = parts[i]!;
+    if (v.length === 1 && part.max === 2 && part.name !== "Minute") put(i, `0${v}`);
+  };
+  const paste = (e: ClipboardEvent) => {
+    const all = parse(kind, e.clipboardData?.getData("text") ?? "");
+    if (!all) return;
+    e.preventDefault();
+    change(all);
+    go(parts.length - 1);
+  };
+  const clear = () => {
+    change(parts.map(() => ""));
+    go(0);
   };
   const openCalendar = () => {
     try { calendar.current?.showPicker(); } catch { calendar.current?.focus(); }
   };
 
+  const cls = [
+    "input date-input", small && "input--sm", (invalid || (left && problem)) && "input--invalid", disabled && "is-disabled",
+  ].filter(Boolean).join(" ");
   return (
     <>
-      <span class={`input date-input ${small ? "input--sm" : ""} ${invalid || (left && problem) ? "input--invalid" : ""} ${disabled ? "is-disabled" : ""}`}
-        role="group" aria-label={label}
+      <span class={cls} role="group" aria-label={label}
         onFocusOut={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setLeft(true); }}>
         {parts.map((x, i) => (
           <>
             {x.before && <span class="date-input__sep" aria-hidden="true">{x.before}</span>}
-            <input ref={el => { inputs.current[i] = el; }} class={`date-input__part ${x.max === 4 ? "date-input__part--year" : ""}`}
-              type="text" inputMode="numeric" autoComplete="off" aria-label={x.name} placeholder={x.hint} disabled={disabled} value={p[i]}
-              onFocus={e => { e.currentTarget.select(); fresh.current = i; }} onClick={e => { e.currentTarget.select(); fresh.current = i; }}
+            <input ref={el => { inputs.current[i] = el; }}
+              class={`date-input__part ${x.max === 4 ? "date-input__part--year" : ""}`}
+              type="text" inputMode="numeric" autoComplete="off" aria-label={x.name} placeholder={x.hint}
+              disabled={disabled} value={p[i]}
+              onFocus={e => select(i, e.currentTarget)} onClick={e => select(i, e.currentTarget)}
               onInput={e => {
                 const ie = e as unknown as InputEvent;
                 if (fresh.current === i && ie.inputType === "insertText" && ie.data) e.currentTarget.value = ie.data;
                 fresh.current = null;
                 type(i, e.currentTarget);
-              }} onKeyDown={e => key(i, e)}
-              onBlur={() => { const v = now.current[i]!; if (v.length === 1 && x.max === 2 && x.name !== "Minute") put(i, `0${v}`); }}
-              onPaste={e => {
-                const all = parse(kind, e.clipboardData?.getData("text") ?? "");
-                if (all) { e.preventDefault(); change(all); go(parts.length - 1); }
-              }} />
+              }}
+              onKeyDown={e => key(i, e)} onBlur={() => fillUp(i)} onPaste={paste} />
           </>
         ))}
         <span class="date-input__end">
           {!disabled && p.some(Boolean) && (
-            <button type="button" class="date-input__btn" aria-label="Clear" title="Clear" onClick={() => { change(parts.map(() => "")); go(0); }}>×</button>
+            <button type="button" class="date-input__btn" aria-label="Clear" title="Clear" onClick={clear}>×</button>
           )}
           {kind !== "time" && !disabled && (
             <button type="button" class="date-input__btn" aria-label="Open calendar" title="Calendar" onClick={openCalendar}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
-              <input ref={calendar} type="date" class="date-input__calendar" tabIndex={-1} aria-hidden="true" min={min} value={read("date", p.slice(0, 3)).value}
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="16" rx="3" />
+                <path d="M3 10h18M8 3v4M16 3v4" />
+              </svg>
+              <input ref={calendar} type="date" class="date-input__calendar" tabIndex={-1} aria-hidden="true"
+                min={min} value={read("date", p.slice(0, 3)).value}
                 onClick={e => e.stopPropagation()}
                 onChange={e => {
                   if (!e.currentTarget.value) return;

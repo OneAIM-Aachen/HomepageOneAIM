@@ -1,10 +1,10 @@
-// Demo data for the members site: the same made-up people, team and
+// Demo data for the network site: the same made-up people, team and
 // alumni as in the team area (demo.ts), shown as network profiles, plus a
 // few example board posts. Only in this browser, nothing is saved.
-import type { State, TeamMember } from "./types";
+import { EMPTY_STATE, type State, type TeamMember } from "./types";
 import { withDemo } from "./demo";
 import { appTitle } from "./fields";
-import { subtitle } from "../components/team/MemberDrawer";
+import { subtitle } from "./teamRoles";
 import type { NetworkProfile } from "../components/network/Profile";
 import type { Post } from "../components/network/Board";
 
@@ -25,10 +25,13 @@ export function profilesFromState(s: State): NetworkProfile[] {
     // In the network: accepted after a selection, or (former) team member
     if (!taken.some(a => a.pipeline !== "instant") && !member) continue;
     out.push({
-      key: p.id, name: p.name, photo: member?.photo, email: p.email, phone: p.phone, linkedin: p.linkedin ?? member?.linkedin,
-      universities: p.universities, studyPrograms: p.studyPrograms, companies: p.companies, researchGroups: p.researchGroups, publications: p.publications, semester: p.semester, degree: p.degree,
+      key: p.id, name: p.name, photo: member?.photo,
+      email: p.email, phone: p.phone, linkedin: p.linkedin ?? member?.linkedin,
+      universities: p.universities, studyPrograms: p.studyPrograms, companies: p.companies,
+      researchGroups: p.researchGroups, publications: p.publications, semester: p.semester, degree: p.degree,
       participations: taken.map(a => ({
-        title: appTitle(a), program: a.tags.program, city: a.tags.location, semester: a.tags.semester, event: a.pipeline === "instant",
+        title: appTitle(a), program: a.tags.program, city: a.tags.location, semester: a.tags.semester,
+        event: a.pipeline === "instant",
       })),
       team: member && team(member),
     });
@@ -42,12 +45,8 @@ export function profilesFromState(s: State): NetworkProfile[] {
  * two presidents.
  */
 export function demoProfiles(tags: { locations: string[]; programs: string[] }, hasRealTeam: boolean): NetworkProfile[] {
-  const empty: State = {
-    team: [], scorecards: [], posts: [], networkAccounts: {}, departments: [], tagLists: { ...tags, semesters: [] },
-    blueprints: [], applications: [], submissions: [], feedbacks: [], feedbackResponses: [], people: [], eventContacts: [], eventSignups: [], outbox: [], inbox: [], mailbox: null,
-    universities: [], studyPrograms: [], companies: [],
-  };
-  return profilesFromState(withDemo(empty)).flatMap(p => {
+  const made = withDemo({ ...EMPTY_STATE, tagLists: { ...tags, semesters: [] } });
+  return profilesFromState(made).flatMap(p => {
     if (!hasRealTeam || p.team?.status !== "active") return [p];
     // Made-up team member who also took part in programs: keep them as a participant
     return p.participations.some(x => !x.event) ? [{ ...p, team: undefined }] : [];
@@ -59,21 +58,26 @@ const inDays = (days: number) => new Date(Date.now() + days * 864e5).toISOString
 
 export const DEMO_POSTS: Post[] = [
   {
-    id: "demo-post-1", kind: "job", title: "Working student Medical AI (m/f/d)", organization: "Virdx", location: "Munich / hybrid",
+    id: "demo-post-1", kind: "job", title: "Working student Medical AI (m/f/d)",
+    organization: "Virdx", location: "Munich / hybrid",
     date: inDays(21), link: "https://example.com/jobs/medical-ai",
-    body: "We're looking for a working student (15–20 h/week) to help build our ML pipeline for medical imaging. Python and first experience with PyTorch required; a background in medicine or biomedical engineering is a plus.\n\nWrite to us and mention OneAIM!",
+    body: "We're looking for a working student (15–20 h/week) to help build our ML pipeline for medical imaging. "
+      + "Python and first experience with PyTorch required; a background in medicine or biomedical engineering is a plus."
+      + "\n\nWrite to us and mention OneAIM!",
     status: "published", authorName: "Mia Schulz", authorIsTeam: true, createdAt: ago(2),
   },
   {
     id: "demo-post-2", kind: "event", title: "OneAIM Summit Munich", organization: "OneAIM Munich", location: "TUM Campus Munich",
     date: inDays(34),
-    body: "Talks, workshops and a startup fair on AI in medicine. Free for all members of the OneAIM network; partners from industry and research are on site.",
+    body: "Talks, workshops and a startup fair on AI in medicine. Free for all members of the OneAIM network; "
+      + "partners from industry and research are on site.",
     status: "published", authorName: "OneAIM Munich", authorIsTeam: true, createdAt: ago(5),
   },
   {
-    id: "demo-post-3", kind: "job", title: "Master thesis: LLMs for clinical documentation", organization: "Uniklinik RWTH Aachen",
-    location: "Aachen", date: inDays(45), link: "https://example.com/thesis-llm",
-    body: "Master thesis in the Institute for Medical Informatics: evaluating large language models for discharge letters. Computer science, data science or medical informatics students welcome.",
+    id: "demo-post-3", kind: "job", title: "Master thesis: LLMs for clinical documentation",
+    organization: "Uniklinik RWTH Aachen", location: "Aachen", date: inDays(45), link: "https://example.com/thesis-llm",
+    body: "Master thesis in the Institute for Medical Informatics: evaluating large language models for discharge "
+      + "letters. Computer science, data science or medical informatics students welcome.",
     status: "published", authorName: "Lena Hoffmann", authorIsTeam: false, createdAt: ago(8),
   },
   {

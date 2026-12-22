@@ -1,19 +1,15 @@
 ---
 // src/components/sections/MapHero.astro
 // Homepage hero: minimalist DACH map (fine dot-fill Germany, grey country
-// outlines) with pinging, clickable pins on Aachen, Frankfurt and Munich.
-// Geometry: world-atlas TopoJSON via d3-geo — no hand-drawn borders.
+// outlines) with pinging, clickable pins on the cities. Drawn in src/lib/drawMap.ts.
 import Button from "../ui/Button.astro";
 import { partners } from "../../data/partners";
 import { cities } from "../../data/cityData";
 
 // Pins on the map come from the location database: a new entry
-// in cityData.ts automatically appears as a pin. The drawing script below
-// is is:inline (no import possible), so the data travels as a
-// data attribute on the map element.
+// in cityData.ts automatically appears as a pin.
 const mapCities = cities.map(city => ({
   name: city.displayName,
-  sub:  city.uniShort,
   href: `/${city.slug}`,
   lon:  city.coords.lon,
   lat:  city.coords.lat,
@@ -54,83 +50,17 @@ const partnerStat =
   </div>
 </section>
 
-<script is:inline src="/vendor/d3-7.9.0.min.js"></script>
-<script is:inline src="/vendor/topojson-client-3.1.0.min.js"></script>
-<script is:inline>
-(function () {
-  var el = document.getElementById("dach-map");
-  if (!el || el.dataset.drawn) return;
-  el.dataset.drawn = "1";
+<script>
+  import { drawMap } from "../../lib/drawMap";
 
-  // Pins from the location database (via data attribute, see frontmatter).
-  var CITIES = JSON.parse(el.dataset.cities || "[]");
-  var DACH = { "276": 1, "040": 1, "756": 1 }; // DE, AT, CH
-  var pad3 = function (id) { return String(id).padStart(3, "0"); };
-
-  fetch("/vendor/countries-50m-2.0.2.json")
-    .then(function (r) { return r.json(); })
-    .then(function (topo) {
-      var all = topojson.feature(topo, topo.objects.countries).features;
-      var dach = all.filter(function (f) { return DACH[pad3(f.id)]; });
-      var germany = all.filter(function (f) { return pad3(f.id) === "276"; });
-
-      var w = el.clientWidth, h = el.clientHeight, pad = 26;
-      var svg = d3.select(el).append("svg")
-        .attr("viewBox", "0 0 " + w + " " + h)
-        .attr("width", "100%").attr("height", "100%");
-      // On narrow screens the map stands alone: fit the projection to
-      // Germany itself so it sits centered instead of drifting left when
-      // the whole DACH bounding box is squeezed into a portrait container.
-      var narrow = window.matchMedia("(max-width: 900px)").matches;
-      var proj = d3.geoMercator().fitExtent(
-        [[pad, pad], [w - pad, h - pad]],
-        { type: "FeatureCollection", features: narrow ? germany : dach }
-      );
-      var path = d3.geoPath(proj);
-
-      // All country borders as light grey outlines
-      svg.append("g").selectAll("path").data(all).join("path")
-        .attr("d", path).attr("fill", "none")
-        .attr("stroke", "#dfe2e9").attr("stroke-width", 1.1)
-        .attr("stroke-linejoin", "round");
-
-      // Fine dot-fill for Germany
-      var step = 6, dots = [];
-      for (var x = 0; x < w; x += step)
-        for (var y = 0; y < h; y += step) {
-          var ll = proj.invert([x, y]);
-          if (germany.some(function (f) { return d3.geoContains(f, ll); })) dots.push([x, y]);
-        }
-      svg.append("g").selectAll("circle").data(dots).join("circle")
-        .attr("cx", function (d) { return d[0]; })
-        .attr("cy", function (d) { return d[1]; })
-        .attr("r", step * 0.22).attr("fill", "#c3d3fb");
-
-      // Pinging, clickable pins
-      var pins = svg.append("g");
-      CITIES.forEach(function (c, i) {
-        var p = proj([c.lon, c.lat]);
-        var a = pins.append("a").attr("href", c.href).attr("class", "map-hero-pin")
-          .attr("aria-label", "OneAIM " + c.name + ": view chapter");
-        var g = a.append("g").attr("transform", "translate(" + p[0] + "," + p[1] + ")");
-        ["ping1", "ping2"].forEach(function (cls, j) {
-          g.append("circle").attr("class", "map-hero-" + cls).attr("r", 6)
-            .attr("fill", "none").attr("stroke", "#8D2DF1")
-            .attr("stroke-width", j ? 1.4 : 2)
-            // Ring is scaled up via transform; without this the stroke
-            // would scale along and the ring would get thicker and thicker.
-            .attr("vector-effect", "non-scaling-stroke")
-            .style("animation-delay", (i * 0.35 + j * 0.55) + "s");
-        });
-        g.append("circle").attr("class", "map-hero-core").attr("r", 7)
-          .attr("fill", "#8D2DF1").attr("stroke", "#fff").attr("stroke-width", 2.5);
-        g.append("text").attr("class", "map-hero-citylbl")
-          .attr("x", 16).attr("y", 9).text(c.name);
-        g.append("text").attr("class", "map-hero-hoverlbl")
-          .attr("x", 16).attr("y", 26).text("View chapter →");
-      });
-    });
-})();
+  const map = document.getElementById("dach-map");
+  if (map) {
+    drawMap(map, JSON.parse(map.dataset.cities ?? "[]"));
+    // The rings of the pins rest while the map is out of sight
+    new IntersectionObserver(entries => {
+      map.classList.toggle("is-offscreen", !entries[entries.length - 1].isIntersecting);
+    }).observe(map);
+  }
 </script>
 
 <style is:global>
@@ -199,6 +129,8 @@ const partnerStat =
     0% { transform: scale(1); opacity: 0.75; }
     80%, 100% { transform: scale(4.33); opacity: 0; }
   }
+  .map-hero__map.is-offscreen .map-hero-ping1,
+  .map-hero__map.is-offscreen .map-hero-ping2 { animation-play-state: paused; }
   .map-hero-pin { cursor: pointer; }
   .map-hero-core { transition: r 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
   .map-hero-pin:hover .map-hero-core { r: 10; }

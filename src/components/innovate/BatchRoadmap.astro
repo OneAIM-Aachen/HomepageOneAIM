@@ -1,0 +1,366 @@
+---
+// src/components/innovate/BatchRoadmap.astro
+//
+// Timeline of the AIMcubate batch (10 weeks) inside the AIMcubate box of the
+// AIM Innovate page. A click on a phase shows its text box.
+//
+// For a new batch only the `roadmap` list below needs editing.
+
+interface Item {
+  title: string;
+  /** Label below the title */
+  week?: string;
+  /** Key event: filled dot instead of a hollow one */
+  milestone?: boolean;
+  /** Pill below the item, e.g. for a quality gate */
+  gate?: string;
+  /** Dark pill below the item */
+  winner?: string;
+}
+
+interface Phase {
+  phase: string;
+  title: string;
+  when: string;
+  /** Color of bar and border: 1 = dark blue → purple, 2 = light purple, 3 = purple → dark blue */
+  tone: 1 | 2 | 3;
+  /** Text box that opens on a click */
+  detailTitle: string;
+  detail: string;
+  items: Item[];
+}
+
+// One entry per phase, everything in display order. The phases share the width equally.
+const roadmap: Phase[] = [
+  {
+    phase: "Phase 1", title: "Primary Phase", when: "Weeks 1–5", tone: 2,
+    detailTitle: "Phase 1 · Primary Phase · 5 weeks",
+    detail:
+      "You work on an industry challenge week by week. Workshops on healthcare systems, " +
+      "regulation, funding, and pitching support you, along with a weekly check-in with " +
+      "industry partners. The phase closes with the Midterm Pitch.",
+    items: [
+      { title: "Onboarding & Scoping Hackathon",  week: "Week 1" },
+      { title: "Roast session #1",                week: "Week 2" },
+      { title: "Workshop 1: Regulation",          week: "Week 3" },
+      { title: "Midterm Pitch",                   week: "Week 5" },
+    ],
+  },
+  {
+    phase: "Phase 2", title: "Final Phase", when: "Weeks 6–10", tone: 3,
+    detailTitle: "Phase 2 · Final Phase · 5 weeks",
+    detail:
+      "You deepen and validate your concept and prepare the final deliverable. " +
+      "The culmination is the Final Pitch.",
+    items: [
+      { title: "Workshop 2: Pitching",             week: "Week 6" },
+      { title: "Christmas Sprint" },
+      { title: "Roast session #2",                 week: "Week 7" },
+      { title: "Workshop 3: Start-up & Funding",   week: "Week 8" },
+      { title: "Final Pitch",                      week: "Week 10", milestone: true, winner: "Winner" },
+    ],
+  },
+];
+---
+
+<section class="roadmap" aria-labelledby="acv-roadmap">
+  <div class="roadmap__head">
+    <p class="program-page__overline">The batch · 10 weeks</p>
+    <h2 id="acv-roadmap" class="program-page__h2 roadmap__heading">Your roadmap to the final pitch</h2>
+    <p class="roadmap__hint">Click on a phase to see what happens in it.</p>
+  </div>
+
+  <div class="roadmap__phases" style={`--phase-count: ${roadmap.length}`}>
+    {roadmap.map((phase, i) => (
+      <>
+        <div class={`roadmap__phase roadmap__tone-${phase.tone}`}>
+          <h3 class="roadmap__phase-heading">
+            <button type="button" class="roadmap__card" data-phase-card
+              aria-expanded="false" aria-controls={`acv-phase-detail-${i}`}>
+              <span class="roadmap__phase-label">{phase.phase}</span>
+              <span class="roadmap__phase-title">{phase.title}</span>
+              <span class="roadmap__phase-when">{phase.when}</span>
+              <span class="roadmap__arrow" aria-hidden="true">↓</span>
+              <span class="roadmap__toggle" data-phase-toggle>Show details</span>
+              <span class="roadmap__bar" aria-hidden="true"></span>
+            </button>
+          </h3>
+          <ol class="roadmap__items">
+            {phase.items.map(item => (
+              <li class:list={["roadmap__item", { "roadmap__item--milestone": item.milestone }]}>
+                <span class="roadmap__dot" aria-hidden="true"></span>
+                <p class="roadmap__item-title">{item.title}</p>
+                {item.week && <p class="roadmap__week">{item.week}</p>}
+                {item.gate && <span class="roadmap__pill">{item.gate}</span>}
+                {item.winner && <span class="roadmap__pill roadmap__pill--winner">{item.winner}</span>}
+              </li>
+            ))}
+          </ol>
+        </div>
+
+        <div class={`roadmap__detail roadmap__tone-${phase.tone}`} id={`acv-phase-detail-${i}`} data-phase-detail hidden>
+          <p class="roadmap__detail-title">{phase.detailTitle}</p>
+          <p class="roadmap__detail-text">{phase.detail}</p>
+        </div>
+      </>
+    ))}
+  </div>
+</section>
+
+<style>
+  .roadmap {
+    margin-top:     var(--space-8);
+    display:        flex;
+    flex-direction: column;
+    gap:            var(--space-8);
+  }
+
+  .roadmap__head {
+    display:        flex;
+    flex-direction: column;
+    gap:            12px;
+    padding-bottom: var(--space-8);
+    border-bottom:  1px solid var(--color-border-subtle);
+  }
+
+  /* Larger and blue, unlike the other headings (programPage.css) */
+  .roadmap .roadmap__heading {
+    font-size:      clamp(1.9rem, 1.3rem + 2.2vw, 2.75rem);
+    letter-spacing: -1px;
+    color:          var(--color-brand-blue-dark);
+  }
+
+  .roadmap__hint { font-size: 15px; color: var(--color-text-muted); }
+
+  /* ── Colors of the phases ─────────────────────────────────── */
+  .roadmap__tone-1 {
+    --tone:     var(--color-brand-blue-dark);
+    --tone-bar: linear-gradient(90deg, var(--color-brand-blue-dark), var(--color-accent-purple));
+  }
+
+  .roadmap__tone-2 {
+    --tone:     #A98BF7;
+    --tone-bar: linear-gradient(90deg, #A98BF7, #C7B5FA);
+  }
+
+  .roadmap__tone-3 {
+    --tone:     var(--color-accent-purple);
+    --tone-bar: linear-gradient(90deg, var(--color-accent-purple), var(--color-brand-blue-dark));
+  }
+
+  /* ── Phases ───────────────────────────────────────────────── */
+  /* Desktop: the phases side by side in row 1, the open text box over the full
+     width below them. Phones: one column, each text box right after its phase
+     (the order in the page). */
+  .roadmap__phases {
+    display:               grid;
+    grid-template-columns: repeat(var(--phase-count), minmax(0, 1fr));
+    gap:                   clamp(var(--space-6), 3vw, 40px);
+  }
+
+  .roadmap__phase  { grid-row: 1; display: flex; flex-direction: column; gap: var(--space-6); }
+  .roadmap__detail { grid-row: 2; grid-column: 1 / -1; }
+
+  .roadmap__phase-heading { font: inherit; }
+
+  /* Top of a phase: a card like the three pillars above it, with a round arrow */
+  .roadmap__card {
+    position:       relative;
+    display:        flex;
+    flex-direction: column;
+    align-items:    stretch;
+    gap:            4px;
+    width:          100%;
+    padding:        20px 22px 22px;
+    border:         2px solid transparent;
+    background:     var(--color-bg-tint);
+    text-align:     left;
+    font:           inherit;
+    color:          inherit;
+    cursor:         pointer;
+    border-radius:  16px;
+    transition:     border-color var(--transition-fast), box-shadow var(--transition-fast),
+                    transform var(--transition-fast), background var(--transition-fast);
+  }
+
+  .roadmap__card:hover {
+    border-color: #C7B5FA;
+    box-shadow:   0 8px 22px rgba(35, 42, 207, 0.12);
+    transform:    translateY(-2px);
+  }
+
+  /* Keyboard focus: the ring wins over the shadow above while the pointer is on the card */
+  .roadmap__card:focus-visible { box-shadow: var(--focus-ring); }
+
+  .roadmap__card[aria-expanded="true"] { background: #fff; border-color: var(--tone); }
+
+  .roadmap__phase-label {
+    font-size:      13px;
+    font-weight:    var(--fw-bold);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color:          var(--color-text-muted);
+  }
+
+  .roadmap__phase-title { margin-top: 4px; font-size: 22px; font-weight: 800; color: var(--color-brand-blue-dark); }
+  .roadmap__phase-when  { font-size: 15px; color: var(--color-text-muted); }
+
+  .roadmap__arrow {
+    position:        absolute;
+    top:             18px;
+    right:           18px;
+    width:           30px;
+    height:          30px;
+    border-radius:   50%;
+    background:      #fff;
+    color:           var(--color-brand-blue);
+    display:         flex;
+    align-items:     center;
+    justify-content: center;
+    font-size:       14px;
+    font-weight:     800;
+    box-shadow:      0 2px 6px rgba(35, 42, 207, 0.12);
+    transition:      background var(--transition-fast), color var(--transition-fast),
+                     transform var(--transition-fast);
+  }
+
+  .roadmap__card[aria-expanded="true"] .roadmap__arrow {
+    background: var(--color-brand-blue);
+    color:      #fff;
+    transform:  rotate(180deg);
+  }
+
+  /* "Show details" / "Hide details" */
+  .roadmap__toggle {
+    margin-top:                8px;
+    font-size:                 13px;
+    font-weight:               800;
+    color:                     var(--color-brand-blue);
+    text-decoration:           underline;
+    text-underline-offset:     3px;
+    text-decoration-thickness: 1.5px;
+  }
+
+  .roadmap__bar {
+    height:        5px;
+    border-radius: var(--radius-pill);
+    margin-top:    16px;
+    background:    var(--tone-bar);
+  }
+
+  /* ── Text box of a phase ──────────────────────────────────── */
+  .roadmap__detail {
+    background:        #F5F3FF;
+    border-radius:     16px;
+    box-shadow:        inset 4px 0 0 var(--tone);   /* stripe on the left */
+    padding:           24px 28px;
+    display:           flex;
+    flex-direction:    column;
+    gap:               8px;
+    scroll-margin-top: calc(var(--header-height) + var(--space-6));   /* clear of the menu bar */
+  }
+
+  /* "display: flex" above would show closed boxes as well */
+  .roadmap__detail[hidden] { display: none; }
+
+  .roadmap__detail-title {
+    font-family: var(--font-display);
+    font-size:   16px;
+    font-weight: 800;
+    color:       var(--color-brand-blue-dark);
+  }
+
+  .roadmap__detail-text { font-size: 15px; line-height: 1.7; color: var(--color-text-body); max-width: 860px; }
+
+  /* ── Items: vertical line with dots on the left ───────────── */
+  .roadmap__items {
+    list-style:     none;
+    margin:         0;
+    padding:        0;
+    position:       relative;
+    display:        flex;
+    flex-direction: column;
+    gap:            20px;
+  }
+
+  .roadmap__items::before {
+    content:       "";
+    position:      absolute;
+    left:          6px;
+    top:           10px;
+    bottom:        0;
+    width:         2px;
+    border-radius: 2px;
+    background:    #DCD3FB;
+  }
+
+  .roadmap__item {
+    position:       relative;
+    padding-left:   32px;
+    display:        flex;
+    flex-direction: column;
+    align-items:    flex-start;
+    gap:            2px;
+  }
+
+  .roadmap__dot {
+    position:      absolute;
+    left:          0;
+    top:           4px;
+    width:         14px;
+    height:        14px;
+    border-radius: 50%;
+    background:    #fff;
+    border:        2.5px solid #7A6CF0;
+  }
+
+  .roadmap__item--milestone .roadmap__dot {
+    background:   var(--color-brand-blue-dark);
+    border-color: var(--color-brand-blue-dark);
+  }
+
+  .roadmap__item-title { font-size: 16px; font-weight: 700; line-height: 1.35; color: #11163A; }
+  .roadmap__week       { font-size: 14px; font-weight: 700; color: #5B4BE0; }
+
+  .roadmap__pill {
+    margin-top:    8px;
+    background:    #ECE8FD;
+    color:         var(--color-brand-blue-dark);
+    font-size:     13px;
+    font-weight:   700;
+    line-height:   1.35;
+    padding:       7px 14px;
+    border-radius: var(--radius-pill);
+  }
+
+  .roadmap__pill--winner { background: var(--color-brand-blue-dark); color: #fff; padding: 5px 16px; }
+
+  @media (max-width: 960px) {
+    .roadmap__phases { grid-template-columns: minmax(0, 1fr); gap: var(--space-10); }
+    .roadmap__phase,
+    .roadmap__detail { grid-column: auto; grid-row: auto; }
+    /* Closer to the phase it belongs to */
+    .roadmap__detail { margin-top: calc(-1 * var(--space-6)); }
+  }
+</style>
+
+<script>
+  const phaseCards = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-phase-card]"));
+  const phaseDetails = Array.from(document.querySelectorAll<HTMLElement>("[data-phase-detail]"));
+
+  /** Opens the text box of one phase; null closes all */
+  function showPhase(index: number | null) {
+    phaseCards.forEach((card, i) => {
+      const isOpen = i === index;
+      card.setAttribute("aria-expanded", String(isOpen));
+      card.querySelector("[data-phase-toggle]")!.textContent = isOpen ? "Hide details" : "Show details";
+    });
+    phaseDetails.forEach((detail, i) => { detail.hidden = i !== index; });
+  }
+
+  phaseCards.forEach((card, i) => card.addEventListener("click", () => {
+    const wasOpen = card.getAttribute("aria-expanded") === "true";
+    showPhase(wasOpen ? null : i);
+    if (!wasOpen) phaseDetails[i].scrollIntoView({ behavior: "smooth", block: "start" });
+  }));
+</script>

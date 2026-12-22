@@ -9,65 +9,137 @@
 //   await liveContent(Astro);
 // Netlify then keeps the page for 5 minutes and refreshes it in the background.
 
-import { callDatabase, liveRounds } from "./applications";
+import { liveRounds } from "./applications";
 import { cityData, type CitySlug } from "./cityData";
-import { events } from "./eventsData";
+import { callDatabase } from "./database";
+import { events, type OneAimEvent } from "./eventsData";
 import { imageSrc } from "./media";
-import { newsItems } from "./newsData";
-import { batchPartners, partners } from "./partners";
-import { publications } from "./publicationsData";
-import { teamMembers } from "./teamData";
+import { newsItems, type NewsItem } from "./newsData";
+import { batchPartners, partners, type BatchPartner, type Partner } from "./partners";
+import { publications, type Publication } from "./publicationsData";
+import { teamMembers, type TeamMember } from "./teamData";
 
 const fill = <T>(list: T[], items: T[]) => { list.splice(0, list.length, ...items); };
 /** Does the city have a page on the website? */
 const isCity = (c: unknown): c is CitySlug => typeof c === "string" && c in cityData;
 
+// Rows as the database function "website_content" sends them
 /* eslint-disable @typescript-eslint/no-explicit-any */
-function apply(c: any) {
-  fill(newsItems, c.news.map((n: any) => ({
-    id: n.slug, title: n.title, date: n.date, excerpt: n.excerpt, body: n.body || undefined,
-    image: imageSrc(n.image_url), imageAlt: n.image_alt ?? undefined,
-    cities: n.cities.filter(isCity), programs: n.programs, tags: n.tags,
-  })));
-  fill(publications, c.publications.map((p: any) => ({
-    id: p.slug, title: p.title, authors: p.authors, year: p.year, description: p.description, body: p.body || undefined,
-    image: imageSrc(p.image_url), imageAlt: p.image_alt ?? undefined, kind: p.kind ?? undefined, badge: p.badge ?? undefined,
-    link: p.link_url ? { label: p.link_label || "Open", href: p.link_url } : undefined,
-  })));
-  fill(events, c.events.filter((e: any) => !e.city || isCity(e.city)).map((e: any) => ({
-    id: e.slug, title: e.title, date: e.date, endDate: e.end_date ?? undefined, dateLabel: e.date_label ?? undefined,
-    startTime: e.start_time?.slice(0, 5), endTime: e.end_time?.slice(0, 5),
-    city: e.city ?? undefined, online: e.online === true,
-    location: e.venue ? (e.format === "hybrid" ? `${e.venue} · also online` : e.venue) : e.format === "hybrid" ? "On site and online" : e.format === "online" ? "Online" : undefined, text: e.text ?? undefined,
-    image: imageSrc(e.image_url), imageAlt: e.image_alt ?? undefined,
-    signup: e.signup === true, registerUrl: e.register_url ?? undefined,
-  })));
-  fill(partners, c.partners.filter((p: any) => p.logo_url).map((p: any) => ({
-    id: p.slug, type: p.type, name: p.name, onLanding: p.on_landing, logo: imageSrc(p.logo_url)!, website: p.website ?? undefined,
-  })));
-  fill(batchPartners, (c.batch_partners ?? []).filter((p: any) => isCity(p.city) && (p.name?.trim() || p.session?.trim())).map((p: any) => ({
-    city: p.city, term: p.semester_id, date: p.program_date ?? undefined, category: p.category ?? "visit", label: p.label || undefined, session: p.session || undefined, subtitle: p.subtitle || undefined, name: p.name, text: p.text, logo: imageSrc(p.logo_url), wide: p.wide,
-  })));
-  fill(teamMembers, c.team.filter((m: any) => isCity(m.city)).map((m: any) => ({
-    name: m.name, city: m.city, role: m.role, department: m.department ?? undefined, position: m.position ?? undefined,
-    photo: imageSrc(m.photo), linkedIn: m.linkedin ?? undefined, alumni: m.alumni,
-  })));
+
+const toNewsItem = (row: any): NewsItem => ({
+  id: row.slug,
+  title: row.title,
+  date: row.date,
+  excerpt: row.excerpt,
+  body: row.body || undefined,
+  image: imageSrc(row.image_url),
+  imageAlt: row.image_alt ?? undefined,
+  cities: row.cities.filter(isCity),
+  programs: row.programs,
+  tags: row.tags,
+});
+
+const toPublication = (row: any): Publication => ({
+  id: row.slug,
+  title: row.title,
+  authors: row.authors,
+  year: row.year,
+  description: row.description,
+  body: row.body || undefined,
+  image: imageSrc(row.image_url),
+  imageAlt: row.image_alt ?? undefined,
+  kind: row.kind ?? undefined,
+  badge: row.badge ?? undefined,
+  link: row.link_url ? { label: row.link_label || "Open", href: row.link_url } : undefined,
+});
+
+function eventLocation(row: any): string | undefined {
+  if (row.venue) return row.format === "hybrid" ? `${row.venue} · also online` : row.venue;
+  if (row.format === "hybrid") return "On site and online";
+  if (row.format === "online") return "Online";
+  return undefined;
+}
+
+const toEvent = (row: any): OneAimEvent => ({
+  id: row.slug,
+  title: row.title,
+  date: row.date,
+  endDate: row.end_date ?? undefined,
+  dateLabel: row.date_label ?? undefined,
+  startTime: row.start_time?.slice(0, 5),
+  endTime: row.end_time?.slice(0, 5),
+  city: row.city ?? undefined,
+  online: row.online === true,
+  location: eventLocation(row),
+  text: row.text ?? undefined,
+  image: imageSrc(row.image_url),
+  imageAlt: row.image_alt ?? undefined,
+  signup: row.signup === true,
+  registerUrl: row.register_url ?? undefined,
+});
+
+const toPartner = (row: any): Partner => ({
+  id: row.slug,
+  type: row.type,
+  name: row.name,
+  onLanding: row.on_landing,
+  logo: imageSrc(row.logo_url)!,
+  website: row.website ?? undefined,
+});
+
+const toBatchPartner = (row: any): BatchPartner => ({
+  city: row.city,
+  term: row.semester_id,
+  date: row.program_date ?? undefined,
+  category: row.category ?? "visit",
+  label: row.label || undefined,
+  session: row.session || undefined,
+  subtitle: row.subtitle || undefined,
+  name: row.name,
+  text: row.text,
+  logo: imageSrc(row.logo_url),
+  wide: row.wide,
+});
+
+const toTeamMember = (row: any): TeamMember => ({
+  name: row.name,
+  city: row.city,
+  role: row.role,
+  department: row.department ?? undefined,
+  position: row.position ?? undefined,
+  photo: imageSrc(row.photo),
+  linkedIn: row.linkedin ?? undefined,
+  alumni: row.alumni,
+});
+
+function apply(content: any) {
+  const hasPageOrNoCity = (event: any) => !event.city || isCity(event.city);
+  const hasCityAndText = (partner: any) => isCity(partner.city) && (partner.name?.trim() || partner.session?.trim());
+
+  fill(newsItems, content.news.map(toNewsItem));
+  fill(publications, content.publications.map(toPublication));
+  fill(events, content.events.filter(hasPageOrNoCity).map(toEvent));
+  fill(partners, content.partners.filter((partner: any) => partner.logo_url).map(toPartner));
+  fill(batchPartners, (content.batch_partners ?? []).filter(hasCityAndText).map(toBatchPartner));
+  fill(teamMembers, content.team.filter((member: any) => isCity(member.city)).map(toTeamMember));
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 let loadedAt = 0;
 
+async function refreshContent() {
+  if (Date.now() - loadedAt < 60_000) return;
+  try {
+    apply(await callDatabase("website_content"));
+    loadedAt = Date.now();
+  } catch (e) {
+    console.error("Could not load the website content:", e);   // the last known content stays
+  }
+}
+
 /** Loads all content. Returns false when there is none (database not reachable since the server started). */
 export async function liveContent(astro?: { response: { headers: Headers } }): Promise<boolean> {
-  if (Date.now() - loadedAt >= 60_000) {
-    try {
-      apply(await callDatabase("website_content"));
-      loadedAt = Date.now();
-    } catch (e) {
-      console.error("Could not load the website content:", e);   // the last known content stays
-    }
-  }
-  await liveRounds(astro);
+  await Promise.all([refreshContent(), liveRounds(astro)]);
   // Nothing loaded yet: don't let Netlify keep this page
   if (!loadedAt) astro?.response.headers.set("Netlify-CDN-Cache-Control", "no-store");
   return loadedAt > 0;

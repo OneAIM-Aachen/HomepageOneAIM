@@ -1,5 +1,8 @@
 ---
 import Base from "../../layouts/Base.astro";
-import { BookSlot } from "../../components/apply/ApplyPages";
+import { FirstScreen } from "../../components/apply/ApplyFrame";
+import { BookSlot } from "../../components/apply/BookSlot";
 ---
-<Base title="Book your interview · OneAIM"><BookSlot client:only="preact" /></Base>
+<Base title="Book your interview · OneAIM">
+  <BookSlot client:only="preact"><FirstScreen slot="fallback" /></BookSlot>
+</Base>

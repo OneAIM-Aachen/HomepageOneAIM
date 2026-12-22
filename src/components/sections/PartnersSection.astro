@@ -1,41 +1,38 @@
 ---
 // src/components/sections/PartnersSection.astro
 //
-// Endlessly running logo band ("marquee") instead of a carousel.
-// Partners are added in the team area (Website → Partners).
+// Endlessly running band of partner logos on the home page. Shows the partners marked
+// for it in the team area (Website → Partners); the full list is on /partners.
 //
-// Technique: the partner list is rendered twice and the band shifted by
-// exactly -50 %. This makes the jump at the end of the animation exactly
-// congruent with the beginning → seamless endless loop.
-// The second copy is purely decorative (aria-hidden + tabindex="-1"),
-// so screen readers and keyboard navigation see each partner only once.
+// The list is there twice and the band moves by exactly half its width: at the end it looks
+// the same as at the start, so the jump back is invisible. The second copy is only
+// decoration, hidden from screen readers and the keyboard.
 
-// Only the partners marked for the home page. The full list is on /partners.
-import { getLandingPartners } from "../../data/partners";
+import { resized } from "../../data/media";
+import { getLandingPartners, type Partner } from "../../data/partners";
 
-const landingPartners = getLandingPartners();
-
-// Random order (Fisher-Yates), reshuffled on every build –
-// this makes the band look mixed instead of sorted by database order.
-// Constraint: universities do not run directly one after another
-// (including the transition at the loop end, the band repeats seamlessly).
 const UNIVERSITIES = new Set(["tum", "lmu", "rwth-aachen", "harvard"]);
-const isUni = (p: (typeof landingPartners)[number]) => UNIVERSITIES.has(p.id);
+const isUniversity = (partner: Partner) => UNIVERSITIES.has(partner.id);
 
-function shuffled() {
-  const arr = [...landingPartners];
-  for (let i = arr.length - 1; i > 0; i--) {
+/** The band repeats, so the last logo sits next to the first one */
+const hasUniversitiesSideBySide = (list: Partner[]) =>
+  list.some((partner, i) => isUniversity(partner) && isUniversity(list[(i + 1) % list.length]));
+
+/** Random order (Fisher-Yates) */
+function shuffled(list: Partner[]): Partner[] {
+  const result = [...list];
+  for (let i = result.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
+    [result[i], result[j]] = [result[j], result[i]];
   }
-  return arr;
+  return result;
 }
 
-let partners = shuffled();
-for (let tries = 0; tries < 1000; tries++) {
-  const clash = partners.some((p, i) => isUni(p) && isUni(partners[(i + 1) % partners.length]));
-  if (!clash) break;
-  partners = shuffled();
+// Mixed anew each time the page is created, if possible without two universities in a row
+const landingPartners = getLandingPartners();
+let partners = shuffled(landingPartners);
+for (let tries = 0; tries < 1000 && hasUniversitiesSideBySide(partners); tries++) {
+  partners = shuffled(landingPartners);
 }
 ---
 
@@ -45,8 +42,7 @@ for (let tries = 0; tries < 1000; tries++) {
       <a href="/partners" class="partners-section__label-link">
         <span class="partners-section__swap">
           <span class="partners-section__swap-rest">Our partners &amp; sponsors include</span>
-          <!-- Purely visual hover text: hidden from screen readers,
-               so the heading is not read out twice. -->
+          <!-- Shown on hover; hidden from screen readers, so the heading isn't read out twice -->
           <span class="partners-section__swap-hover" aria-hidden="true">See all partners &amp; sponsors</span>
         </span>
       </a>
@@ -55,40 +51,35 @@ for (let tries = 0; tries < 1000; tries++) {
 
   <div class="partners-marquee">
     <div class="partners-marquee__track">
-      {[0, 1].map(copy => (
-        <ul class="partners-marquee__set" aria-hidden={copy === 1 ? "true" : undefined}>
-          {partners.map(p => (
-            <li class="partners-marquee__item">
-              {p.website ? (
-                <a
-                  href={p.website}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  tabindex={copy === 1 ? -1 : undefined}
-                >
-                  <img
-                    src={p.logo}
-                    alt={`${p.name} Logo`}
-                    loading="lazy"
-                    decoding="async"
-                  />
-                </a>
-              ) : (
-                <img
-                  src={p.logo}
-                  alt={`${p.name} Logo`}
-                  loading="lazy"
-                  decoding="async"
-                />
-              )}
-            </li>
-          ))}
+      {[false, true].map(isCopy => (
+        <ul class="partners-marquee__set" aria-hidden={isCopy ? "true" : undefined}>
+          {partners.map(p => {
+            const logo = <img fetchpriority="low" decoding="async" src={resized(p.logo, 320)} alt={`${p.name} Logo`} />;
+            return (
+              <li class="partners-marquee__item">
+                {p.website ? (
+                  <a href={p.website} target="_blank" rel="noopener noreferrer" tabindex={isCopy ? -1 : undefined}>
+                    {logo}
+                  </a>
+                ) : logo}
+              </li>
+            );
+          })}
         </ul>
       ))}
     </div>
   </div>
-
 </section>
+
+<script>
+  // Tabbing through the logos scrolls the band sideways: back to the start afterwards,
+  // otherwise it is too short at its end. Not while another window or tab is in front.
+  const band = document.querySelector<HTMLElement>(".partners-marquee");
+  band?.addEventListener("focusout", event => {
+    const staysInside = band.contains(event.relatedTarget as Node | null);
+    if (document.hasFocus() && !staysInside) band.scrollLeft = 0;
+  });
+</script>
 
 <style>
   .partners-section {
@@ -96,17 +87,11 @@ for (let tries = 0; tries < 1000; tries++) {
     padding-top:    var(--space-8);
     padding-bottom: var(--space-8);
 
-    /* ← Pace of the loop. Larger = slower.
-       The duration applies to one full round, not to a fixed
-       speed: with every new partner the band gets longer and
-       thus faster. Rule of thumb for a constant pace:
-       ca. 4s per logo in the band (8 logos → ~32s).
-       What matters is the number of entries with onLanding: true,
-       not the total number in partners.ts. */
+    /* Time for one full round (larger = slower). Every new logo makes the band
+       longer and so faster: about 4s per logo keep the pace (8 logos → 32s). */
     --marquee-duration: 32s;
   }
 
-  /* The only text line of the section – visually the former overline label. */
   .partners-section__label {
     text-align:     center;
     font-size:      13px;
@@ -117,10 +102,8 @@ for (let tries = 0; tries < 1000; tries++) {
     margin-bottom:  var(--space-12);
   }
 
-  /* ── Marquee ──────────────────────────────────────────────────
-     Full window width (not in the .container), so the logos run
-     out of view at both edges. The mask fades them out
-     gently instead of cutting them off hard.                     */
+  /* ── Band ─────────────────────────────────────────────────────
+     Full window width. The mask fades the logos out at both edges. */
   .partners-marquee {
     overflow: hidden;
     mask-image: linear-gradient(
@@ -139,11 +122,20 @@ for (let tries = 0; tries < 1000; tries++) {
     );
   }
 
+  /* The band rolls for everyone on purpose, also with "reduce motion" switched on:
+     !important wins over that rule in global.css, which would freeze it at its end. */
   .partners-marquee__track {
-    display:     flex;
-    width:       max-content;
-    will-change: transform;
-    animation:   partners-roll var(--marquee-duration) linear infinite;
+    display:                   flex;
+    width:                     max-content;
+    will-change:               transform;
+    animation:                 partners-roll linear;
+    animation-duration:        var(--marquee-duration) !important;
+    animation-iteration-count: infinite                !important;
+  }
+
+  @keyframes partners-roll {
+    from { transform: translateX(0); }
+    to   { transform: translateX(-50%); }
   }
 
   /* Pause on hover, so a logo can be clicked deliberately. */
@@ -189,10 +181,8 @@ for (let tries = 0; tries < 1000; tries++) {
     filter: grayscale(0%) opacity(1);
   }
 
-  /* ── Heading as a link to /partners ───────────────────────────
-     No separate button: the heading itself leads to the full
-     partner page. The arrow appears on hover, so the
-     line looks like a pure label in its resting state.           */
+  /* ── Heading, a link to /partners ─────────────────────────────
+     Looks like plain text; on hover the arrow and the other text appear. */
   .partners-section__label-link {
     position:        relative;
     display:         inline-block;
@@ -201,9 +191,7 @@ for (let tries = 0; tries < 1000; tries++) {
     transition:      color var(--transition-fast);
   }
 
-  /* Absolutely positioned: the arrow takes up no layout width. Otherwise
-     the heading would permanently sit half its width to the left
-     of center – and would additionally jump on hover. */
+  /* Absolute, so the arrow takes up no width and the heading stays centered */
   .partners-section__label-link::after {
     content:     "→";
     position:    absolute;
@@ -220,13 +208,8 @@ for (let tries = 0; tries < 1000; tries++) {
     color: var(--color-brand-blue);
   }
 
-  /* ── Text swap on hover ───────────────────────────────────────
-     Both texts sit in the same grid cell on top of each other. This
-     makes the container as wide as the longer text and the line does
-     not jump in width when switching.                             */
-  .partners-section__swap {
-    display: grid;
-  }
+  /* Both texts sit on top of each other, so the width doesn't jump */
+  .partners-section__swap { display: grid; }
 
   .partners-section__swap > span {
     grid-area:  1 / 1;
@@ -251,26 +234,11 @@ for (let tries = 0; tries < 1000; tries++) {
     transform: translateY(-50%) translateX(0);
   }
 
-  /* Touch devices know no hover: there the arrow is permanently
-     visible, otherwise the link would be practically undiscoverable. */
+  /* No hover on touch devices: the arrow is always visible there */
   @media (hover: none) {
     .partners-section__label-link::after {
       opacity:   1;
       transform: translateY(-50%) translateX(0);
     }
-  }
-
-  @keyframes partners-roll {
-    from { transform: translateX(0); }
-    to   { transform: translateX(-50%); }
-  }
-
-  /* Deliberately no prefers-reduced-motion fallback: the band should
-     roll in every browser. The !important guards against the global
-     reduced-motion rule in global.css, which would otherwise set the
-     duration to 0.001ms and freeze the band at its end point (-50 %). */
-  .partners-marquee__track {
-    animation-duration:        var(--marquee-duration) !important;
-    animation-iteration-count: infinite                !important;
   }
 </style>

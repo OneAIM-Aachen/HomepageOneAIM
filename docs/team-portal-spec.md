@@ -1,7 +1,9 @@
 # OneAIM Team Portal & Application System – Spec
 
-Status: agreed requirements (Oct 2026), clickable prototype in `portal/`.
-Real backend (Supabase, login, emails) follows after the design is approved.
+Status: the requirements agreed in Oct 2026, before the portal was built. Kept as the record
+of what was decided then; parts of it have changed since (for example personal accounts instead
+of one per city). How it works today: [`supabase-setup.md`](supabase-setup.md) and
+[`deployment.md`](deployment.md).
 
 ## Two new sites
 

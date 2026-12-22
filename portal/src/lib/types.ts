@@ -155,7 +155,9 @@ export interface FileRef {
   /** Storage path in bucket "application-files" */
   path?: string;
 }
-export type Answer = string | string[] | boolean | FileRef | CompanyEntry[] | ResearchGroupEntry[] | Publication[] | undefined;
+/** What someone filled in for a field; which type it is depends on the field's kind */
+export type Answer =
+  string | string[] | boolean | FileRef | CompanyEntry[] | ResearchGroupEntry[] | Publication[] | undefined;
 
 export interface Comment {
   author: string; text: string; at: string;
@@ -174,7 +176,8 @@ export interface Submission {
   bookingToken: string;
   /** Secret for the personal feedback link */
   feedbackToken: string;
-  /** Applied with the email of an existing profile: the details are not on the profile yet (until confirmed or taken over) */
+  /** Applied with the email of an existing profile: the details are not on the
+   *  profile yet (until confirmed or taken over) */
   profilePendingAt?: string;
   slotId?: string;
   comments: Comment[];
@@ -364,7 +367,6 @@ export interface InboxMessage {
 export interface MailboxStatus {
   lastSyncAt?: string;
   lastError?: string;
-  syncSince: string;
 }
 
 export interface ListUniversity { id: string; name: string; city?: string; country?: string; aliases: string[] }
@@ -376,7 +378,9 @@ export interface CompanyEntry { company: string; position: string; from: string;
 
 /** One research group affiliation: university (from the list), group and professor (free text), role,
  *  start / end month ("YYYY-MM"; no end = until today). Older entries may have no university. */
-export interface ResearchGroupEntry { university?: string; group: string; professor?: string; role: string; from: string; to?: string }
+export interface ResearchGroupEntry {
+  university?: string; group: string; professor?: string; role: string; from: string; to?: string;
+}
 
 /** One publication: title, year, link (DOI or URL, optional) */
 export interface Publication { title: string; year: number | string; url?: string }
@@ -399,7 +403,7 @@ export interface State {
   scorecards: Scorecard[];
   /** Network board (all statuses) */
   posts: import("../components/network/Board").Post[];
-  /** Logins for the members site, by person id */
+  /** Logins for the network site, by person id */
   networkAccounts: Record<string, { invitedAt?: string; active?: boolean }>;
   departments: Department[];
   tagLists: TagLists;
@@ -419,3 +423,11 @@ export interface State {
   companies: ListCompany[];
   mailbox: MailboxStatus | null;
 }
+
+export const EMPTY_STATE: State = {
+  team: [], scorecards: [], posts: [], networkAccounts: {}, departments: [],
+  tagLists: { semesters: [], programs: [], locations: [] },
+  blueprints: [], applications: [], submissions: [], feedbacks: [], feedbackResponses: [],
+  people: [], eventContacts: [], eventSignups: [], outbox: [], inbox: [], mailbox: null,
+  universities: [], studyPrograms: [], companies: [],
+};

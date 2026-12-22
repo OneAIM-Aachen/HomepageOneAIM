@@ -1,98 +1,126 @@
-// Company affiliations: one entry per company, with the company from the
-// list (or "Other"), the position and start / end month (no end = today).
-// In application forms "I haven't worked at a company yet" is an answer too.
-import type { CompanyEntry, FormOptions, Publication, ResearchGroupEntry } from "../../lib/types";
+// Lists of what someone has done, one box per entry: companies, research groups, publications.
+// Company and university come from the lists (or "Other"), each with start / end month (no end = today).
+import type { ComponentChildren } from "preact";
+import { MONTHS } from "../../lib/affiliations";
 import { NO_COMPANY } from "../../lib/fields";
-import { ListPicker } from "./ListPicker";
+import type { CompanyEntry, FormOptions, Publication, ResearchGroupEntry } from "../../lib/types";
 import { IconPlus, IconTrash } from "../ui/Icons";
+import { ListPicker } from "./ListPicker";
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const YEARS = (() => { const y = new Date().getFullYear(); return Array.from({ length: y - 1989 }, (_, i) => String(y - i)); })();
+// ── Pieces all three share ───────────────────────────────────────────────
 
-/** "Mar 2025 – today" */
-export function companyPeriod(e: Pick<CompanyEntry, "from" | "to">): string {
-  const f = (v: string) => `${MONTHS[Number(v.slice(5, 7)) - 1]} ${v.slice(0, 4)}`;
-  return `${f(e.from)} – ${e.to ? f(e.to) : "today"}`;
-}
+/** This year back to 1990 */
+const YEARS = (() => {
+  const thisYear = new Date().getFullYear();
+  return Array.from({ length: thisYear - 1989 }, (_, i) => String(thisYear - i));
+})();
 
-/** Problem with an entry, for validation messages (null = fine) */
-export function companyProblem(v: CompanyEntry[] | string | undefined, required: boolean): string | null {
-  if (v === NO_COMPANY) return null;
-  const list = Array.isArray(v) ? v : [];
-  if (!list.length) return required ? "Add a company, or tick “I haven't worked at a company yet”." : null;
-  for (const e of list) {
-    if (!e.company.trim() || !e.position.trim() || !/^\d{4}-\d{2}$/.test(e.from)) return "Please fill in company, position and start for every entry.";
-    if (e.to && e.to < e.from) return "The end can't be before the start.";
-  }
-  return null;
-}
+/** The list with one entry changed */
+const withChange = <T,>(list: T[], at: number, patch: Partial<T>): T[] => (
+  list.map((entry, i) => (i === at ? { ...entry, ...patch } : entry))
+);
+const withoutEntry = <T,>(list: T[], at: number): T[] => list.filter((_, i) => i !== at);
 
-function MonthYear({ value, onChange, label, allowEmpty }: { value?: string; onChange: (v: string | undefined) => void; label: string; allowEmpty?: string }) {
-  const [y, m] = value ? [value.slice(0, 4), value.slice(5, 7)] : ["", ""];
-  // Clearing either part clears the date ("Today" for the end); otherwise the
-  // missing part starts at the current year / January
-  const set = (yy: string, mm: string) => onChange(!yy || !mm ? (yy || mm ? `${yy || YEARS[0]}-${mm || "01"}` : undefined) : `${yy}-${mm}`);
-  const clearOr = (part: "y" | "m", v: string) => (v ? set(part === "y" ? v : y, part === "m" ? v : m) : onChange(undefined));
+/** "2025-03" in two fields. Clearing either one clears the date. */
+function MonthYear({ value, onChange, label, emptyLabel }: {
+  value?: string; onChange: (v: string | undefined) => void; label: string;
+  /** What no month means, e.g. "Today" */
+  emptyLabel?: string;
+}) {
+  const year = value?.slice(0, 4) ?? "";
+  const month = value?.slice(5, 7) ?? "";
+  // With only one of the two chosen, the other starts at this year / January
+  const setMonth = (m: string) => onChange(m ? `${year || YEARS[0]}-${m}` : undefined);
+  const setYear = (y: string) => onChange(y ? `${y}-${month || "01"}` : undefined);
   return (
     <div class="row" style="gap:6px;flex-wrap:nowrap" role="group" aria-label={label}>
-      <select class="input input--sm" value={m} onChange={e => clearOr("m", e.currentTarget.value)} aria-label={`${label} month`}>
-        <option value="">{allowEmpty ?? "Month"}</option>
-        {MONTHS.map((n, i) => <option value={String(i + 1).padStart(2, "0")}>{n}</option>)}
+      <select class="input input--sm" value={month} aria-label={`${label} month`} onChange={e => setMonth(e.currentTarget.value)}>
+        <option value="">{emptyLabel ?? "Month"}</option>
+        {MONTHS.map((name, i) => <option value={String(i + 1).padStart(2, "0")}>{name}</option>)}
       </select>
-      <select class="input input--sm" value={y} onChange={e => clearOr("y", e.currentTarget.value)} aria-label={`${label} year`}>
-        <option value="">{allowEmpty ? "" : "Year"}</option>
-        {YEARS.map(n => <option>{n}</option>)}
+      <select class="input input--sm" value={year} aria-label={`${label} year`} onChange={e => setYear(e.currentTarget.value)}>
+        <option value="">{emptyLabel ? "" : "Year"}</option>
+        {YEARS.map(y => <option>{y}</option>)}
       </select>
     </div>
   );
 }
 
+function Period({ from, to, onChange }: {
+  from: string; to?: string; onChange: (patch: { from?: string; to?: string }) => void;
+}) {
+  return (
+    <>
+      <div class="stack-s">
+        <span class="field__help">Start</span>
+        <MonthYear label="Start" value={from || undefined} onChange={month => onChange({ from: month ?? "" })} />
+      </div>
+      <div class="stack-s">
+        <span class="field__help">End</span>
+        <MonthYear label="End" emptyLabel="Today" value={to} onChange={month => onChange({ to: month })} />
+      </div>
+    </>
+  );
+}
+
+function RemoveEntry({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" class="icon-btn" title="Remove" aria-label={label} onClick={onClick}>
+      <IconTrash width={17} />
+    </button>
+  );
+}
+
+function AddEntry({ onClick, children }: { onClick: () => void; children: ComponentChildren }) {
+  return (
+    <button type="button" class="btn btn--secondary btn--sm" onClick={onClick}><IconPlus width={16} />{children}</button>
+  );
+}
+
+const editorClass = (invalid?: boolean) => `stack-s company-input ${invalid ? "company-input--invalid" : ""}`;
+
+// ── Companies ────────────────────────────────────────────────────────────
+
 export function CompanyInput({ options, value, onChange, allowNone, invalid }: {
   options: FormOptions["companies"];
   value: CompanyEntry[] | string | undefined;
   onChange: (v: CompanyEntry[] | string) => void;
-  /** Application forms: "I haven't worked at a company yet" */
+  /** Application forms: "I haven't worked at a company yet" is an answer too */
   allowNone?: boolean;
   invalid?: boolean;
 }) {
   const none = value === NO_COMPANY;
-  const list: CompanyEntry[] = Array.isArray(value) ? value : [];
-  const set = (i: number, patch: Partial<CompanyEntry>) => onChange(list.map((e, k) => (k === i ? { ...e, ...patch } : e)));
+  const list = Array.isArray(value) ? value : [];
+  const change = (i: number, patch: Partial<CompanyEntry>) => onChange(withChange(list, i, patch));
   const add = () => onChange([...list, { company: "", position: "", from: "" }]);
   const pickerOptions = options.map(c => ({ name: c.name, group: c.category, terms: c.aliases }));
 
   return (
-    <div class={`stack-s company-input ${invalid ? "company-input--invalid" : ""}`}>
-      {!none && list.map((e, i) => (
+    <div class={editorClass(invalid)}>
+      {list.map((entry, i) => (
         <div class="company-entry">
           <div class="company-entry__grid">
             <div class="stack-s">
               <span class="field__help">Company</span>
               <ListPicker single label={`Company ${i + 1}`} placeholder="Start typing the company…"
-                options={pickerOptions} value={e.company ? [e.company] : []} onChange={v => set(i, { company: v[v.length - 1] ?? "" })} />
+                options={pickerOptions} value={entry.company ? [entry.company] : []}
+                onChange={picked => change(i, { company: picked[picked.length - 1] ?? "" })} />
             </div>
             <label class="stack-s">
               <span class="field__help">Position</span>
-              <input class="input" placeholder="e.g. Working student AI imaging" maxLength={120} value={e.position}
-                onInput={ev => set(i, { position: ev.currentTarget.value })} />
+              <input class="input" placeholder="e.g. Working student AI imaging" maxLength={120} value={entry.position}
+                onInput={e => change(i, { position: e.currentTarget.value })} />
             </label>
-            <div class="stack-s">
-              <span class="field__help">Start</span>
-              <MonthYear label="Start" value={e.from || undefined} onChange={v => set(i, { from: v ?? "" })} />
-            </div>
-            <div class="stack-s">
-              <span class="field__help">End</span>
-              <MonthYear label="End" allowEmpty="Today" value={e.to} onChange={v => set(i, { to: v })} />
-            </div>
+            <Period from={entry.from} to={entry.to} onChange={patch => change(i, patch)} />
           </div>
-          <button type="button" class="icon-btn" title="Remove" aria-label={`Remove company ${i + 1}`} onClick={() => onChange(list.filter((_, k) => k !== i))}><IconTrash width={17} /></button>
+          <RemoveEntry label={`Remove company ${i + 1}`} onClick={() => onChange(withoutEntry(list, i))} />
         </div>
       ))}
       <div class="row">
-        {!none && <button type="button" class="btn btn--secondary btn--sm" onClick={add}><IconPlus width={16} />{list.length ? "Add another company" : "Add company"}</button>}
+        {!none && <AddEntry onClick={add}>{list.length ? "Add another company" : "Add company"}</AddEntry>}
         {allowNone && (
           <label class="row small" style="gap:6px">
-            <input type="checkbox" checked={none} onChange={ev => onChange(ev.currentTarget.checked ? NO_COMPANY : [])} />
+            <input type="checkbox" checked={none} onChange={e => onChange(e.currentTarget.checked ? NO_COMPANY : [])} />
             I haven't worked at a company yet
           </label>
         )}
@@ -101,123 +129,95 @@ export function CompanyInput({ options, value, onChange, allowNone, invalid }: {
   );
 }
 
-// ── Research groups: university (from the list), group and professor as free text,
-//    role, start / end ───────────────────────────────────────────────────────────
-
-export function researchGroupProblem(v: ResearchGroupEntry[] | undefined, required: boolean): string | null {
-  const list = Array.isArray(v) ? v : [];
-  if (!list.length) return required ? "Add at least one research group." : null;
-  for (const e of list) {
-    if (!e.university?.trim() || !e.group.trim() || !e.role.trim() || !/^\d{4}-\d{2}$/.test(e.from))
-      return "Please fill in university, group, role and start for every research group.";
-    if (e.to && e.to < e.from) return "The end can't be before the start.";
-  }
-  return null;
-}
+// ── Research groups: group and professor as free text ────────────────────
 
 export function ResearchGroupInput({ universities, value, onChange, invalid }: {
-  universities: FormOptions["universities"]; value: ResearchGroupEntry[] | undefined; onChange: (v: ResearchGroupEntry[]) => void; invalid?: boolean;
+  universities: FormOptions["universities"];
+  value: ResearchGroupEntry[] | undefined;
+  onChange: (v: ResearchGroupEntry[]) => void;
+  invalid?: boolean;
 }) {
-  const list: ResearchGroupEntry[] = Array.isArray(value) ? value : [];
-  const set = (i: number, patch: Partial<ResearchGroupEntry>) => onChange(list.map((e, k) => (k === i ? { ...e, ...patch } : e)));
-  const uniOptions = universities.map(u => ({ name: u.name, hint: u.country, terms: u.aliases }));
+  const list = Array.isArray(value) ? value : [];
+  const change = (i: number, patch: Partial<ResearchGroupEntry>) => onChange(withChange(list, i, patch));
+  const add = () => onChange([...list, { university: "", group: "", role: "", from: "" }]);
+  const pickerOptions = universities.map(u => ({ name: u.name, hint: u.country, terms: u.aliases }));
+
   return (
-    <div class={`stack-s company-input ${invalid ? "company-input--invalid" : ""}`}>
-      {list.map((e, i) => (
+    <div class={editorClass(invalid)}>
+      {list.map((entry, i) => (
         <div class="company-entry">
           <div class="company-entry__grid">
             <div class="stack-s" style="grid-column:1/-1">
               <span class="field__help">University</span>
-              <ListPicker single label={`University of research group ${i + 1}`} placeholder="Start typing the university…" minChars={2}
-                options={uniOptions} value={e.university ? [e.university] : []} onChange={v => set(i, { university: v[v.length - 1] ?? "" })} />
+              <ListPicker single label={`University of research group ${i + 1}`} placeholder="Start typing the university…"
+                minChars={2} options={pickerOptions} value={entry.university ? [entry.university] : []}
+                onChange={picked => change(i, { university: picked[picked.length - 1] ?? "" })} />
             </div>
             <label class="stack-s">
               <span class="field__help">Research group / institute</span>
-              <input class="input" placeholder="e.g. Chair of Medical Engineering" maxLength={200} value={e.group}
-                onInput={ev => set(i, { group: ev.currentTarget.value })} />
+              <input class="input" placeholder="e.g. Chair of Medical Engineering" maxLength={200} value={entry.group}
+                onInput={e => change(i, { group: e.currentTarget.value })} />
             </label>
             <label class="stack-s">
               <span class="field__help">Professor (optional)</span>
-              <input class="input" placeholder="e.g. Prof. Dr. Jane Doe" maxLength={120} value={e.professor ?? ""}
-                onInput={ev => set(i, { professor: ev.currentTarget.value || undefined })} />
+              <input class="input" placeholder="e.g. Prof. Dr. Jane Doe" maxLength={120} value={entry.professor ?? ""}
+                onInput={e => change(i, { professor: e.currentTarget.value || undefined })} />
             </label>
             <label class="stack-s" style="grid-column:1/-1">
               <span class="field__help">Role</span>
-              <input class="input" placeholder="e.g. Student assistant (HiWi), Master thesis, PhD" maxLength={120} value={e.role}
-                onInput={ev => set(i, { role: ev.currentTarget.value })} />
+              <input class="input" placeholder="e.g. Student assistant (HiWi), Master thesis, PhD" maxLength={120}
+                value={entry.role} onInput={e => change(i, { role: e.currentTarget.value })} />
             </label>
-            <div class="stack-s">
-              <span class="field__help">Start</span>
-              <MonthYear label="Start" value={e.from || undefined} onChange={v => set(i, { from: v ?? "" })} />
-            </div>
-            <div class="stack-s">
-              <span class="field__help">End</span>
-              <MonthYear label="End" allowEmpty="Today" value={e.to} onChange={v => set(i, { to: v })} />
-            </div>
+            <Period from={entry.from} to={entry.to} onChange={patch => change(i, patch)} />
           </div>
-          <button type="button" class="icon-btn" title="Remove" aria-label={`Remove research group ${i + 1}`} onClick={() => onChange(list.filter((_, k) => k !== i))}><IconTrash width={17} /></button>
+          <RemoveEntry label={`Remove research group ${i + 1}`} onClick={() => onChange(withoutEntry(list, i))} />
         </div>
       ))}
       <div class="row">
-        <button type="button" class="btn btn--secondary btn--sm" onClick={() => onChange([...list, { university: "", group: "", role: "", from: "" }])}>
-          <IconPlus width={16} />{list.length ? "Add another research group" : "Add research group"}
-        </button>
+        <AddEntry onClick={add}>{list.length ? "Add another research group" : "Add research group"}</AddEntry>
       </div>
     </div>
   );
 }
 
-// ── Publications: title, year, link ────────────────────────────────────────────
+// ── Publications ─────────────────────────────────────────────────────────
 
-export function publicationProblem(v: Publication[] | undefined, required: boolean): string | null {
-  const list = Array.isArray(v) ? v : [];
-  if (!list.length) return required ? "Add at least one publication." : null;
-  for (const p of list) {
-    if (!String(p.title ?? "").trim() || !/^(19|20)\d{2}$/.test(String(p.year ?? ""))) return "Please fill in title and year for every publication.";
-    if (p.url && !/^https?:\/\/\S+$/.test(p.url.trim())) return "Links must start with https:// (e.g. https://doi.org/…).";
-  }
-  return null;
-}
+export function PublicationsInput({ value, onChange, invalid }: {
+  value: Publication[] | undefined; onChange: (v: Publication[]) => void; invalid?: boolean;
+}) {
+  const list = Array.isArray(value) ? value : [];
+  const change = (i: number, patch: Partial<Publication>) => onChange(withChange(list, i, patch));
+  const add = () => onChange([...list, { title: "", year: "" }]);
 
-export function PublicationsInput({ value, onChange, invalid }: { value: Publication[] | undefined; onChange: (v: Publication[]) => void; invalid?: boolean }) {
-  const list: Publication[] = Array.isArray(value) ? value : [];
-  const set = (i: number, patch: Partial<Publication>) => onChange(list.map((e, k) => (k === i ? { ...e, ...patch } : e)));
   return (
-    <div class={`stack-s company-input ${invalid ? "company-input--invalid" : ""}`}>
-      {list.map((p, i) => (
+    <div class={editorClass(invalid)}>
+      {list.map((entry, i) => (
         <div class="company-entry">
           <div class="publication-entry__grid">
             <label class="stack-s">
               <span class="field__help">Title</span>
-              <input class="input" maxLength={300} value={p.title} onInput={ev => set(i, { title: ev.currentTarget.value })} />
+              <input class="input" maxLength={300} value={entry.title}
+                onInput={e => change(i, { title: e.currentTarget.value })} />
             </label>
             <label class="stack-s">
               <span class="field__help">Year</span>
-              <select class="input" value={String(p.year ?? "")} onChange={ev => set(i, { year: ev.currentTarget.value })}>
+              <select class="input" value={String(entry.year ?? "")} onChange={e => change(i, { year: e.currentTarget.value })}>
                 <option value="">Year</option>
                 {YEARS.map(y => <option>{y}</option>)}
               </select>
             </label>
             <label class="stack-s">
               <span class="field__help">Link (DOI or URL, optional)</span>
-              <input class="input" type="url" placeholder="https://doi.org/…" value={p.url ?? ""} onInput={ev => set(i, { url: ev.currentTarget.value || undefined })} />
+              <input class="input" type="url" placeholder="https://doi.org/…" value={entry.url ?? ""}
+                onInput={e => change(i, { url: e.currentTarget.value || undefined })} />
             </label>
           </div>
-          <button type="button" class="icon-btn" title="Remove" aria-label={`Remove publication ${i + 1}`} onClick={() => onChange(list.filter((_, k) => k !== i))}><IconTrash width={17} /></button>
+          <RemoveEntry label={`Remove publication ${i + 1}`} onClick={() => onChange(withoutEntry(list, i))} />
         </div>
       ))}
       <div class="row">
-        <button type="button" class="btn btn--secondary btn--sm" onClick={() => onChange([...list, { title: "", year: "" }])}>
-          <IconPlus width={16} />{list.length ? "Add another publication" : "Add publication"}
-        </button>
+        <AddEntry onClick={add}>{list.length ? "Add another publication" : "Add publication"}</AddEntry>
       </div>
     </div>
   );
 }
-
-/** "Lab A (Prof. Doe) · RWTH Aachen University · HiWi · Mar 2024 – today" */
-export const researchGroupText = (e: ResearchGroupEntry) =>
-  [researchGroupName(e), e.university, e.role, companyPeriod(e)].filter(Boolean).join(" · ");
-
-/** "Lab A (Prof. Doe)" */
-export const researchGroupName = (e: ResearchGroupEntry) => (e.professor ? `${e.group} (${e.professor})` : e.group);

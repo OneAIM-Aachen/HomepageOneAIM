@@ -1,13 +1,22 @@
 // @ts-check
 import { defineConfig } from "astro/config";
 import preact from "@astrojs/preact";
+import preloadScripts from "./preload.mjs";
 
-// Prototype of team.one-aim.org (/team/…) and apply.one-aim.org (/apply/…).
+// The portal: team area (/), applications (/apply) and network site (/network).
 // The design tokens are imported from the main site (../src/styles), so the
 // parent folder has to be readable for the dev server.
 export default defineConfig({
-  integrations: [preact()],
+  integrations: [preact(), preloadScripts()],
   vite: {
     server: { fs: { allow: [".."] } },
+    build: {
+      rolldownOptions: {
+        output: {
+          // The phone number library is large and only needed where a phone number is entered or shown
+          codeSplitting: { groups: [{ name: "phone", test: /libphonenumber-js/ }] },
+        },
+      },
+    },
   },
 });

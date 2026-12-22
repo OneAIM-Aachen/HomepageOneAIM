@@ -120,7 +120,7 @@ Done on 20 Dec with throwaway inboxes (3 applicants, 2 event sign-ups, 1 team in
 6. New Supabase project, `email_settings`: `team_url`, `apply_url`, `network_url` = the real addresses. Check sender and test mode.
 7. Enable Banking: add the redirect `https://team.one-aim.org/bank-callback`, connect the accounts.
 
-- [ ] Step 5, second half: set `oneaim-team`, `oneaim-apply`, `oneaim-network` to the production branch `main`.
+- [x] Step 5, second half: set `oneaim-team`, `oneaim-apply`, `oneaim-network` to the production branch `main`.
 - [ ] Step 3: a file upload on the live site (e.g. a photo in the team area) to confirm the live Cloudflare keys.
 - [ ] Step 7 (only if needed): Enable Banking.
 

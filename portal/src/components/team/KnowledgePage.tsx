@@ -7,7 +7,10 @@ export default function KnowledgePage() {
       {() => (
         <div class="stack">
           <PageHead overline="Knowledge share" title="Guides and shared drives" />
-          <div class="empty"><strong>Coming soon.</strong><br />Guides on how to do things at OneAIM and links to the shared drives will be collected here.</div>
+          <div class="empty">
+            <strong>Coming soon.</strong><br />
+            Guides on how to do things at OneAIM and links to the shared drives will be collected here.
+          </div>
         </div>
       )}
     </TeamShell>

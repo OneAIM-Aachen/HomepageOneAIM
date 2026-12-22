@@ -1,15 +1,15 @@
 // A network profile: name, photo, contact data, studies, the OneAIM
 // programs/events someone took part in and their team history. Nothing
 // else (no emails, CVs, answers, declined applications).
-// Used by the team portal (Network page) and the members site (/network),
+// Used by the team portal (Network page) and the network site (/network),
 // where the data comes from the database function network_directory().
 import type { ComponentChildren } from "preact";
-import type { CompanyEntry, Publication, ResearchGroupEntry, RoleEntry, TeamMember } from "../../lib/types";
-import { companyPeriod, researchGroupName } from "../apply/CompanyInput";
-import { Avatar, Drawer } from "../ui/Ui";
-import { webUrl } from "../../lib/fields";
-import { fmtMonth, roleLabel } from "../team/MemberDrawer";
+import { companyPeriod, researchGroupName } from "../../lib/affiliations";
 import { formatPhone } from "../../lib/contact";
+import { webUrl } from "../../lib/fields";
+import { fmtMonth, roleLabel } from "../../lib/teamRoles";
+import type { CompanyEntry, Publication, ResearchGroupEntry, RoleEntry, TeamMember } from "../../lib/types";
+import { Avatar, Drawer } from "../ui/Ui";
 
 export interface Participation {
   title: string;
@@ -45,135 +45,160 @@ export interface NetworkProfile {
   memberId?: string;
 }
 
+const HEADING_COLOR = "color:var(--color-text-heading)";
+const TWO_COLUMNS = "display:grid;grid-template-columns:1fr 1fr;gap:14px 20px";
 
-/** Network profile: contact, studies, OneAIM history. Nothing from applications beyond what they took part in. */
-export function ProfileDrawer({ r, onClose, foot }: { r: NetworkProfile; onClose: () => void; foot?: ComponentChildren }) {
-  const contact: [string, string | undefined, "mail" | "tel" | "link"][] = [
-    ["Email", r.email, "mail"], ["Phone", formatPhone(r.phone), "tel"], ["LinkedIn", r.linkedin, "link"],
-  ];
-  const studies: [string, string | undefined][] = [
-    ["University affiliations", r.universities.join(", ") || undefined], ["Study programs", r.studyPrograms.join(", ") || undefined],
-    ["Degree level", r.degree],
-  ];
-  const programs = r.participations.filter(x => !x.event);
-  const events = r.participations.filter(x => x.event);
-  const list = (items: Participation[]) => (
-    <ul class="stack-s" style="list-style:none;padding:0;margin:0">
-      {items.map(x => <li><strong style="color:var(--color-text-heading)">{x.title}</strong><span class="muted small"> · {x.city} · {x.semester}</span></li>)}
-    </ul>
+export function ProfileDrawer({ r: person, onClose, foot }: {
+  r: NetworkProfile; onClose: () => void; foot?: ComponentChildren;
+}) {
+  const programs = person.participations.filter(p => !p.event);
+  const events = person.participations.filter(p => p.event);
+  const phone = formatPhone(person.phone);
+  const head = (
+    <div class="row" style="flex-wrap:nowrap">
+      <Avatar name={person.name} src={person.photo} large />
+      <div style="min-width:0">
+        <h2 style="font-size:1.25rem">{person.name}</h2>
+        <span class="muted small">{subtitle(person.team)}</span>
+      </div>
+    </div>
   );
 
   return (
-    <Drawer onClose={onClose}
-      head={<div class="row" style="flex-wrap:nowrap">
-        <Avatar name={r.name} src={r.photo} large />
-        <div style="min-width:0">
-          <h2 style="font-size:1.25rem">{r.name}</h2>
-          <span class="muted small">
-            {r.team ? (r.team.status === "active" ? `${r.team.label} · OneAIM ${r.team.city}` : `Team alumni · OneAIM ${r.team.city}`) : "OneAIM network"}
-          </span>
-        </div>
-      </div>}
-      foot={foot}>
-
-      <section class="stack-s">
-        <h3>Contact</h3>
-        <dl class="qa" style="display:grid;grid-template-columns:1fr 1fr;gap:14px 20px">
-          {contact.map(([k, v, kind]) => (
-            <div><dt>{k}</dt><dd>{!v ? "–"
-              : kind === "mail" ? <a href={`mailto:${v}`}>{v}</a>
-              : kind === "tel" ? <a href={`tel:${v.replace(/\s+/g, "")}`}>{v}</a>
-              : webUrl(v) ? <a href={webUrl(v)} target="_blank" rel="noopener noreferrer">{v.replace(/^https?:\/\/(www\.)?/, "")}</a> : v}</dd></div>
-          ))}
+    <Drawer onClose={onClose} head={head} foot={foot}>
+      <Section title="Contact">
+        <dl class="qa" style={TWO_COLUMNS}>
+          <Fact label="Email">{person.email && <a href={`mailto:${person.email}`}>{person.email}</a>}</Fact>
+          <Fact label="Phone">{phone && <a href={`tel:${phone.replace(/\s+/g, "")}`}>{phone}</a>}</Fact>
+          <Fact label="LinkedIn">{person.linkedin && <LinkedInLink address={person.linkedin} />}</Fact>
         </dl>
-      </section>
+      </Section>
 
-      <section class="stack-s">
-        <h3>Studies</h3>
-        <dl class="qa" style="display:grid;grid-template-columns:1fr 1fr;gap:14px 20px">
-          {studies.map(([k, v]) => <div><dt>{k}</dt><dd>{v ?? "–"}</dd></div>)}
+      <Section title="Studies">
+        <dl class="qa" style={TWO_COLUMNS}>
+          <Fact label="University affiliations">{person.universities.join(", ")}</Fact>
+          <Fact label="Study programs">{person.studyPrograms.join(", ")}</Fact>
+          <Fact label="Degree level">{person.degree}</Fact>
         </dl>
-      </section>
+      </Section>
 
-      <section class="stack-s">
-        <h3>Companies</h3>
-        {r.companies.length
-          ? <ol class="history">
-              {[...r.companies].sort((a, b) => (b.to ?? "9999").localeCompare(a.to ?? "9999") || b.from.localeCompare(a.from)).map(c => (
-                <li class="history__item">
-                  <span class="history__dot" />
-                  <div style="flex:1;min-width:0">
-                    <strong style="color:var(--color-text-heading)">{c.company}</strong><span class="muted"> · {c.position}</span>
-                    <div class="muted small">{companyPeriod(c)}</div>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          : <p class="muted small">No company affiliations yet.</p>}
-      </section>
-
-      {r.researchGroups.length > 0 && (
-        <section class="stack-s">
-          <h3>Research groups</h3>
+      <Section title="Companies">
+        {person.companies.length > 0 ? (
           <ol class="history">
-            {[...r.researchGroups].sort((a, b) => (b.to ?? "9999").localeCompare(a.to ?? "9999") || b.from.localeCompare(a.from)).map(g => (
-              <li class="history__item">
-                <span class="history__dot" />
-                <div style="flex:1;min-width:0">
-                  <strong style="color:var(--color-text-heading)">{researchGroupName(g)}</strong><span class="muted"> · {g.role}</span>
-                  <div class="muted small">{[g.university, companyPeriod(g)].filter(Boolean).join(" · ")}</div>
-                </div>
-              </li>
+            {newestFirst(person.companies).map(entry => (
+              <HistoryItem title={entry.company} more={entry.position} below={companyPeriod(entry)} />
             ))}
           </ol>
-        </section>
+        ) : <p class="muted small">No company affiliations yet.</p>}
+      </Section>
+
+      {person.researchGroups.length > 0 && (
+        <Section title="Research groups">
+          <ol class="history">
+            {newestFirst(person.researchGroups).map(entry => (
+              <HistoryItem title={researchGroupName(entry)} more={entry.role}
+                below={[entry.university, companyPeriod(entry)].filter(Boolean).join(" · ")} />
+            ))}
+          </ol>
+        </Section>
       )}
 
-      {r.publications.length > 0 && (
-        <section class="stack-s">
-          <h3>Publications</h3>
+      {person.publications.length > 0 && (
+        <Section title="Publications">
           <ul class="stack-s" style="margin:0;padding-left:18px">
-            {[...r.publications].sort((a, b) => Number(b.year) - Number(a.year)).map(p => (
-              <li class="small">
-                {p.url ? <a href={p.url} target="_blank" rel="noopener">{p.title}</a> : <strong style="color:var(--color-text-heading)">{p.title}</strong>}
-                <span class="muted"> · {p.year}</span>
-              </li>
+            {[...person.publications].sort((a, b) => Number(b.year) - Number(a.year)).map(publication => (
+              <li class="small"><PublicationTitle of={publication} /><span class="muted"> · {publication.year}</span></li>
             ))}
           </ul>
-        </section>
+        </Section>
       )}
 
-      <section class="stack-s">
-        <h3>OneAIM programs</h3>
-        {programs.length ? list(programs) : <p class="muted small">No program participation yet.</p>}
-      </section>
+      <Section title="OneAIM programs">
+        {programs.length > 0
+          ? <ParticipationList items={programs} />
+          : <p class="muted small">No program participation yet.</p>}
+      </Section>
 
-      {events.length > 0 && (
-        <section class="stack-s">
-          <h3>Events attended</h3>
-          {list(events)}
-        </section>
-      )}
+      {events.length > 0 && <Section title="Events attended"><ParticipationList items={events} /></Section>}
 
-      {r.team && (
-        <section class="stack-s">
-          <h3>In the OneAIM team</h3>
-          {r.team.status === "alumni" && <p class="muted small">Team alumni{r.team.alumniSince ? ` since ${fmtMonth(r.team.alumniSince)}` : ""}.</p>}
-          <ol class="history">
-            {[...r.team.history].reverse().map(e => (
-              <li class="history__item">
-                <span class="history__dot" />
-                <div style="flex:1;min-width:0">
-                  <strong style="color:var(--color-text-heading)">{roleLabel(e)}</strong>
-                  <span class="muted"> · {e.city}{e.department && e.role !== "lead" ? ` · ${e.department}` : ""}</span>
-                  <div class="muted small">{fmtMonth(e.from)} – {e.to ? fmtMonth(e.to) : "today"}</div>
-                </div>
-              </li>
-            ))}
-            {r.team.history.length === 0 && <li class="muted small">No positions recorded yet.</li>}
-          </ol>
-        </section>
-      )}
+      {person.team && <TeamHistory team={person.team} />}
     </Drawer>
+  );
+}
+
+function subtitle(team: NetworkProfile["team"]): string {
+  if (!team) return "OneAIM network";
+  return `${team.status === "active" ? team.label : "Team alumni"} · OneAIM ${team.city}`;
+}
+
+/** Entries without an end (still there) come first */
+function newestFirst<T extends { from: string; to?: string }>(entries: T[]): T[] {
+  const end = (entry: T) => entry.to ?? "9999";
+  return [...entries].sort((a, b) => end(b).localeCompare(end(a)) || b.from.localeCompare(a.from));
+}
+
+// ── Pieces ───────────────────────────────────────────────────────────────
+
+function Section({ title, children }: { title: string; children: ComponentChildren }) {
+  return <section class="stack-s"><h3>{title}</h3>{children}</section>;
+}
+
+/** Label and value; "–" when there is nothing */
+function Fact({ label, children }: { label: string; children: ComponentChildren }) {
+  return <div><dt>{label}</dt><dd>{children || "–"}</dd></div>;
+}
+
+/** The address as a link without "https://www."; text that isn't a web address stays text */
+function LinkedInLink({ address }: { address: string }) {
+  const href = webUrl(address);
+  if (!href) return <>{address}</>;
+  const shown = address.replace(/^https?:\/\/(www\.)?/, "");
+  return <a href={href} target="_blank" rel="noopener noreferrer">{shown}</a>;
+}
+
+function PublicationTitle({ of: { title, url } }: { of: Publication }) {
+  if (url) return <a href={url} target="_blank" rel="noopener">{title}</a>;
+  return <strong style={HEADING_COLOR}>{title}</strong>;
+}
+
+function ParticipationList({ items }: { items: Participation[] }) {
+  return (
+    <ul class="stack-s" style="list-style:none;padding:0;margin:0">
+      {items.map(item => (
+        <li>
+          <strong style={HEADING_COLOR}>{item.title}</strong>
+          <span class="muted small"> · {item.city} · {item.semester}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function TeamHistory({ team }: { team: NonNullable<NetworkProfile["team"]> }) {
+  const since = team.alumniSince ? ` since ${fmtMonth(team.alumniSince)}` : "";
+  return (
+    <Section title="In the OneAIM team">
+      {team.status === "alumni" && <p class="muted small">Team alumni{since}.</p>}
+      <ol class="history">
+        {[...team.history].reverse().map(entry => (
+          <HistoryItem title={roleLabel(entry)}
+            more={[entry.city, entry.role !== "lead" && entry.department].filter(Boolean).join(" · ")}
+            below={`${fmtMonth(entry.from)} – ${entry.to ? fmtMonth(entry.to) : "today"}`} />
+        ))}
+        {team.history.length === 0 && <li class="muted small">No positions recorded yet.</li>}
+      </ol>
+    </Section>
+  );
+}
+
+function HistoryItem({ title, more, below }: { title: string; more: string; below: string }) {
+  return (
+    <li class="history__item">
+      <span class="history__dot" />
+      <div style="flex:1;min-width:0">
+        <strong style={HEADING_COLOR}>{title}</strong><span class="muted"> · {more}</span>
+        <div class="muted small">{below}</div>
+      </div>
+    </li>
   );
 }

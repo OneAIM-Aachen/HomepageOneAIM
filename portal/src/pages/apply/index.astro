@@ -1,5 +1,8 @@
 ---
 import Base from "../../layouts/Base.astro";
-import { ApplyHome } from "../../components/apply/ApplyPages";
+import { FirstScreen } from "../../components/apply/ApplyFrame";
+import { ApplyHome } from "../../components/apply/ApplyHome";
 ---
-<Base title="Apply · OneAIM" noindex={false}><ApplyHome client:only="preact" /></Base>
+<Base title="Apply · OneAIM" noindex={false}>
+  <ApplyHome client:only="preact"><FirstScreen slot="fallback" /></ApplyHome>
+</Base>

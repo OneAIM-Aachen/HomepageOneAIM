@@ -13,14 +13,12 @@
   --color-accent-pink:       #D400FF;
   --color-accent-pink-dark:  #aa00cc;
   --color-accent-purple:     #8D2DF1;
-  --color-accent-purple-dark:#7120c8;
-  --color-black:             #000000;
 
   /* ── Backgrounds ────────────────────────────────────────────────────── */
   --color-bg-page:           #FFFFFF;
   --color-bg-subtle:         #C9D8FF;
+  --color-bg-tint:           #EDF2FF;
   --color-bg-surface:        #FFFFFF;
-  --color-bg-footer-cta:     var(--color-brand-blue);
   --color-bg-footer:         #000000;
 
   /* ── Text ───────────────────────────────────────────────────────────── */
@@ -30,20 +28,6 @@
   --color-text-on-dark:      #FFFFFF;
   --color-text-on-brand:     #FFFFFF;
   --color-text-link:         #0052E9;
-
-  /* ── Hero gradient ──────────────────────────────────────────────────
-     Light aurora style as in the screenshot:
-       - White/very light center
-       - Soft blue on the left
-       - Delicate rose/pink center-right
-       - Blue at the bottom
-     The animation blobs (Hero.astro) drift over it.
-  ──────────────────────────────────────────────────────────────────── */
-  --gradient-hero: #ffffff;
-
-  /* ── Icon gradient ──────────────────────────────────────────────────── */
-  --gradient-icon:          linear-gradient(135deg, #D400FF 0%, #8D2DF1 100%);
-  --gradient-btn-secondary: linear-gradient(135deg, #D400FF 0%, #8D2DF1 100%);
 
   /* ── Borders / shadows ──────────────────────────────────────────────── */
   --color-border-subtle:    #E4E7EE;
@@ -67,22 +51,22 @@
   --lh-heading:  1.15;
   --lh-body:     1.65;
 
-  --fw-regular:  400;
   --fw-medium:   500;
   --fw-semibold: 600;
   --fw-bold:     700;
 
-  /* ── Spacing ────────────────────────────────────────────────────────── */
+  /* ── Spacing (5 and 10 stay in px: they don't grow with the browser's font size) ── */
   --space-1:   0.25rem;
   --space-2:   0.5rem;
   --space-3:   0.75rem;
   --space-4:   1rem;
+  --space-5:   20px;
   --space-6:   1.5rem;
   --space-8:   2rem;
+  --space-10:  40px;
   --space-12:  3rem;
   --space-16:  4rem;
   --space-24:  6rem;
-  --space-32:  8rem;
 
   /* ── Layout ─────────────────────────────────────────────────────────── */
   --container-max:     1280px;
@@ -98,11 +82,6 @@
   /* ── Transitions ────────────────────────────────────────────────────── */
   --transition-fast: 150ms cubic-bezier(0.22, 1, 0.36, 1);
   --transition-base: 220ms cubic-bezier(0.22, 1, 0.36, 1);
-
-  /* ── Placeholder marking ────────────────────────────────────────────── */
-  --color-warning-bg:     #fef3c7;
-  --color-warning-border: #fbbf24;
-  --color-warning-text:   #92400e;
 
   /* ── Focus ──────────────────────────────────────────────────────────── */
   --focus-ring:         0 0 0 3px rgba(0, 82, 233, 0.40);

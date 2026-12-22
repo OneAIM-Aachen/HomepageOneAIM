@@ -1,12 +1,12 @@
 ---
 // One page per news post, written in the team area (Website → News).
 
+import NewsChips from "../../components/NewsChips.astro";
+import RichText from "../../components/RichText.astro";
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import { getSortedNews } from "../../data/newsData";
 import { liveContent } from "../../data/liveContent";
-import { locationItems } from "../../components/navigation/navData";
-import { programs } from "../../data/programs";
-import { richText } from "../../lib/richText";
+import { resized, srcSet } from "../../data/media";
+import { getSortedNews, newsDateLabel } from "../../data/newsData";
 
 export const prerender = false;
 if (!(await liveContent(Astro))) return new Response("Please try again in a moment.", { status: 503 });
@@ -14,20 +14,10 @@ if (!(await liveContent(Astro))) return new Response("Please try again in a mome
 const all = getSortedNews();
 const index = all.findIndex(n => n.id === Astro.params.article);
 if (index < 0) return new Response(null, { status: 404 });
-const item  = all[index];
+const item = all[index];
 // Neighbours for the links at the bottom of the page
 const newer = all[index - 1];
 const older = all[index + 1];
-
-const cityLabel = new Map(
-  locationItems.map(l => [l.href.replace(/^\//, ""), l.label])
-);
-const programLabel = new Map(programs.map(p => [p.slug, p.name]));
-
-const dateFmt = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric", month: "long", year: "numeric",
-});
-
 ---
 
 <BaseLayout title={item.title} description={item.excerpt} image={item.image}>
@@ -37,29 +27,28 @@ const dateFmt = new Intl.DateTimeFormat("en-GB", {
       <a class="article__back" href="/news">← All news</a>
 
       <header class="article__head">
-        <p class="article__date">{dateFmt.format(new Date(item.date))}</p>
+        <p class="article__date">{newsDateLabel(item)}</p>
         <h1 class="article__title">{item.title}</h1>
-        <div class="article__chips">
-          {item.cities?.map(c => (
-            <span class="article__tag article__tag--city">{cityLabel.get(c) ?? c}</span>
-          ))}
-          {item.programs?.map(p => (
-            <span class="article__tag article__tag--program">{programLabel.get(p) ?? p}</span>
-          ))}
-          {item.tags?.map(t => <span class="article__tag article__tag--other">{t}</span>)}
-        </div>
+        <NewsChips item={item} showTags />
       </header>
 
       {item.image && (
         <figure class="article__media">
-          <img src={item.image} alt={item.imageAlt ?? ""} loading="eager" decoding="async" />
+          <img
+            loading="eager"
+            fetchpriority="high"
+            decoding="async"
+            srcset={srcSet(item.image, [480, 800, 1200])}
+            sizes="(max-width: 560px) 425px, 732px"
+            src={resized(item.image, 1200)}
+            alt={item.imageAlt ?? ""}
+          />
         </figure>
       )}
 
-      <div class="article__body">
+      <RichText text={item.body}>
         {item.excerpt && <p class="article__lead">{item.excerpt}</p>}
-        {item.body && <Fragment set:html={richText(item.body)} />}
-      </div>
+      </RichText>
 
       {(newer || older) && (
         <nav class="article__nav" aria-label="More news">
@@ -123,20 +112,6 @@ const dateFmt = new Intl.DateTimeFormat("en-GB", {
     letter-spacing: -0.01em;
   }
 
-  .article__chips { display: flex; flex-wrap: wrap; gap: 6px; }
-
-  .article__tag {
-    white-space:   nowrap;
-    font-size:     11px;
-    font-weight:   var(--fw-bold);
-    border-radius: var(--radius-pill);
-    padding:       4px 10px;
-  }
-
-  .article__tag--city    { color: var(--color-brand-blue);      background: #E5EDFF; }
-  .article__tag--program { color: var(--color-accent-purple);   background: #F1E5FE; }
-  .article__tag--other   { color: var(--color-brand-blue-dark); background: var(--color-brand-blue-light); }
-
   .article__media {
     margin:        0 0 var(--space-8);
     border-radius: var(--radius-lg);
@@ -151,18 +126,6 @@ const dateFmt = new Intl.DateTimeFormat("en-GB", {
     object-fit:      cover;
     object-position: center 60%;
   }
-
-  .article__body {
-    display:        flex;
-    flex-direction: column;
-    gap:            var(--space-6);
-  }
-
-  .article__body :global(p), .article__body :global(li), .article__body :global(blockquote) { font-size: var(--fs-body-lg); line-height: 1.75; }
-  .article__body :global(h2) { font-size: var(--fs-h3, 1.5rem); line-height: 1.3; margin-top: var(--space-4); }
-  .article__body :global(ul) { list-style: disc; padding-left: 1.4em; display: grid; gap: var(--space-2); }
-  .article__body :global(blockquote) { padding-left: var(--space-6); border-left: 3px solid var(--color-border-subtle); font-style: italic; }
-  .article__body :global(a) { color: var(--color-brand-blue); text-decoration: underline; text-underline-offset: 3px; }
 
   /* Teaser visually set apart from the body text */
   .article__lead {

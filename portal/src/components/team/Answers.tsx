@@ -1,38 +1,47 @@
-// Everything an applicant submitted, rendered field by field.
-// Used in the applicant drawer and in the network profile.
-import type { Answer, Application, CompanyEntry, Field, FileRef, Publication, ResearchGroupEntry, Submission } from "../../lib/types";
-import { companyPeriod, researchGroupText } from "../apply/CompanyInput";
+// Everything an applicant submitted, rendered field by field. Used for
+// applications (applicant drawer, CRM profile) and feedback forms.
+import type {
+  Answer, Application, CompanyEntry, Field, FileRef, Publication, ResearchGroupEntry, Submission,
+} from "../../lib/types";
+import { companyPeriod, researchGroupText } from "../../lib/affiliations";
 import { fmtDate, NO_COMPANY, webUrl } from "../../lib/fields";
 import { act } from "../ui/Ui";
 import { formatPhone } from "../../lib/contact";
-import { openFile as openStored } from "../../lib/store";
+import { openFile as openStored } from "../../lib/files";
 import { IconDownload, IconFile } from "../ui/Icons";
+
+// ── Answers as text ──────────────────────────────────────────────────────
 
 export function isFile(v: Answer): v is FileRef {
   return !!v && typeof v === "object" && !Array.isArray(v) && "fileName" in v;
+}
+
+/** "Title (2024) https://doi.org/…" */
+export const publicationText = (p: Publication) => `${p.title} (${p.year})${p.url ? ` ${p.url}` : ""}`;
+
+/** "Siemens Healthineers: Working student (Mar 2025 – today)" */
+export const companyText = (c: CompanyEntry) => `${c.company}: ${c.position} (${companyPeriod(c)})`;
+
+type ListEntry = CompanyEntry | ResearchGroupEntry | Publication;
+function entryText(entry: ListEntry): string {
+  if ("group" in entry) return researchGroupText(entry);
+  if ("title" in entry) return publicationText(entry);
+  return companyText(entry);
 }
 
 export function answerText(v: Answer): string {
   if (v === undefined || v === null || v === "") return "–";
   if (typeof v === "boolean") return v ? "Yes" : "No";
   if (v === NO_COMPANY) return "No company yet";
-  if (Array.isArray(v)) {
-    if (!v.length) return "–";
-    if (typeof v[0] === "object") {
-      // Research groups: [{group, role, from, to}]; publications: [{title, year, url}]; company affiliations: [{company, position, from, to}]
-      if ("group" in v[0]) return (v as ResearchGroupEntry[]).map(researchGroupText).join("\n");
-      if ("title" in v[0]) return (v as Publication[]).map(publicationText).join("\n");
-      return (v as CompanyEntry[]).map(e => `${e.company}: ${e.position} (${companyPeriod(e)})`).join("\n");
-    }
-    return (v as string[]).join(", ");
-  }
-  return String(v);
+  if (!Array.isArray(v)) return String(v);
+  if (!v.length) return "–";
+  if (typeof v[0] !== "object") return v.join(", ");
+  return (v as ListEntry[]).map(entryText).join("\n");
 }
 
-/** "Title (2024) https://doi.org/…" */
-export const publicationText = (p: Publication) => `${p.title} (${p.year})${p.url ? ` ${p.url}` : ""}`;
+// ── Files ────────────────────────────────────────────────────────────────
 
-// Opens via a short-lived signed URL from Supabase storage (private bucket).
+/** Opens the file with a short-lived link (the storage is private) */
 export function openFile(f: FileRef) {
   act(() => openStored(f));
 }
@@ -47,10 +56,14 @@ export function FileCard({ file, label, sub }: { file: FileRef; label?: string; 
         <span class="muted small">{Math.round(file.size / 1024)} KB{sub ? ` · ${sub}` : ""}</span>
       </div>
       <button class="btn btn--secondary btn--sm" onClick={() => openFile(file)}>Open</button>
-      <button class="icon-btn" aria-label={`Download ${file.fileName}`} onClick={() => openFile(file)}><IconDownload /></button>
+      <button class="icon-btn" aria-label={`Download ${file.fileName}`} onClick={() => openFile(file)}>
+        <IconDownload />
+      </button>
     </div>
   );
 }
+
+// ── Questions and answers ────────────────────────────────────────────────
 
 export function Answers({ app, sub }: { app: Application; sub: Submission }) {
   return <FieldAnswers fields={app.fields} answers={sub.answers} at={sub.submittedAt} />;
@@ -60,22 +73,21 @@ export function Answers({ app, sub }: { app: Application; sub: Submission }) {
 export function FieldAnswers({ fields, answers, at }: { fields: Field[]; answers: Record<string, Answer>; at: string }) {
   return (
     <dl class="qa">
-      {fields.map(f => {
-        const v = answers[f.id];
-        return (
-          <div>
-            <dt>{f.label}</dt>
-            <dd>
-              {isFile(v)
-                ? <FileCard file={v} sub={`uploaded ${fmtDate(at)}`} />
-                : (f.kind === "url" || f.kind === "linkedin") && webUrl(String(v)) ? <a href={webUrl(String(v))} target="_blank" rel="noopener noreferrer">{String(v)}</a>
-                : f.kind === "email" && v ? <a href={`mailto:${v}`}>{String(v)}</a>
-                : f.kind === "phone" && typeof v === "string" ? formatPhone(v)
-                : answerText(v)}
-            </dd>
-          </div>
-        );
-      })}
+      {fields.map(f => (
+        <div>
+          <dt>{f.label}</dt>
+          <dd><AnswerValue field={f} value={answers[f.id]} at={at} /></dd>
+        </div>
+      ))}
     </dl>
   );
+}
+
+function AnswerValue({ field, value, at }: { field: Field; value: Answer; at: string }) {
+  if (isFile(value)) return <FileCard file={value} sub={`uploaded ${fmtDate(at)}`} />;
+  const link = field.kind === "url" || field.kind === "linkedin" ? webUrl(String(value)) : undefined;
+  if (link) return <a href={link} target="_blank" rel="noopener noreferrer">{String(value)}</a>;
+  if (field.kind === "email" && value) return <a href={`mailto:${value}`}>{String(value)}</a>;
+  if (field.kind === "phone" && typeof value === "string") return <>{formatPhone(value)}</>;
+  return <>{answerText(value)}</>;
 }

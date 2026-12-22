@@ -1,6 +1,7 @@
 # OneAIM Website
 
-Website and internal tools of OneAIM. Four parts, one repository, one shared Supabase backend.
+Website and internal tools of OneAIM. Four parts, one repository, one Supabase backend
+(separate projects for test and live).
 
 | Part | Live address | Test address | Code |
 |---|---|---|---|
@@ -9,8 +10,8 @@ Website and internal tools of OneAIM. Four parts, one repository, one shared Sup
 | Applications | `apply.one-aim.org` | `…lambent…/apply` | `portal/` (pages at `/apply`) |
 | Members network | `network.one-aim.org` | `…lambent…/network` | `portal/` (pages at `/network`) |
 
-Until launch, only the main website is live; the other parts run on the test addresses.
-Launch steps: [`docs/launch-checklist.md`](docs/launch-checklist.md).
+All four are live since 21 Dec 2026. What is still open after the launch:
+[`docs/launch-checklist.md`](docs/launch-checklist.md).
 
 ## Sites
 
@@ -26,18 +27,19 @@ Launch steps: [`docs/launch-checklist.md`](docs/launch-checklist.md).
 | Address | Netlify project | Base directory | Status |
 |---|---|---|---|
 | https://one-aim.org | existing one-aim.org project | *(root)* | Live |
-| https://team.one-aim.org | new, created at launch | `portal` | Planned |
-| https://apply.one-aim.org | new, created at launch | `deploy/apply` | Planned (forwards to the team site's `/apply`) |
-| https://network.one-aim.org | new, created at launch | `deploy/network` | Planned (forwards to the team site's `/network`) |
+| https://team.one-aim.org | `oneaim-team` | `portal` | Live |
+| https://apply.one-aim.org | `oneaim-apply` | `deploy/apply` | Live (forwards to the team site's `/apply`) |
+| https://network.one-aim.org | `oneaim-network` | `deploy/network` | Live (forwards to the team site's `/network`) |
 
-Test and production use the **same Supabase project**: data entered on a test site is real data.
+Test and live have **separate Supabase projects**: what you enter on a test site never reaches the live one.
 
 **Dashboards**
 
 | Service | Where |
 |---|---|
 | Netlify | app.netlify.com (projects above) |
-| Supabase | supabase.com/dashboard/project/wenkvkkfmclhycyxnxxu |
+| Supabase, live | supabase.com/dashboard/project/oxjoaytwkjemhoajscov |
+| Supabase, test | supabase.com/dashboard/project/wenkvkkfmclhycyxnxxu |
 | Cloudflare R2 | dash.cloudflare.com → R2 → buckets `oneaim-files` (private: CVs, receipts) and `oneaim-public` (website images) |
 | Brevo | app.brevo.com |
 | Enable Banking | enablebanking.com → control panel |
@@ -60,7 +62,7 @@ docs/                Deployment, Supabase setup, launch checklist, portal spec
 | Service | Used for | Settings / keys |
 |---|---|---|
 | **Netlify** | Hosting and builds of all sites | Environment variables per site, see `docs/deployment.md` |
-| **Supabase** (EU, Ireland) | Database, logins, access rules, scheduled jobs, edge functions | Project `wenkvkkfmclhycyxnxxu`; keys as Edge Function secrets |
+| **Supabase** (EU) | Database, logins, access rules, scheduled jobs, edge functions | Live project `oxjoaytwkjemhoajscov` (Frankfurt), test project `wenkvkkfmclhycyxnxxu` (Ireland); keys as Edge Function secrets |
 | **Cloudflare R2** (EU) | Files: CVs, receipts, website images | Secrets `R2_*` |
 | **Brevo** | Sending emails | Secret `BREVO_API_KEY`; sender and test mode in team area → Settings → Emails |
 | **Strato** | Domain/DNS, mailbox (incoming emails via IMAP) | Secrets `IMAP_USER`, `IMAP_PASSWORD` |
@@ -80,6 +82,7 @@ The `PUBLIC_*` variables in Netlify are public values (addresses, on/off switche
 | `files` | Upload/download links for R2 |
 | `bank` | Bank connection and sync (Enable Banking) |
 | `bug-report` | Bug report button → GitHub issue (team area) |
+| `unsubscribe` | One-click unsubscribe for group emails and city updates |
 
 ## How the main website gets application rounds
 
@@ -95,14 +98,18 @@ cd portal && npm install && npm run dev           # portal, localhost:4400
 ```
 
 Both need a `.env` with `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY`
-(public values, see `portal/.env.example`). Local development uses the real database.
+(public values, see `portal/.env.example`). Local development uses the project in your
+`.env`, normally the test project.
 
 - Work on your own branch (e.g. `branchYourName`), never directly on `main`.
 - `branchLucas` builds the test sites; `main` builds the live sites.
 - Each Netlify site only rebuilds when its own folder changed.
 - Database changes: add a file to `supabase/migrations/`, then `supabase db push`.
-  They go live immediately for all sites, test and live.
 - Edge functions: `supabase functions deploy <name> --use-api`.
+- Both take effect immediately, so run them for the test project first and for the live
+  project once they are tested. This folder is linked to the test project. For the live one
+  there is a second folder on the maintainer's computer, `~/Projects/oneaim-live-db`
+  (others link a folder of their own to it).
 
 News, publications, events, partners, the team list and application rounds are read
 live from the database; no rebuild is needed when they change (see `CONTENT-GUIDE.md`).

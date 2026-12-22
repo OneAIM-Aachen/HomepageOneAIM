@@ -1,56 +1,30 @@
 ---
 // src/pages/news/index.astro
 //
-// News overview – implementation of draft 6A from the Claude design project
-// ("What is OneAIM Options.dc.html", section 6A).
-//
-// Structure:
-//   1. Header + filter bar (all / cities / programs)
-//   2. Feature: the latest post, large with photo
-//   3. Grid: the next three posts
-//   4. "Older news": all remaining posts as a compact row list
+// News overview:
+//   1. The latest post, large with its photo
+//   2. Cards with the next three posts
+//   3. "Older news": all other posts as a list, with a year filter
 //
 // Posts are written in the team area (Website → News).
 
+import NewsChips from "../../components/NewsChips.astro";
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import { getSortedNews, getNewsYears, NEWS_FALLBACK_IMAGE } from "../../data/newsData";
 import { liveContent } from "../../data/liveContent";
-import { locationItems } from "../../components/navigation/navData";
-import { programs } from "../../data/programs";
+import { resized, srcSet } from "../../data/media";
+import { getNewsYears, getSortedNews, newsDateLabel, NEWS_FALLBACK_IMAGE } from "../../data/newsData";
 
 // Created when opened, with the content from the team area (see data/liveContent.ts)
 export const prerender = false;
 await liveContent(Astro);
 
-const news = getSortedNews();
-const [featured, ...rest] = news;
+const [featured, ...rest] = getSortedNews();
 const recent  = rest.slice(0, 3);
 const archive = rest.slice(3);
 const years   = getNewsYears();
 
-// Only for labeling the city chips on the cards. The cities come from
-// navData.locationItems so that a chapter is named the same everywhere.
-const cityFilters = locationItems.map(item => ({
-  slug:  item.href.replace(/^\//, ""),
-  label: item.label,
-}));
-
-// Only used for labeling the program chips on the cards anymore –
-// the filter bar deliberately no longer contains programs.
-const programFilters = programs.map(p => ({ slug: p.slug, label: p.name }));
-
-// Display names for the chips on the cards
-const cityLabel = new Map(cityFilters.map(c => [c.slug, c.label]));
-const programLabel = new Map(programFilters.map(p => [p.slug, p.label]));
-
-// English date formats – the page is entirely in English.
-const dateFmt = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric", month: "long", year: "numeric",
-});
-const dateShort = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric", month: "short", year: "numeric",
-});
-
+/** "1 Sept 2026", for the list of older news */
+const shortDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 ---
 
 <BaseLayout
@@ -60,62 +34,63 @@ const dateShort = new Intl.DateTimeFormat("en-GB", {
   <section class="news">
     <div class="container news__panel">
 
-      <!-- ① Header + filters -->
       <header class="news__head">
         <p class="news__overline">Stay up to date</p>
         <h1 class="news__title">News</h1>
       </header>
 
-      <!-- ② Feature -->
+      <!-- Latest post -->
       {featured && (
         <a class:list={["news__featured", { "news__featured--logo": !featured.image }]} href={`/news/${featured.id}`}>
           {featured.image ? (
-            <img class="news__featured-bg" src={featured.image}
-                 alt={featured.imageAlt ?? ""} loading="eager" decoding="async" />
+            <img
+              class="news__featured-bg"
+              loading="eager"
+              fetchpriority="high"
+              decoding="async"
+              srcset={srcSet(featured.image, [640, 960, 1200])}
+              sizes="(max-width: 560px) 482px, (max-width: 1280px) 92vw, 1184px"
+              src={resized(featured.image, 1200)}
+              alt={featured.imageAlt ?? ""}
+            />
           ) : (
             /* No photo: the white OneAIM logo on the brand gradient, above the text */
             <img class="news__featured-bg" src="/logo-white.png" alt="" loading="eager" decoding="async" />
           )}
           <span class="news__featured-scrim" aria-hidden="true"></span>
           <span class="news__featured-body">
-            <span class="news__chips">
-              {featured.cities?.map(c => (
-                <span class="news__tag news__tag--glass">{cityLabel.get(c) ?? c}</span>
-              ))}
-              {featured.programs?.map(p => (
-                <span class="news__tag news__tag--glass">{programLabel.get(p) ?? p}</span>
-              ))}
-            </span>
+            <NewsChips item={featured} glass />
             <span class="news__featured-title">{featured.title}</span>
             <span class="news__featured-excerpt">{featured.excerpt}</span>
-            <span class="news__featured-date">{dateFmt.format(new Date(featured.date))}</span>
+            <span class="news__featured-date">{newsDateLabel(featured)}</span>
           </span>
         </a>
       )}
 
-      <!-- ③ Grid of the next three -->
+      <!-- The next three -->
       {recent.length > 0 && (
         <ul class="news__grid">
           {recent.map(item => (
             <li>
               <a class="news__card" href={`/news/${item.id}`}>
                 <span class="news__card-media">
-                  {item.image
-                    ? <img src={item.image} alt={item.imageAlt ?? ""} loading="lazy" decoding="async" />
-                    : <img class="news__card-logo" src={NEWS_FALLBACK_IMAGE} alt="" loading="lazy" decoding="async" />}
+                  {item.image ? (
+                    <img
+                      loading="lazy"
+                      decoding="async"
+                      srcset={srcSet(item.image, [400, 760])}
+                      sizes="380px"
+                      src={resized(item.image, 760)}
+                      alt={item.imageAlt ?? ""}
+                    />
+                  ) : (
+                    <img class="news__card-logo" src={NEWS_FALLBACK_IMAGE} alt="" loading="lazy" decoding="async" />
+                  )}
                 </span>
                 <span class="news__card-body">
-                  <span class="news__chips">
-                    {item.cities?.map(c => (
-                      <span class="news__tag news__tag--city">{cityLabel.get(c) ?? c}</span>
-                    ))}
-                    {item.programs?.map(p => (
-                      <span class="news__tag news__tag--program">{programLabel.get(p) ?? p}</span>
-                    ))}
-                    {item.tags?.map(t => <span class="news__tag news__tag--other">{t}</span>)}
-                  </span>
+                  <NewsChips item={item} showTags />
                   <span class="news__card-title">{item.title}</span>
-                  <span class="news__card-date">{dateFmt.format(new Date(item.date))}</span>
+                  <span class="news__card-date">{newsDateLabel(item)}</span>
                 </span>
               </a>
             </li>
@@ -123,7 +98,7 @@ const dateShort = new Intl.DateTimeFormat("en-GB", {
         </ul>
       )}
 
-      <!-- ④ Archive -->
+      <!-- Older news -->
       {archive.length > 0 && (
         <section class="news__archive" aria-labelledby="archive-heading">
           <div class="news__archive-head">
@@ -143,16 +118,9 @@ const dateShort = new Intl.DateTimeFormat("en-GB", {
             {archive.map(item => (
               <li data-year={item.date.slice(0, 4)}>
                 <a class="news__row" href={`/news/${item.id}`}>
-                  <span class="news__row-date">{dateShort.format(new Date(item.date))}</span>
+                  <span class="news__row-date">{shortDate.format(new Date(item.date))}</span>
                   <span class="news__row-title">{item.title}</span>
-                  <span class="news__chips">
-                    {item.cities?.map(c => (
-                      <span class="news__tag news__tag--city">{cityLabel.get(c) ?? c}</span>
-                    ))}
-                    {item.programs?.map(p => (
-                      <span class="news__tag news__tag--program">{programLabel.get(p) ?? p}</span>
-                    ))}
-                  </span>
+                  <NewsChips item={item} />
                 </a>
               </li>
             ))}
@@ -165,27 +133,20 @@ const dateShort = new Intl.DateTimeFormat("en-GB", {
   </section>
 
   <script is:inline>
+    // Year filter of the "Older news" list. The large post and the cards always stay.
     (function () {
-      // The only filter on this page: the year, and it only affects the
-      // "Older news" list. The feature and the card grid always remain
-      // visible.
       var year  = document.getElementById("news-year");
       var empty = document.getElementById("news-empty");
+      var rows  = document.querySelectorAll("[data-year]");
       if (!year) return;
 
-      var rows = [].slice.call(document.querySelectorAll("[data-year]"));
-
       year.addEventListener("change", function () {
-        var selected = year.value;
         var shown = 0;
-
         rows.forEach(function (row) {
-          var show = selected === "all" || row.getAttribute("data-year") === selected;
-          row.hidden = !show;
-          if (show) shown++;
+          row.hidden = year.value !== "all" && row.dataset.year !== year.value;
+          if (!row.hidden) shown++;
         });
-
-        if (empty) empty.hidden = shown !== 0;
+        empty.hidden = shown > 0;
       });
     })();
   </script>
@@ -224,7 +185,7 @@ const dateShort = new Intl.DateTimeFormat("en-GB", {
     letter-spacing: -0.01em;
   }
 
-  /* ── Feature ──────────────────────────────────────────────── */
+  /* ── Latest post ──────────────────────────────────────────── */
   .news__featured {
     position:        relative;
     display:         block;
@@ -300,31 +261,7 @@ const dateShort = new Intl.DateTimeFormat("en-GB", {
     color:       rgba(255, 255, 255, 0.7);
   }
 
-  /* ── Chips on cards ───────────────────────────────────────── */
-  .news__chips { display: flex; flex-wrap: wrap; gap: 6px; }
-
-  .news__tag {
-    white-space:   nowrap;
-    font-size:     11px;
-    font-weight:   var(--fw-bold);
-    border-radius: var(--radius-pill);
-    padding:       4px 10px;
-  }
-
-  .news__tag--glass {
-    font-size:            12px;
-    color:                var(--color-text-on-dark);
-    background:           rgba(255, 255, 255, 0.18);
-    backdrop-filter:      blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    padding:              5px 12px;
-  }
-
-  .news__tag--city    { color: var(--color-brand-blue);      background: #E5EDFF; }
-  .news__tag--program { color: var(--color-accent-purple);   background: #F1E5FE; }
-  .news__tag--other   { color: var(--color-brand-blue-dark); background: var(--color-brand-blue-light); }
-
-  /* ── Grid ─────────────────────────────────────────────────── */
+  /* ── Cards ────────────────────────────────────────────────── */
   .news__grid {
     display:               grid;
     grid-template-columns: repeat(3, 1fr);
@@ -381,7 +318,7 @@ const dateShort = new Intl.DateTimeFormat("en-GB", {
 
   .news__card-date { font-size: 13px; color: var(--color-text-muted); }
 
-  /* ── Archive ──────────────────────────────────────────────── */
+  /* ── Older news ───────────────────────────────────────────── */
   .news__archive-head {
     display:         flex;
     align-items:     baseline;

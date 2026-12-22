@@ -43,3 +43,6 @@ export interface BatchPartner {
 
 /** Filled by liveContent(), in the order of each city's list */
 export const batchPartners: BatchPartner[] = [];
+
+export const getBatchPartners = (city: string, term: string) =>
+  batchPartners.filter(p => p.city === city && p.term === term);

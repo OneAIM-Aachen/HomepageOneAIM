@@ -7,60 +7,109 @@
 // Above it, while rounds are open: one line per open round (city, semester,
 // deadline), like the card on the city pages.
 // Below it, while some cities are open: the reminder for the other ones.
-// `class` is the page's button style.
 
-import { cities } from "../data/cityData";
-import { getApplyLink, getCityName, getDeadlineLabel, getOpenApplications, getTermLabel, isJointRound } from "../data/applications";
-import { getProgram } from "../data/programs";
+import { cities, type CityData } from "../data/cityData";
+import {
+  getApplyLink,
+  getCityName,
+  getOpenApplications,
+  getTermLabel,
+  getUntilLabel,
+  isJointRound,
+  type Application,
+} from "../data/applications";
 
-interface Props { program: string; verb?: string; class?: string }
+interface Props {
+  program: string;
+  /** Word on the button: "Apply" or "Register" */
+  verb?: string;
+  /** Button style of the page */
+  class?: string;
+}
 const { program, verb = "Apply", class: className, ...rest } = Astro.props;
 
-const open = getOpenApplications(undefined, program);
-// Cities that run the program and have nothing open
-const closed = cities.filter(c =>
-  !open.some(a => a.city === c.slug || isJointRound(a))
-  && (program !== "aim-innovate" || c.showInnovate)
-  && (program !== "aim-code" || c.showCode !== false));
-const alert = {
-  "data-alert-cities": closed.map(c => c.slug).join(" "),
-  "data-title": getProgram(program)?.name,
-};
+function roundLine(round: Application): string {
+  const place = isJointRound(round) ? "All cities" : getCityName(round.city);
+  return `${place} · ${getTermLabel(round)} · ${getUntilLabel(round)}`;
+}
+
+function runsProgram(city: CityData): boolean {
+  if (program === "aim-innovate") return Boolean(city.showInnovate);
+  if (program === "aim-code") return city.showCode !== false;
+  return true;
+}
+
+const openRounds = getOpenApplications(undefined, program);
+const isOpenIn = (city: CityData) => openRounds.some(round => round.city === city.slug || isJointRound(round));
+const closedCities = cities.filter(city => runsProgram(city) && !isOpenIn(city));
+// "Keep me posted" (SignupDialog) offers these cities
+const closedCitySlugs = closedCities.map(city => city.slug).join(" ");
+
+const onlyRound = openRounds.length === 1 ? openRounds[0] : undefined;
+const applyLabel = onlyRound && !isJointRound(onlyRound)
+  ? `${verb} in ${getCityName(onlyRound.city)}`
+  : `${verb} now`;
 ---
 
-{open.length > 0 && (
+{openRounds.length > 0 && (
   <div class="program-apply__open">
     <p class="program-apply__status"><span aria-hidden="true"></span>Applications open</p>
     <ul>
-      {open.map(a => (
-        <li>{isJointRound(a) ? "All cities" : getCityName(a.city)} · {getTermLabel(a)} · {a.deadline ? `until ${getDeadlineLabel(a)}` : "deadline to be announced"}</li>
-      ))}
+      {openRounds.map(round => <li>{roundLine(round)}</li>)}
     </ul>
   </div>
 )}
-{open.length === 1 && <a class={className} {...rest} href={open[0].applyUrl}>{isJointRound(open[0]) ? `${verb} now` : `${verb} in ${getCityName(open[0].city)}`}</a>}
-{open.length > 1 && <a class={className} {...rest} href={getApplyLink(program)} data-open-banner>{verb} now</a>}
-{open.length === 0 && <button type="button" class={className} {...rest} {...alert}>Keep me posted</button>}
-{open.length > 0 && closed.length > 0 && (
-  <p class="program-apply__other">Other city? <button type="button" {...alert}>Keep me posted</button></p>
+{openRounds.length === 0 && (
+  <button type="button" class={className} {...rest} data-alert-cities={closedCitySlugs}>Keep me posted</button>
+)}
+{onlyRound && <a class={className} {...rest} href={onlyRound.applyUrl}>{applyLabel}</a>}
+{openRounds.length > 1 && (
+  <a class={className} {...rest} href={getApplyLink(program)} data-open-banner>{applyLabel}</a>
+)}
+{openRounds.length > 0 && closedCities.length > 0 && (
+  <p class="program-apply__other">
+    Other city? <button type="button" data-alert-cities={closedCitySlugs}>Keep me posted</button>
+  </p>
 )}
 
 <style>
   button { border: 0; cursor: pointer; font-family: inherit; }
+
   /* Open rounds: above the buttons, full width of the (wrapping) button row */
-  .program-apply__open { order: -1; flex-basis: 100%; color: #232ACF; }
+  .program-apply__open { order: -1; flex-basis: 100%; color: var(--color-brand-blue-dark); }
+
   .program-apply__status {
-    display: flex; align-items: center; gap: 8px;
-    font-size: 13px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #1fbf75;
+    display:        flex;
+    align-items:    center;
+    gap:            8px;
+    font-size:      13px;
+    font-weight:    800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color:          #1fbf75;
   }
+
+  /* Green dot */
   .program-apply__status span {
-    width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
-    background: #1fbf75; box-shadow: 0 0 0 4px rgba(31, 191, 117, 0.2);
+    width:         10px;
+    height:        10px;
+    border-radius: 50%;
+    flex-shrink:   0;
+    background:    #1fbf75;
+    box-shadow:    0 0 0 4px rgba(31, 191, 117, 0.2);
   }
-  .program-apply__open ul { list-style: none; margin: 6px 0 0; padding: 0; font-size: 15px; font-weight: 700; }
-  .program-apply__other { order: 1; flex-basis: 100%; font-size: 14px; color: #232ACF; }
+
+  .program-apply__open ul { margin-top: 6px; font-size: 15px; font-weight: 700; }
+
+  .program-apply__other { order: 1; flex-basis: 100%; font-size: 14px; color: var(--color-brand-blue-dark); }
+
   .program-apply__other button {
-    padding: 4px 0; background: none; color: inherit; font-size: inherit; font-weight: 700;
-    text-decoration: underline; text-underline-offset: 3px;
+    padding:               4px 0;
+    background:            none;
+    color:                 inherit;
+    font-size:             inherit;
+    font-weight:           700;
+    text-decoration:       underline;
+    text-underline-offset: 3px;
   }
 </style>

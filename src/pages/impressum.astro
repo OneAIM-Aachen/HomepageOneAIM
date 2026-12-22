@@ -1,7 +1,7 @@
 ---
 // src/pages/impressum.astro
-// Legal notice with the details of both associations (OneAIM e.V. München
-// and OneAIM Aachen e.V.). Image credits at the end.
+// Legal notice with the details of each location (one section per city).
+// Image credits at the end.
 
 import LegalLayout from "../layouts/LegalLayout.astro";
 import { liveContent } from "../data/liveContent";
@@ -13,8 +13,8 @@ await liveContent(Astro);
 
 <LegalLayout title="Impressum" description="Impressum von OneAIM e.V. und OneAIM Aachen e.V.">
 
-  <!-- Location switcher: shows only one association's details at a time.
-       Without JavaScript both locations remain visible. -->
+  <!-- Location switcher: shows one location at a time.
+       Without JavaScript all of them are visible. -->
   <div class="impressum-switch" data-impressum-switch hidden>
     <button type="button" class="impressum-switch__btn is-active" data-city-btn="muenchen" aria-pressed="true">München</button>
     <button type="button" class="impressum-switch__btn" data-city-btn="aachen" aria-pressed="false">Aachen</button>
@@ -105,7 +105,7 @@ await liveContent(Astro);
     <p>Max Pfeiffer, Kronberger Straße 6, 60323 Frankfurt am Main</p>
   </section>
 
-  {/* Before launch: add the postal address (here and under "Verantwortlich").
+  {/* Still missing: the postal address (here and under "Verantwortlich").
       Once registered: "OneAIM Heidelberg e.V.", register court and number. */}
   <section data-city-section="heidelberg">
     <h2>Standort Heidelberg</h2>
@@ -216,7 +216,7 @@ await liveContent(Astro);
 </style>
 
 <script>
-  // Location switcher: the buttons hide the other association's section.
+  // Location switcher: shows the section of one location and hides the others.
   // /impressum#aachen preselects Aachen directly.
   const switcher = document.querySelector<HTMLElement>("[data-impressum-switch]");
   const buttons  = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-city-btn]"));

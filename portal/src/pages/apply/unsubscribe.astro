@@ -1,5 +1,8 @@
 ---
 import Base from "../../layouts/Base.astro";
-import { UnsubscribePage } from "../../components/apply/ApplyPages";
+import { FirstScreen } from "../../components/apply/ApplyFrame";
+import { UnsubscribePage } from "../../components/apply/EmailLinkPages";
 ---
-<Base title="Unsubscribe · OneAIM"><UnsubscribePage client:only="preact" /></Base>
+<Base title="Unsubscribe · OneAIM">
+  <UnsubscribePage client:only="preact"><FirstScreen slot="fallback" /></UnsubscribePage>
+</Base>

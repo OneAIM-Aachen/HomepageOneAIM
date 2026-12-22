@@ -1,0 +1,83 @@
+---
+// src/components/FaqList.astro
+//
+// Questions that open their answer on a click (AIM Connect and AIM Innovate).
+// The page brings its own section and heading around it.
+
+interface Props {
+  /** q: question, a: answer. Shown in this order. */
+  faqs: { q: string; a: string }[];
+}
+
+const { faqs } = Astro.props;
+---
+
+<div class="faq-list">
+  {faqs.map(faq => (
+    <details class="faq-list__item">
+      <summary>
+        <span>{faq.q}</span>
+        <span class="faq-list__arrow" aria-hidden="true">↓</span>
+      </summary>
+      <p>{faq.a}</p>
+    </details>
+  ))}
+</div>
+
+<style>
+  .faq-list { display: flex; flex-direction: column; }
+
+  .faq-list__item { border-top: 1px solid var(--color-border-subtle); }
+
+  .faq-list__item:last-child { border-bottom: 1px solid var(--color-border-subtle); }
+
+  .faq-list__item summary {
+    display:         flex;
+    justify-content: space-between;
+    align-items:     center;
+    gap:             var(--space-6);
+    padding:         18px 4px;
+    cursor:          pointer;
+    list-style:      none;
+    font-family:     var(--font-display);
+    font-size:       16px;
+    font-weight:     800;
+    color:           var(--color-text-heading);
+    transition:      color var(--transition-fast);
+  }
+
+  /* Safari: hide the browser's own triangle */
+  .faq-list__item summary::-webkit-details-marker { display: none; }
+
+  .faq-list__item summary:hover { color: var(--color-brand-blue); }
+
+  .faq-list__arrow {
+    width:           28px;
+    height:          28px;
+    border-radius:   50%;
+    background:      #EEF1F7;
+    color:           var(--color-brand-blue);
+    display:         flex;
+    align-items:     center;
+    justify-content: center;
+    font-size:       14px;
+    font-weight:     800;
+    flex-shrink:     0;
+    transition:      background var(--transition-fast), color var(--transition-fast),
+                     transform var(--transition-fast);
+  }
+
+  .faq-list__item[open] .faq-list__arrow {
+    background: var(--color-brand-blue);
+    color:      #fff;
+    transform:  rotate(180deg);
+  }
+
+  .faq-list__item > p {
+    font-size:   15px;
+    line-height: 1.7;
+    color:       var(--color-text-body);
+    max-width:   860px;
+    padding:     0 4px 20px;
+  }
+</style>

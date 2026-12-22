@@ -1,7 +1,8 @@
 # Deployment: main website, team area, applications, network site
 
-The website consists of four parts. Each has its own address; Supabase (database,
-logins, server functions) is shared.
+The website consists of four parts. Each has its own address; they share one Supabase
+project (database, logins, server functions): `oxjoaytwkjemhoajscov` on the live addresses,
+`wenkvkkfmclhycyxnxxu` on the test addresses.
 
 | Part | Live address | Test address (Netlify) | Built from |
 |---|---|---|---|
@@ -39,9 +40,8 @@ Additionally:
   Together with `PUBLIC_APPLY_URL` the home, city and program pages show the rounds
   published in the team area. These pages are created when opened and kept by
   Netlify for 5 minutes, so publishing or a round opening/closing shows up without
-  a new build. A round in the team area replaces an entry in `src/data/applications.ts`
-  for the same city, program and semester. With several open rounds in a city, the
-  city page header shows a short list (one line and button per round).
+  a new build. With several open rounds in a city, the city page header shows a short
+  list (one line and button per round).
 - Main website test copy: `PUBLIC_NOINDEX = true` (keeps it out of search engines).
 - Apply / network sites: `PORTAL_URL` = address of the portal site.
 
@@ -67,7 +67,7 @@ team invitations / password / yearly check `team_url`, network welcome `network_
    (applicants upload CVs from the apply address).
 6. **Supabase** `email_settings`: `team_url`, `apply_url`, `network_url` = test addresses.
 
-## Going live
+## Going live (done on 21 Dec 2026, see `launch-checklist.md`)
 
 1. Merge `branchLucas` into `main` (portal and forwarding sites then build from `main`).
 2. Portal site for `main` with the domain `team.one-aim.org`; apply and network

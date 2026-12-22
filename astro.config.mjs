@@ -10,4 +10,6 @@ import netlify from '@astrojs/netlify';
 export default defineConfig({
   site: "https://one-aim.org",
   adapter: netlify(),
+  // Styles travel inside the page: no extra round trip before the first text shows
+  build: { inlineStylesheets: "always" },
 });

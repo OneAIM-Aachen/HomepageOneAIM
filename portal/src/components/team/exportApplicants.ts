@@ -5,6 +5,7 @@
 //     when the answer isn't stored with the submission (e.g. example data).
 import type { Answer, Application, FieldKind, Person, Submission } from "../../lib/types";
 import { answerText, isFile } from "./Answers";
+import { downloadFile, toCsv } from "../../lib/download";
 import { applicantCity, fmtDate, STATUS_LABEL } from "../../lib/fields";
 
 type Row = { sub: Submission; person: Person };
@@ -21,16 +22,12 @@ function phoneOf(app: Application, { sub, person }: Row): string {
   return typeof v === "string" ? v : "";
 }
 
-function download(content: string, fileName: string, type: string) {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([content], { type }));
-  a.download = fileName;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+/** File name without ending: "oneaim-aim-connect-munich-ws-26-27" */
+function fileBase(app: Application): string {
+  const { program, location, semester } = app.tags;
+  const name = `oneaim-${program}-${location}-${semester}`.toLowerCase();
+  return name.replace(/[^a-z0-9]+/g, "-").replace(/-+$/, "");
 }
-
-const fileBase = (app: Application) =>
-  `oneaim-${[app.tags.program, app.tags.location, app.tags.semester].join("-")}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/-+$/, "");
 
 // vCard text values: escape backslash, comma, semicolon and line breaks
 const vc = (s: string) => s.replace(/\\/g, "\\\\").replace(/[,;]/g, m => `\\${m}`).replace(/\r?\n/g, "\\n");
@@ -47,7 +44,7 @@ export function exportContacts(app: Application, rows: Row[]) {
       "END:VCARD",
     ].join("\r\n");
   });
-  download(cards.join("\r\n") + "\r\n", `${fileBase(app)}-contacts.vcf`, "text/vcard");
+  downloadFile(`${fileBase(app)}-contacts.vcf`, cards.join("\r\n") + "\r\n", "text/vcard");
 }
 
 /** The person's profile value for a profile question */
@@ -92,14 +89,16 @@ export function exportCsv(app: Application, rows: Row[]) {
     const a = id ? r.sub.answers[id] : undefined;
     return cell(cell(a) ? a : profileValue(kind, r.person));
   };
-  const head = ["First name", "Last name", "Email", "Phone", "Status", "Submitted", ...fixed.map(c => c.field?.label ?? c.label), ...others.map(f => f.label)];
+  const head = [
+    "First name", "Last name", "Email", "Phone", "Status", "Submitted",
+    ...fixed.map(c => c.field?.label ?? c.label),
+    ...others.map(f => f.label),
+  ];
   const lines = rows.map(r => [
     r.person.firstName || r.person.name, r.person.lastName, r.person.email, phoneOf(app, r),
     STATUS_LABEL[r.sub.status], fmtDate(r.sub.submittedAt),
     ...fixed.map(c => value(r, c.kind, c.field?.id)),
     ...others.map(f => value(r, f.kind, f.id)),
   ]);
-  const csv = [head, ...lines].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\r\n");
-  // BOM, so Excel shows umlauts correctly
-  download("\uFEFF" + csv, `${fileBase(app)}.csv`, "text/csv;charset=utf-8");
+  downloadFile(`${fileBase(app)}.csv`, toCsv([head, ...lines]), "text/csv;charset=utf-8");
 }

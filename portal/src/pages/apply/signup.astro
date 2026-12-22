@@ -1,5 +1,8 @@
 ---
 import Base from "../../layouts/Base.astro";
-import { SignupPage } from "../../components/apply/ApplyPages";
+import { FirstScreen } from "../../components/apply/ApplyFrame";
+import { SignupPage } from "../../components/apply/EmailLinkPages";
 ---
-<Base title="Your sign-up · OneAIM"><SignupPage client:only="preact" /></Base>
+<Base title="Your sign-up · OneAIM">
+  <SignupPage client:only="preact"><FirstScreen slot="fallback" /></SignupPage>
+</Base>

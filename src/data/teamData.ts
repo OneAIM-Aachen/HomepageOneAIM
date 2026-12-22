@@ -22,6 +22,12 @@ export const teamMembers: TeamMember[] = [];
 export const isPresident = (m: TeamMember) => !m.alumni && (m.role === "president" || m.role === "co_president");
 const isFounder = (m: TeamMember) => /founder/i.test(m.position ?? "");
 
+/** Shown instead of a photo: "Jane Doe" → "JD" */
+export function initials(name: string): string {
+  const firstLetters = name.split(/\s+/).map(part => part[0] ?? "");
+  return firstLetters.join("").slice(0, 2).toUpperCase();
+}
+
 /** Line below the name: "President | Board", "Team Lead | Marketing", "Marketing", "Alumni" */
 export function roleLine(m: TeamMember): string {
   if (m.position) return m.position;
@@ -33,8 +39,14 @@ export function roleLine(m: TeamMember): string {
 }
 
 /** presidents → founders → team leads → everyone else → alumni (always last, founders included) */
-const rank = (m: TeamMember): number =>
-  m.alumni ? 5 : isPresident(m) ? (m.role === "president" ? 0 : 1) : isFounder(m) ? 2 : m.role === "lead" ? 3 : 4;
+function rank(m: TeamMember): number {
+  if (m.alumni) return 5;
+  if (m.role === "president") return 0;
+  if (m.role === "co_president") return 1;
+  if (isFounder(m)) return 2;
+  if (m.role === "lead") return 3;
+  return 4;
+}
 
 /** Everyone shown on the website, in display order. */
 export function getVisibleMembers(): TeamMember[] {

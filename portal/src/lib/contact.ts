@@ -4,9 +4,10 @@
 //   via Cloudflare's public DNS; the address itself is never sent anywhere).
 // • Phone: country prefix + number, checked with Google's phone number rules
 //   (libphonenumber); stored in international form, e.g. "+49 176 12345678".
-import { getCountries, getCountryCallingCode, parsePhoneNumberFromString, validatePhoneNumberLength, type CountryCode } from "libphonenumber-js/max";
-
-export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+import {
+  getCountries, getCountryCallingCode, parsePhoneNumberFromString, validatePhoneNumberLength, type CountryCode,
+} from "libphonenumber-js/max";
+import { EMAIL_RE } from "./fields";
 
 const COMMON_DOMAINS = [
   "gmail.com", "googlemail.com", "gmx.de", "gmx.net", "gmx.at", "gmx.ch", "web.de", "t-online.de", "freenet.de",
@@ -15,12 +16,17 @@ const COMMON_DOMAINS = [
   "rwth-aachen.de", "tum.de", "campus.lmu.de", "lmu.de", "stud.uni-frankfurt.de", "uni-frankfurt.de",
 ];
 
+/** How many letters differ (added, left out, changed or two swapped) */
 function distance(a: string, b: string): number {
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)] as number[]);
   for (let j = 1; j <= b.length; j++) d[0]![j] = j;
-  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
-    d[i]![j] = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
-    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i]![j] = Math.min(d[i]![j]!, d[i - 2]![j - 2]! + 1);
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const changed = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i]![j] = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + changed);
+      const swapped = i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1];
+      if (swapped) d[i]![j] = Math.min(d[i]![j]!, d[i - 2]![j - 2]! + 1);
+    }
   }
   return d[a.length]![b.length]!;
 }
@@ -34,7 +40,10 @@ export function emailSuggestion(email: string): string | undefined {
   let best: string | undefined, bestD = 3;
   for (const c of COMMON_DOMAINS) {
     const dd = distance(domain, c);
-    if (dd > 0 && dd < bestD && dd <= (c.length >= 8 ? 2 : 1)) { best = c; bestD = dd; }
+    if (dd > 0 && dd < bestD && dd <= (c.length >= 8 ? 2 : 1)) {
+      best = c;
+      bestD = dd;
+    }
   }
   return best ? `${email.slice(0, at)}@${best}` : undefined;
 }
@@ -76,22 +85,24 @@ export function checkEmailDomain(email: string): Promise<"ok" | "missing" | "no_
 export async function emailProblem(email: string): Promise<string | null> {
   const e = email.trim();
   if (!EMAIL_RE.test(e)) return "Please enter a valid email address.";
-  const r = await checkEmailDomain(e);
-  if (r === "missing") return `The domain “${e.slice(e.lastIndexOf("@") + 1)}” doesn't exist. Please check the part after the @.`;
-  if (r === "no_mail") return `“${e.slice(e.lastIndexOf("@") + 1)}” can't receive emails. Please check the address.`;
+  const domain = e.slice(e.lastIndexOf("@") + 1);
+  const result = await checkEmailDomain(e);
+  if (result === "missing") return `The domain “${domain}” doesn't exist. Please check the part after the @.`;
+  if (result === "no_mail") return `“${domain}” can't receive emails. Please check the address.`;
   return null;
 }
 
 // ── Phone ──────────────────────────────────────────────────────────────────
 
-const regionNames = typeof Intl !== "undefined" && "DisplayNames" in Intl ? new Intl.DisplayNames(["en"], { type: "region" }) : null;
+const regionNames = "DisplayNames" in Intl ? new Intl.DisplayNames(["en"], { type: "region" }) : null;
+const countryName = (c: CountryCode) => regionNames?.of(c) ?? c;
 const FIRST: CountryCode[] = ["DE", "AT", "CH", "NL", "BE", "FR", "LU", "IT", "ES", "GB", "PL", "US"];
 
 /** Country options for the prefix selection: frequent ones first, then A–Z */
 export const PHONE_COUNTRIES: { code: CountryCode; label: string }[] = (() => {
-  const label = (c: CountryCode) => `${regionNames?.of(c) ?? c} (+${getCountryCallingCode(c)})`;
-  const rest = getCountries().filter(c => !FIRST.includes(c)).map(c => ({ code: c, label: label(c) })).sort((a, b) => a.label.localeCompare(b.label));
-  return [...FIRST.map(c => ({ code: c, label: label(c) })), ...rest];
+  const option = (c: CountryCode) => ({ code: c, label: `${countryName(c)} (+${getCountryCallingCode(c)})` });
+  const rest = getCountries().filter(c => !FIRST.includes(c)).map(option);
+  return [...FIRST.map(option), ...rest.sort((a, b) => a.label.localeCompare(b.label))];
 })();
 
 /** Splits a stored number ("+49 176 …") into country and the rest; unknown formats keep their text */
@@ -129,7 +140,9 @@ export function phoneProblem(country: CountryCode, national: string): string | n
   if (len === "TOO_SHORT") return "This number looks too short. Please check it.";
   if (len === "TOO_LONG") return "This number looks too long. Please check it.";
   const p = parsePhoneNumberFromString(n, country);
-  if (!p || !p.isValid()) return `This doesn't look like a valid number for ${regionNames?.of(country) ?? country}. Please check the country and the number.`;
+  if (!p?.isValid()) {
+    return `This doesn't look like a valid number for ${countryName(country)}. Please check the country and the number.`;
+  }
   return null;
 }
 

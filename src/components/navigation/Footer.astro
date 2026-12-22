@@ -3,55 +3,48 @@
 
 const year = new Date().getFullYear();
 
+// Members network and team area have their own addresses; only linked where they are set up
 const networkUrl = import.meta.env.PUBLIC_NETWORK_URL?.replace(/\/$/, "");
-// Internal team area (separate address); only where it's set up
 const teamUrl = import.meta.env.PUBLIC_TEAM_URL?.replace(/\/$/, "");
 const footerLinks = [
-  { label: "Contact Us",    href: "/contact",      external: false },
-  { label: "Privacy Policy", href: "/datenschutz",  external: false },
-  { label: "Legal Notice",   href: "/impressum",    external: false },
+  { label: "Contact Us",     href: "/contact",     external: false },
+  { label: "Privacy Policy", href: "/datenschutz", external: false },
+  { label: "Legal Notice",   href: "/impressum",   external: false },
   ...(networkUrl ? [{ label: "Members network", href: `${networkUrl}/`, external: true }] : []),
   ...(teamUrl ? [{ label: "Team portal", href: `${teamUrl}/`, external: false }] : []),
 ];
 ---
 
 <footer class="site-footer">
-
-  <div class="site-footer__base">
-    <div class="container site-footer__base-inner">
-      <nav aria-label="Footer navigation">
-        <ul class="site-footer__links">
-          {footerLinks.map(link => (
-            <li>
-              <a
-                href={link.href}
-                target={link.external ? "_blank" : undefined}
-                rel={link.external ? "noopener noreferrer" : undefined}
-              >
-                {link.label}
-                {link.external && (
-                  <span class="visually-hidden"> (opens in a new tab)</span>
-                )}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      <p class="site-footer__copyright">© OneAIM {year}. All Rights Reserved.</p>
-    </div>
+  <div class="container site-footer__inner">
+    <nav aria-label="Footer navigation">
+      <ul class="site-footer__links">
+        {footerLinks.map(link => (
+          <li>
+            <a
+              href={link.href}
+              target={link.external ? "_blank" : undefined}
+              rel={link.external ? "noopener noreferrer" : undefined}
+            >
+              {link.label}
+              {link.external && <span class="visually-hidden"> (opens in a new tab)</span>}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+    <p class="site-footer__copyright">© OneAIM {year}. All Rights Reserved.</p>
   </div>
-
 </footer>
 
 <style>
-
-  .site-footer__base {
+  .site-footer {
     background:    var(--color-bg-footer);
     color:         var(--color-text-on-dark);
     padding-block: var(--space-8);
   }
 
-  .site-footer__base-inner {
+  .site-footer__inner {
     display:        flex;
     flex-direction: column;
     gap:            var(--space-4);
@@ -68,9 +61,9 @@ const footerLinks = [
     display:     inline-flex;
     align-items: center;
     min-height:  44px;
-    color:      var(--color-text-on-dark);
-    font-size:  var(--fs-small);
-    transition: color var(--transition-fast);
+    color:       var(--color-text-on-dark);
+    font-size:   var(--fs-small);
+    transition:  color var(--transition-fast);
   }
 
   .site-footer__links a:hover { color: var(--color-brand-blue); text-decoration: none; }

@@ -1,50 +1,53 @@
 ---
 // src/pages/team.astro
 //
-// Org-wide team page (draft 1a, "Org Team Page Options":
-// city filter + one large grid).
-//
+// Everyone in the team, in one large grid with filters (city, role, LinkedIn, search).
 // The members come from the team area (Team overview, "Show on one-aim.org"),
 // the cities from cityData.ts.
 //
-// Filters (city, role, search) run purely client-side: each tile
-// carries its data as data attributes, the script below hides
-// whatever does not match via `hidden`.
+// The filters work in the browser: each tile carries its data as data attributes
+// and the script below hides the ones that don't match.
 
 import BaseLayout from "../layouts/BaseLayout.astro";
-import { getVisibleMembers, isPresident, roleLine, type TeamMember } from "../data/teamData";
-import { liveContent } from "../data/liveContent";
 import { cities, cityData } from "../data/cityData";
+import { liveContent } from "../data/liveContent";
+import { resized } from "../data/media";
+import { getVisibleMembers, initials, isPresident, roleLine, type TeamMember } from "../data/teamData";
 
 // Created when opened, with the content from the team area (see data/liveContent.ts)
 export const prerender = false;
 await liveContent(Astro);
 
+/** Which of the role filters a member belongs to */
+function roleOf(m: TeamMember): string {
+  if (m.alumni) return "alumni";
+  if (isPresident(m)) return "president";
+  if (m.role === "lead") return "lead";
+  return "member";
+}
+
 const members = getVisibleMembers();
-const hasAlumni = members.some(m => m.alumni);
+const hasMembers = members.length > 0;
 
-// Role slug for the role filter.
-const roleOf = (m: TeamMember): string =>
-  m.alumni ? "alumni" : isPresident(m) ? "president" : m.role === "lead" ? "lead" : "member";
+const cityFilters = [
+  { slug: "all", label: "All cities" },
+  ...cities.map(c => ({ slug: c.slug as string, label: c.displayName })),
+];
+const roleFilters = [
+  { role: "all",       label: "All roles" },
+  { role: "president", label: "Presidents" },
+  { role: "lead",      label: "Team leads" },
+  { role: "member",    label: "Members" },
+  ...(members.some(m => m.alumni) ? [{ role: "alumni", label: "Alumni" }] : []),
+];
 
-// Initials as a photo substitute, e.g. "Lucas Gildehaus" → "LG".
-const initials = (name: string): string =>
-  name.split(/\s+/).map(part => part[0] ?? "").join("").slice(0, 2).toUpperCase();
-
-const tiles = members.map(m => ({
-  name:      m.name,
-  position:  roleLine(m),
-  cityName:  cityData[m.city].displayName,
-  citySlug:  m.city,
-  role:      roleOf(m),
-  alumni:    m.alumni,
-  photo:     m.photo,
-  initials:  initials(m.name),
-  linkedIn:  m.linkedIn,
-  search:    `${m.name} ${roleLine(m)}${m.alumni ? " alumni" : ""}`.toLowerCase(),
-}));
-
-const hasMembers = tiles.length > 0;
+// "Full team overview" on a city page leads to /team?city=aachen: that filter is already
+// applied here, so the grid doesn't change after it was shown.
+const wantedCity = Astro.url.searchParams.get("city");
+const chosenCity = cities.some(c => c.slug === wantedCity) ? wantedCity : "all";
+const isShown = (m: TeamMember) => chosenCity === "all" || m.city === chosenCity;
+const shown = members.filter(isShown).length;
+const countLabel = shown === 1 ? "1 member" : `${shown} members`;
 ---
 
 <BaseLayout
@@ -55,34 +58,39 @@ const hasMembers = tiles.length > 0;
     <div class="container">
       <div class="team-page__panel">
 
-        <!-- Header: "Our team" on the left, counter on the right -->
+        <!-- Title on the left, counter on the right -->
         <div class="team-page__head">
           <div class="team-page__heading">
             <p class="team-page__overline">Our team</p>
             <h1 class="team-page__title">The people behind OneAIM</h1>
           </div>
           <p class="team-page__count" data-count aria-live="polite">
-            {hasMembers ? `${tiles.length} members` : "[N] members"}
+            {hasMembers ? countLabel : "[N] members"}
           </p>
         </div>
 
-        <!-- Filter row: city pills + role pills on the left, search on the right -->
-        <div class="team-page__toolbar" data-toolbar hidden>
+        <!-- Filters: cities and roles on the left, LinkedIn and search on the right -->
+        <div class="team-page__toolbar" data-toolbar hidden={!hasMembers}>
+          {/* Without JavaScript the filters can't do anything */}
+          <noscript><style is:inline>.team-page__toolbar { display: none !important; }</style></noscript>
           <div class="team-page__pill-rows">
             <div class="team-page__pills" role="group" aria-label="Filter by city">
-              <button type="button" class="team-page__pill is-active" data-city-pill="all">All cities</button>
-              {cities.map(city => (
-                <button type="button" class="team-page__pill" data-city-pill={city.slug}>{city.displayName}</button>
+              {cityFilters.map(f => (
+                <button
+                  type="button"
+                  class:list={["team-page__pill", { "is-active": f.slug === chosenCity }]}
+                  data-city-pill={f.slug}
+                >{f.label}</button>
               ))}
             </div>
             <div class="team-page__pills" role="group" aria-label="Filter by role">
-              <button type="button" class="team-page__pill team-page__pill--role is-active" data-role-pill="all">All roles</button>
-              <button type="button" class="team-page__pill team-page__pill--role" data-role-pill="president">Presidents</button>
-              <button type="button" class="team-page__pill team-page__pill--role" data-role-pill="lead">Team leads</button>
-              <button type="button" class="team-page__pill team-page__pill--role" data-role-pill="member">Members</button>
-              {hasAlumni && (
-                <button type="button" class="team-page__pill team-page__pill--role" data-role-pill="alumni">Alumni</button>
-              )}
+              {roleFilters.map(f => (
+                <button
+                  type="button"
+                  class:list={["team-page__pill", "team-page__pill--role", { "is-active": f.role === "all" }]}
+                  data-role-pill={f.role}
+                >{f.label}</button>
+              ))}
             </div>
           </div>
           <div class="team-page__toolbar-right">
@@ -105,45 +113,46 @@ const hasMembers = tiles.length > 0;
           </div>
         </div>
 
-        <!-- Grid -->
         {hasMembers ? (
-          <div class="team-page__grid" data-grid>
-            {tiles.map(t => (
+          <div class="team-page__grid">
+            {members.map(m => (
               <div
                 class="team-page__tile"
                 data-tile
-                data-city={t.citySlug}
-                data-role={t.role}
-                data-linkedin={t.linkedIn ? "1" : "0"}
-                data-search={t.search}
+                data-city={m.city}
+                data-role={roleOf(m)}
+                data-linkedin={m.linkedIn ? "1" : "0"}
+                data-search={`${m.name} ${roleLine(m)}${m.alumni ? " alumni" : ""}`.toLowerCase()}
+                hidden={!isShown(m)}
               >
-                {t.linkedIn && (
+                {m.linkedIn && (
                   <a
                     class="team-page__ln"
-                    href={t.linkedIn}
+                    href={m.linkedIn}
                     target="_blank"
                     rel="noopener noreferrer"
-                    aria-label={`${t.name} on LinkedIn (opens in new tab)`}
+                    aria-label={`${m.name} on LinkedIn (opens in new tab)`}
                   >
                     <span class="team-page__ln-badge">in</span>
                   </a>
                 )}
-                {t.photo
-                  ? <img class="team-page__photo" src={t.photo} alt={t.name} loading="lazy" decoding="async" />
-                  : <span class="team-page__photo team-page__photo--initials" aria-hidden="true">{t.initials}</span>}
+                {m.photo
+                  ? <img class="team-page__photo" loading="lazy" decoding="async" src={resized(m.photo, 288)} alt={m.name} />
+                  : <span class="team-page__photo team-page__photo--initials" aria-hidden="true">{initials(m.name)}</span>}
                 <div class="team-page__meta">
-                  <div class="team-page__name">{t.name}</div>
-                  <div class="team-page__position">{t.position}</div>
-                  <div class="team-page__city">{t.cityName}{t.alumni && " | Alumni"}</div>
+                  <div class="team-page__name">{m.name}</div>
+                  <div class="team-page__position">{roleLine(m)}</div>
+                  <div class="team-page__city">{cityData[m.city].displayName}{m.alumni && " | Alumni"}</div>
                 </div>
               </div>
             ))}
-            <p class="team-page__empty" data-empty hidden>No members match your filters.</p>
+            <p class="team-page__empty" data-empty hidden={shown > 0}>No members match your filters.</p>
           </div>
         ) : (
+          /* The database couldn't be reached */
           <div class="team-page__grid">
             {Array.from({ length: 12 }).map(() => (
-              <div class="team-page__tile team-page__tile--placeholder">
+              <div class="team-page__tile">
                 <span class="team-page__photo team-page__photo--slot" aria-hidden="true">Photo</span>
                 <div class="team-page__meta">
                   <div class="team-page__name">[Name]</div>
@@ -166,7 +175,7 @@ const hasMembers = tiles.length > 0;
     padding-block: var(--space-12) var(--space-12);
   }
 
-  /* CSS with a display value beats the hidden attribute – hence this guard. */
+  /* The display values below would otherwise win over `hidden` */
   .team-page [hidden] { display: none !important; }
 
   .team-page__panel {
@@ -209,7 +218,6 @@ const hasMembers = tiles.length > 0;
     font-weight: var(--fw-bold);
     color:       var(--color-text-body);
   }
-
 
   /* ── Filter row ───────────────────────────────────────────── */
   .team-page__toolbar {
@@ -254,7 +262,6 @@ const hasMembers = tiles.length > 0;
     flex-wrap:   wrap;
   }
 
-  /* LinkedIn toggle: shows only people with a stored profile. */
   .team-page__pill--linkedin {
     display:     inline-flex;
     align-items: center;
@@ -265,7 +272,7 @@ const hasMembers = tiles.length > 0;
     width:           20px;
     height:          20px;
     border-radius:   5px;
-    background:      #EDF2FF;
+    background:      var(--color-bg-tint);
     color:           var(--color-brand-blue);
     display:         flex;
     align-items:     center;
@@ -278,11 +285,11 @@ const hasMembers = tiles.length > 0;
     background: var(--color-bg-surface);
   }
 
-  /* Role pills: smaller, active variant light instead of full blue (1a). */
+  /* Role pills: smaller, and light blue instead of full blue when active */
   .team-page__pill--role { padding: 7px 16px; font-size: 12px; }
 
   .team-page__pill--role.is-active {
-    background:   #EDF2FF;
+    background:   var(--color-bg-tint);
     border-color: var(--color-brand-blue);
     color:        var(--color-brand-blue);
   }
@@ -338,10 +345,10 @@ const hasMembers = tiles.length > 0;
     font-size:       26px;
     font-weight:     800;
     color:           var(--color-brand-blue);
-    background:      #EDF2FF;
+    background:      var(--color-bg-tint);
   }
 
-  /* Drop area in the placeholder state (database still empty). */
+  /* Placeholder tiles while the database can't be reached */
   .team-page__photo--slot {
     display:         flex;
     align-items:     center;
@@ -375,7 +382,7 @@ const hasMembers = tiles.length > 0;
     margin-top:     3px;
   }
 
-  /* LinkedIn overlay – only present when a profile is stored. */
+  /* LinkedIn link over the whole tile, appears on hover and keyboard focus */
   .team-page__ln {
     position:        absolute;
     inset:           0;
@@ -423,72 +430,63 @@ const hasMembers = tiles.length > 0;
 </style>
 
 <script>
-  // Client-side filters: city pills, role pills and search combine
-  // (AND logic). Without JS the filter row stays hidden and the full
-  // grid remains visible – that is why the toolbar starts with `hidden`.
-  const toolbar = document.querySelector<HTMLElement>("[data-toolbar]");
-  const tiles   = Array.from(document.querySelectorAll<HTMLElement>("[data-tile]"));
+  // The filters combine: a tile has to match all of them
+  const all = <T extends HTMLElement>(selector: string) => Array.from(document.querySelectorAll<T>(selector));
+  const tiles = all("[data-tile]");
 
-  // Only activate when real entries exist (otherwise placeholder grid).
-  if (toolbar && tiles.length) {
-    toolbar.removeAttribute("hidden");
-
-    const cityPills  = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-city-pill]"));
-    const rolePills  = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-role-pill]"));
-    const searchBox  = document.querySelector<HTMLInputElement>("[data-search-input]");
-    const countLabel = document.querySelector<HTMLElement>("[data-count]");
-    const emptyNote  = document.querySelector<HTMLElement>("[data-empty]");
+  if (tiles.length) {
+    const cityPills  = all("[data-city-pill]");
+    const rolePills  = all("[data-role-pill]");
+    const linkedIn   = document.querySelector<HTMLButtonElement>("[data-linkedin-toggle]")!;
+    const searchBox  = document.querySelector<HTMLInputElement>("[data-search-input]")!;
+    const countLabel = document.querySelector<HTMLElement>("[data-count]")!;
+    const emptyNote  = document.querySelector<HTMLElement>("[data-empty]")!;
 
     let city = "all";
     let role = "all";
     let query = "";
-    let linkedOnly = false;
+    let linkedInOnly = false;
+
+    function matches({ dataset }: HTMLElement) {
+      if (city !== "all" && dataset.city !== city) return false;
+      if (role !== "all" && dataset.role !== role) return false;
+      if (linkedInOnly && dataset.linkedin !== "1") return false;
+      return dataset.search!.includes(query);
+    }
 
     function apply() {
-      let shown = 0;
-      tiles.forEach(tile => {
-        const match =
-          (city === "all" || tile.dataset.city === city) &&
-          (role === "all" || tile.dataset.role === role) &&
-          (!linkedOnly || tile.dataset.linkedin === "1") &&
-          (!query || (tile.dataset.search ?? "").includes(query));
-        tile.toggleAttribute("hidden", !match);
-        if (match) shown++;
-      });
-      if (countLabel) countLabel.textContent = `${shown} ${shown === 1 ? "member" : "members"}`;
-      emptyNote?.toggleAttribute("hidden", shown > 0);
+      tiles.forEach(tile => { tile.hidden = !matches(tile); });
+      const shown = tiles.filter(tile => !tile.hidden).length;
+      countLabel.textContent = shown === 1 ? "1 member" : `${shown} members`;
+      emptyNote.hidden = shown > 0;
     }
 
     cityPills.forEach(pill => pill.addEventListener("click", () => {
-      city = pill.dataset.cityPill ?? "all";
+      city = pill.dataset.cityPill!;
       cityPills.forEach(p => p.classList.toggle("is-active", p === pill));
       apply();
     }));
 
-    // Deep link: /team?city=aachen (or /team#aachen) preselects the
-    // city filter directly – for the "Full team" buttons of the city pages.
-    const preselect = new URLSearchParams(location.search).get("city")
-      ?? location.hash.replace("#", "");
-    const preselectPill = cityPills.find(p => p.dataset.cityPill === preselect);
-    if (preselectPill) preselectPill.click();
-
     rolePills.forEach(pill => pill.addEventListener("click", () => {
-      role = pill.dataset.rolePill ?? "all";
+      role = pill.dataset.rolePill!;
       rolePills.forEach(p => p.classList.toggle("is-active", p === pill));
       apply();
     }));
 
-    const lnToggle = document.querySelector<HTMLButtonElement>("[data-linkedin-toggle]");
-    lnToggle?.addEventListener("click", () => {
-      linkedOnly = !linkedOnly;
-      lnToggle.classList.toggle("is-active", linkedOnly);
-      lnToggle.setAttribute("aria-pressed", String(linkedOnly));
+    linkedIn.addEventListener("click", () => {
+      linkedInOnly = !linkedInOnly;
+      linkedIn.classList.toggle("is-active", linkedInOnly);
+      linkedIn.setAttribute("aria-pressed", String(linkedInOnly));
       apply();
     });
 
-    searchBox?.addEventListener("input", () => {
+    searchBox.addEventListener("input", () => {
       query = searchBox.value.trim().toLowerCase();
       apply();
     });
+
+    // Links that choose a city: /team?city=aachen (see above) and /team#aachen
+    const wanted = new URLSearchParams(location.search).get("city") ?? location.hash.slice(1);
+    cityPills.find(pill => pill.dataset.cityPill === wanted)?.click();
   }
 </script>

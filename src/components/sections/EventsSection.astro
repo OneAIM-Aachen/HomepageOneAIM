@@ -6,122 +6,144 @@
 // planned (with events: a small "Keep me posted" link below them, same pop-up).
 // Below, all past events with photos in one row to scroll through.
 
-import { cities } from "../../data/cityData";
-import { getEventCity, getEventDateLabel, getEventWhen, getPastEvents, getUpcomingEvents, signupAttributes, type OneAimEvent } from "../../data/eventsData";
+import { ALL_CITY_SLUGS } from "../../data/cityData";
+import {
+  getEventCity, getEventDateLabel, getEventWhen, getPastEvents, getUpcomingEvents, type OneAimEvent,
+} from "../../data/eventsData";
+import { resized, srcSet } from "../../data/media";
+import EventSignupButton from "../EventSignupButton.astro";
 
 const upcoming = getUpcomingEvents().slice(0, 3);
-const past = getPastEvents().filter(e => e.image);
-const one = upcoming.length === 1 ? upcoming[0] : undefined;
+const onlyEvent = upcoming.length === 1 ? upcoming[0] : undefined;
+const past = getPastEvents().filter(event => event.image);
 
-const start = (e: OneAimEvent) => new Date(`${e.date}T00:00:00`);
-const dayNum = (e: OneAimEvent) => String(start(e).getDate()).padStart(2, "0");
-const month = (e: OneAimEvent) => start(e).toLocaleString("en-GB", { month: "short" }).toUpperCase();
-const weekday = (e: OneAimEvent) => start(e).toLocaleString("en-GB", { weekday: "short" }).toUpperCase();
-const details = (e: OneAimEvent) => [getEventWhen(e), e.location].filter(Boolean).join(" · ");
-// City-updates pop-up (SignupDialog), people choose their city in it
-const alertCities = cities.map(c => c.slug).join(" ");
+// Parts of the date tile: "SUN", "10", "JAN"
+const start = (event: OneAimEvent) => new Date(`${event.date}T00:00:00`);
+const weekday = (event: OneAimEvent) => start(event).toLocaleString("en-GB", { weekday: "short" }).toUpperCase();
+const dayNumber = (event: OneAimEvent) => event.date.slice(8);
+const month = (event: OneAimEvent) => start(event).toLocaleString("en-GB", { month: "short" }).toUpperCase();
+
+/** "10 Jan 2027, 18:00–20:00 · LMU Klinikum" */
+const whenAndWhere = (event: OneAimEvent) => [getEventWhen(event), event.location].filter(Boolean).join(" · ");
 ---
 
 <section class="levents" id="events" aria-labelledby="levents-heading">
   <div class="container">
-   <div class="levents__panel">
-    <div class="levents__top">
-      <div class="levents__copy">
-        <p class="levents__overline">Open to everyone</p>
-        <h2 id="levents-heading" class="levents__heading">Events</h2>
-        <p class="levents__lead">
-          Summits, lecture series and expert talks on Health AI and MedTech. Just
-          sign up for what interests you and come along.
-        </p>
+    <div class="levents__panel">
+      <div class="levents__top">
+        <div class="levents__copy">
+          <p class="levents__overline">Open to everyone</p>
+          <h2 id="levents-heading" class="levents__heading">Events</h2>
+          <p class="levents__lead">
+            Summits, lecture series and expert talks on Health AI and MedTech. Just
+            sign up for what interests you and come along.
+          </p>
+        </div>
+
+        <div>
+          {upcoming.length === 0 && (
+            <div class="levents__none">
+              <h3 class="levents__none-title">The next events are being planned</h3>
+              <p class="levents__none-text">Get an email as soon as there's one in your city.</p>
+              <button type="button" class="levents__btn" data-alert-cities={ALL_CITY_SLUGS}>Keep me posted</button>
+            </div>
+          )}
+
+          {onlyEvent && (
+            <article class:list={["levents__one", { "has-img": onlyEvent.image }]} id={`event-${onlyEvent.id}`}>
+              <div class="levents__one-body">
+                <div class="levents__one-date" aria-hidden="true">
+                  <span>{weekday(onlyEvent)}</span>
+                  <strong>{dayNumber(onlyEvent)}</strong>
+                  <span>{month(onlyEvent)}</span>
+                </div>
+                <div class="levents__one-main">
+                  <p class="levents__city-label">Next event · {getEventCity(onlyEvent)}</p>
+                  <h3 class="levents__one-title">{onlyEvent.title}</h3>
+                  {onlyEvent.text && <p class="levents__one-text">{onlyEvent.text}</p>}
+                  <p class="levents__meta">{whenAndWhere(onlyEvent)}</p>
+                  <EventSignupButton event={onlyEvent} class="levents__btn" />
+                </div>
+              </div>
+              {onlyEvent.image && (
+                <img
+                  class="levents__one-img"
+                  loading="lazy"
+                  decoding="async"
+                  src={onlyEvent.image}
+                  srcset={srcSet(onlyEvent.image, [480, 800, 1280])}
+                  sizes="(max-width: 760px) 92vw, 420px"
+                  alt={onlyEvent.imageAlt ?? ""}
+                />
+              )}
+            </article>
+          )}
+
+          {upcoming.length > 1 && (
+            <ul class="levents__list">
+              {upcoming.map(event => (
+                <li class="levents__row" id={`event-${event.id}`}>
+                  {event.image ? (
+                    <div class="levents__tile">
+                      <img loading="lazy" decoding="async" src={resized(event.image, 400)} alt={event.imageAlt ?? ""} />
+                      <span class="levents__badge" aria-hidden="true">
+                        <strong>{dayNumber(event)}</strong>{month(event)}
+                      </span>
+                    </div>
+                  ) : (
+                    <div class="levents__tile levents__tile--date" aria-hidden="true">
+                      <strong>{dayNumber(event)}</strong>{month(event)}
+                    </div>
+                  )}
+                  <div class="levents__row-body">
+                    <p class="levents__city-label">{getEventCity(event)}</p>
+                    <h3 class="levents__row-title">{event.title}</h3>
+                    <p class="levents__meta">{whenAndWhere(event)}</p>
+                  </div>
+                  <EventSignupButton event={event} class="levents__btn levents__btn--sm" />
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {upcoming.length > 0 && (
+            <button type="button" class="levents__posted" data-alert-cities={ALL_CITY_SLUGS}>
+              Keep me posted about events in my city
+            </button>
+          )}
+        </div>
       </div>
 
-      <div>
-        {!upcoming.length && (
-          <div class="levents__none">
-            <h3 class="levents__none-title">The next events are being planned</h3>
-            <p class="levents__none-text">Get an email as soon as there's one in your city.</p>
-            <button type="button" class="levents__btn" data-alert-cities={alertCities}>Keep me posted</button>
-          </div>
-        )}
-
-        {one && (
-          <article class:list={["levents__one", { "has-img": one.image }]} id={`event-${one.id}`}>
-            <div class="levents__one-body">
-              <div class="levents__one-date" aria-hidden="true">
-                <span>{weekday(one)}</span><strong>{dayNum(one)}</strong><span>{month(one)}</span>
-              </div>
-              <div class="levents__one-main">
-                <p class="levents__city-label">Next event · {getEventCity(one)}</p>
-                <h3 class="levents__one-title">{one.title}</h3>
-                {one.text && <p class="levents__one-text">{one.text}</p>}
-                <p class="levents__meta">{details(one)}</p>
-                {one.signup ? (
-                  <button type="button" class="levents__btn" {...signupAttributes(one)} aria-label={`Sign up for ${one.title}`}>Sign up</button>
-                ) : one.registerUrl && (
-                  <a class="levents__btn" href={one.registerUrl} target="_blank" rel="noopener noreferrer" aria-label={`Sign up for ${one.title} (opens in a new tab)`}>Sign up ↗</a>
-                )}
-              </div>
+      {past.length > 0 && (
+        <div class="levents__past">
+          <div class="levents__past-head">
+            <p class="levents__overline">Past events</p>
+            <div class="levents__arrows" hidden>
+              <button type="button" class="levents__arrow" aria-label="Scroll to newer past events">←</button>
+              <button type="button" class="levents__arrow" aria-label="Scroll to older past events">→</button>
             </div>
-            {one.image && <img class="levents__one-img" src={one.image} alt={one.imageAlt ?? ""} loading="lazy" decoding="async" />}
-          </article>
-        )}
-
-        {upcoming.length > 1 && (
-          <ul class="levents__list">
-            {upcoming.map(e => (
-              <li class="levents__row" id={`event-${e.id}`}>
-                {e.image ? (
-                  <div class="levents__tile">
-                    <img src={e.image} alt={e.imageAlt ?? ""} loading="lazy" decoding="async" />
-                    <span class="levents__badge" aria-hidden="true"><strong>{dayNum(e)}</strong>{month(e)}</span>
-                  </div>
-                ) : (
-                  <div class="levents__tile levents__tile--date" aria-hidden="true"><strong>{dayNum(e)}</strong>{month(e)}</div>
-                )}
-                <div class="levents__row-body">
-                  <p class="levents__city-label">{getEventCity(e)}</p>
-                  <h3 class="levents__row-title">{e.title}</h3>
-                  <p class="levents__meta">{details(e)}</p>
+          </div>
+          <ul class="levents__past-row" tabindex="0" aria-label="Past events, scroll sideways">
+            {past.map(event => (
+              <li>
+                <div class="levents__past-item">
+                  <img
+                    loading="lazy"
+                    decoding="async"
+                    src={event.image}
+                    srcset={srcSet(event.image, [320, 640])}
+                    sizes="(max-width: 900px) 175px, 295px"
+                    alt={event.imageAlt ?? ""}
+                  />
+                  <span class="levents__past-date">{getEventDateLabel(event)}</span>
+                  <span class="levents__past-title">{event.title}</span>
                 </div>
-                {e.signup ? (
-                  <button type="button" class="levents__btn levents__btn--sm" {...signupAttributes(e)} aria-label={`Sign up for ${e.title}`}>Sign up</button>
-                ) : e.registerUrl && (
-                  <a class="levents__btn levents__btn--sm" href={e.registerUrl} target="_blank" rel="noopener noreferrer" aria-label={`Sign up for ${e.title} (opens in a new tab)`}>Sign up ↗</a>
-                )}
               </li>
             ))}
           </ul>
-        )}
-
-        {upcoming.length > 0 && (
-          <button type="button" class="levents__posted" data-alert-cities={alertCities}>Keep me posted about events in my city</button>
-        )}
-      </div>
-    </div>
-
-    {past.length > 0 && (
-      <div class="levents__past">
-        <div class="levents__past-head">
-          <p class="levents__overline">Past events</p>
-          <div class="levents__arrows" hidden>
-            <button type="button" class="levents__arrow" data-dir="-1" aria-label="Scroll to newer past events">←</button>
-            <button type="button" class="levents__arrow" data-dir="1" aria-label="Scroll to older past events">→</button>
-          </div>
         </div>
-        <ul class="levents__past-row" tabindex="0" aria-label="Past events, scroll sideways">
-          {past.map(e => (
-            <li>
-              <div class="levents__past-item">
-                <img src={e.image} alt={e.imageAlt ?? ""} loading="lazy" decoding="async" />
-                <span class="levents__past-date">{getEventDateLabel(e)}</span>
-                <span class="levents__past-title">{e.title}</span>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
-    )}
-   </div>
+      )}
+    </div>
   </div>
 </section>
 
@@ -147,7 +169,12 @@ const alertCities = cities.map(c => c.slug).join(" ");
     align-items:           center;
   }
 
-  .levents__copy { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); }
+  .levents__copy {
+    display:        flex;
+    flex-direction: column;
+    align-items:    flex-start;
+    gap:            var(--space-4);
+  }
 
   .levents__overline {
     margin:         0;
@@ -165,7 +192,13 @@ const alertCities = cities.map(c => c.slug).join(" ");
     color:          var(--color-text-heading);
   }
 
-  .levents__lead { margin: 0; font-size: var(--fs-body); line-height: var(--lh-body); color: var(--color-text-body); max-width: 52ch; }
+  .levents__lead {
+    margin:      0;
+    font-size:   var(--fs-body);
+    line-height: var(--lh-body);
+    color:       var(--color-text-body);
+    max-width:   52ch;
+  }
 
   .levents__btn {
     display:         inline-flex;
@@ -195,7 +228,12 @@ const alertCities = cities.map(c => c.slug).join(" ");
     text-transform: uppercase;
     color:          var(--color-accent-purple);
   }
-  .levents__meta { margin: 0; font-size: 14px; line-height: 1.45; color: var(--color-text-muted); }
+  .levents__meta {
+    margin:      0;
+    font-size:   14px;
+    line-height: 1.45;
+    color:       var(--color-text-muted);
+  }
 
   /* No events planned */
   .levents__none { background: #fff; border-radius: var(--radius-lg); padding: 26px 28px; }
@@ -204,79 +242,232 @@ const alertCities = cities.map(c => c.slug).join(" ");
 
   /* Below the events: link-style button to the same pop-up (44 px tap height) */
   .levents__posted {
-    display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; padding: 0;
-    border: 0; background: none; cursor: pointer; font: inherit; font-size: 14px; font-weight: 700;
-    color: var(--color-brand-blue); text-decoration: underline; text-underline-offset: 3px;
+    display:               inline-flex;
+    align-items:           center;
+    min-height:            44px;
+    margin-top:            8px;
+    padding:               0;
+    border:                0;
+    background:            none;
+    cursor:                pointer;
+    font:                  inherit;
+    font-size:             14px;
+    font-weight:           700;
+    color:                 var(--color-brand-blue);
+    text-decoration:       underline;
+    text-underline-offset: 3px;
   }
   .levents__posted:hover { color: var(--color-brand-blue-dark); }
 
   /* Exactly one event: a bigger card, with its photo if there is one */
-  .levents__one { background: #fff; border-radius: 24px; overflow: hidden; display: grid; }
+  .levents__one {
+    background:    #fff;
+    border-radius: 24px;
+    overflow:      hidden;
+    display:       grid;
+  }
   .levents__one.has-img { grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr); }
-  .levents__one-body { padding: 26px 26px 24px; display: flex; gap: 20px; align-items: flex-start; }
-  .levents__one-main { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+  .levents__one-body {
+    padding:     26px 26px 24px;
+    display:     flex;
+    gap:         20px;
+    align-items: flex-start;
+  }
+  .levents__one-main {
+    display:        flex;
+    flex-direction: column;
+    align-items:    flex-start;
+    gap:            6px;
+    min-width:      0;
+  }
   .levents__one-date {
-    flex: none; min-width: 84px; padding: 12px 0; border-radius: 16px; background: #EDF2FF; text-align: center;
-    display: flex; flex-direction: column; color: var(--color-brand-blue); font-size: 12px; font-weight: 800; letter-spacing: 0.1em;
+    flex:           none;
+    min-width:      84px;
+    padding:        12px 0;
+    border-radius:  16px;
+    background:     var(--color-bg-tint);
+    text-align:     center;
+    display:        flex;
+    flex-direction: column;
+    color:          var(--color-brand-blue);
+    font-size:      12px;
+    font-weight:    800;
+    letter-spacing: 0.1em;
   }
   .levents__one-date span:first-child { color: var(--color-text-muted); }
   .levents__one-date strong { font-size: 32px; line-height: 1.05; letter-spacing: 0; }
-  .levents__one-title { font-size: 22px; font-weight: 800; line-height: 1.2; color: var(--color-text-heading); overflow-wrap: anywhere; }
-  .levents__one-text { margin: 0; font-size: 15px; line-height: 1.55; color: var(--color-text-muted); }
+  .levents__one-title {
+    font-size:     22px;
+    font-weight:   800;
+    line-height:   1.2;
+    color:         var(--color-text-heading);
+    overflow-wrap: anywhere;
+  }
+  .levents__one-text {
+    margin:      0;
+    font-size:   15px;
+    line-height: 1.55;
+    color:       var(--color-text-muted);
+  }
   .levents__one .levents__meta { margin-bottom: 10px; }
-  .levents__one-img { width: 100%; height: 100%; min-height: 220px; object-fit: cover; display: block; }
+  .levents__one-img {
+    width:      100%;
+    height:     100%;
+    min-height: 220px;
+    object-fit: cover;
+    display:    block;
+  }
 
   /* Several events: a list; the photo with a date badge, or a date tile */
-  .levents__list { list-style: none; margin: 0; padding: 0; border-bottom: 1px solid #D6E0FA; }
-  .levents__row {
-    display: grid; grid-template-columns: 120px minmax(0, 1fr) auto; gap: 18px; align-items: center;
-    padding: 14px 0; border-top: 1px solid #D6E0FA;
+  .levents__list {
+    list-style:    none;
+    margin:        0;
+    padding:       0;
+    border-bottom: 1px solid #D6E0FA;
   }
-  .levents__tile { position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: 14px; overflow: hidden; }
-  .levents__tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .levents__row {
+    display:               grid;
+    grid-template-columns: 120px minmax(0, 1fr) auto;
+    gap:                   18px;
+    align-items:           center;
+    padding:               14px 0;
+    border-top:            1px solid #D6E0FA;
+  }
+  .levents__tile {
+    position:      relative;
+    width:         100%;
+    aspect-ratio:  4 / 3;
+    border-radius: 14px;
+    overflow:      hidden;
+  }
+  .levents__tile img {
+    width:      100%;
+    height:     100%;
+    object-fit: cover;
+    display:    block;
+  }
   .levents__badge {
-    position: absolute; left: 8px; top: 8px; display: flex; flex-direction: column; align-items: center;
-    background: #fff; border-radius: 10px; padding: 4px 8px; line-height: 1; box-shadow: 0 2px 8px rgba(11, 16, 36, 0.18);
-    color: var(--color-brand-blue); font-size: 10px; font-weight: 800; letter-spacing: 0.08em;
+    position:       absolute;
+    left:           8px;
+    top:            8px;
+    display:        flex;
+    flex-direction: column;
+    align-items:    center;
+    background:     #fff;
+    border-radius:  10px;
+    padding:        4px 8px;
+    line-height:    1;
+    box-shadow:     0 2px 8px rgba(11, 16, 36, 0.18);
+    color:          var(--color-brand-blue);
+    font-size:      10px;
+    font-weight:    800;
+    letter-spacing: 0.08em;
   }
   .levents__badge strong { font-size: 17px; letter-spacing: 0; margin-bottom: 2px; }
   .levents__tile--date {
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    background: #fff; color: var(--color-brand-blue);
-    font-size: 12px; font-weight: 800; letter-spacing: 0.12em;
+    display:         flex;
+    flex-direction:  column;
+    align-items:     center;
+    justify-content: center;
+    background:      #fff;
+    color:           var(--color-brand-blue);
+    font-size:       12px;
+    font-weight:     800;
+    letter-spacing:  0.12em;
   }
-  .levents__tile--date strong { font-size: 30px; line-height: 1; letter-spacing: 0; margin-bottom: 4px; }
-  .levents__row-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-  .levents__row-title { font-size: 18px; font-weight: 800; line-height: 1.25; color: var(--color-text-heading); overflow-wrap: anywhere; }
+  .levents__tile--date strong {
+    font-size:      30px;
+    line-height:    1;
+    letter-spacing: 0;
+    margin-bottom:  4px;
+  }
+  .levents__row-body {
+    display:        flex;
+    flex-direction: column;
+    gap:            3px;
+    min-width:      0;
+  }
+  .levents__row-title {
+    font-size:     18px;
+    font-weight:   800;
+    line-height:   1.25;
+    color:         var(--color-text-heading);
+    overflow-wrap: anywhere;
+  }
 
   /* Past events: always one row */
   .levents__past { margin-top: 40px; }
-  .levents__past-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 14px; }
+  .levents__past-head {
+    display:         flex;
+    justify-content: space-between;
+    align-items:     center;
+    gap:             16px;
+    margin-bottom:   14px;
+  }
   .levents__arrows { display: flex; gap: 8px; }
   .levents__arrows[hidden] { display: none; }
   .levents__arrow {
-    width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid #B9C8F2; background: #fff; cursor: pointer;
-    font: inherit; font-size: 18px; font-weight: 800; color: var(--color-brand-blue); line-height: 1;
+    width:         40px;
+    height:        40px;
+    border-radius: 50%;
+    border:        1.5px solid #B9C8F2;
+    background:    #fff;
+    cursor:        pointer;
+    font:          inherit;
+    font-size:     18px;
+    font-weight:   800;
+    color:         var(--color-brand-blue);
+    line-height:   1;
   }
-  .levents__arrow:hover:not(:disabled) { background: #EDF2FF; }
+  .levents__arrow:hover:not(:disabled) { background: var(--color-bg-tint); }
   .levents__arrow:disabled { opacity: 0.35; cursor: default; }
   /* One row; 4 visible on a laptop, the rest by scrolling (arrows or swipe) */
   .levents__past-row {
-    list-style: none; margin: 0; padding: 0 0 4px; display: grid; grid-auto-flow: column; gap: 16px;
+    list-style:        none;
+    margin:            0;
+    padding:           0 0 4px;
+    display:           grid;
+    grid-auto-flow:    column;
+    gap:               16px;
     grid-auto-columns: calc((100% - 3 * 16px) / 4);
-    overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none;
+    overflow-x:        auto;
+    scroll-snap-type:  x mandatory;
+    scroll-behavior:   smooth;
+    scrollbar-width:   none;
   }
   .levents__past-row::-webkit-scrollbar { display: none; }
   .levents__past-row > li { scroll-snap-align: start; min-width: 0; }
-  .levents__past-row:focus-visible { outline: 2px solid var(--color-brand-blue); outline-offset: 4px; border-radius: 12px; }
+  .levents__past-row:focus-visible {
+    outline:        2px solid var(--color-brand-blue);
+    outline-offset: 4px;
+    border-radius:  12px;
+  }
   .levents__past-item { display: flex; flex-direction: column; }
-  .levents__past-item img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; display: block; border-radius: 12px; }
+  .levents__past-item img {
+    width:         100%;
+    aspect-ratio:  3 / 2;
+    object-fit:    cover;
+    display:       block;
+    border-radius: 12px;
+  }
   .levents__past-date {
-    margin-top: 8px; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-accent-purple);
+    margin-top:     8px;
+    font-size:      12px;
+    font-weight:    800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color:          var(--color-accent-purple);
   }
   .levents__past-title {
-    margin-top: 2px; font-size: 14px; font-weight: 700; line-height: 1.3; color: var(--color-text-heading);
-    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    margin-top:         2px;
+    font-size:          14px;
+    font-weight:        700;
+    line-height:        1.3;
+    color:              var(--color-text-heading);
+    display:            -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow:           hidden;
   }
 
   @media (max-width: 900px) {
@@ -290,7 +481,12 @@ const alertCities = cities.map(c => c.slug).join(" ");
     .levents__row { grid-template-columns: 96px minmax(0, 1fr); }
     .levents__row > .levents__btn { grid-column: 2; justify-self: start; }
     .levents__one.has-img { grid-template-columns: 1fr; }
-    .levents__one-img { order: -1; height: auto; min-height: 0; aspect-ratio: 16 / 9; }
+    .levents__one-img {
+      order:        -1;
+      height:       auto;
+      min-height:   0;
+      aspect-ratio: 16 / 9;
+    }
     .levents__one.has-img .levents__one-date { display: none; }
   }
 
@@ -311,7 +507,9 @@ const alertCities = cities.map(c => c.slug).join(" ");
       back.disabled = row.scrollLeft <= 1;
       next.disabled = row.scrollLeft + row.clientWidth >= row.scrollWidth - 1;
     };
-    for (const b of [back, next]) b.addEventListener("click", () => row.scrollBy({ left: Number(b.dataset.dir) * row.clientWidth }));
+    const scroll = (direction: number) => row.scrollBy({ left: direction * row.clientWidth });
+    back.addEventListener("click", () => scroll(-1));
+    next.addEventListener("click", () => scroll(1));
     row.addEventListener("scroll", update, { passive: true });
     new ResizeObserver(update).observe(row);
   }

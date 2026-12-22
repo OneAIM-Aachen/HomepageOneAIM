@@ -1,40 +1,27 @@
 ---
 // src/pages/[city]/index.astro
 //
-// City page – automatically generates one page per entry in the
-// city database (src/data/cityData.ts).
-//
-// The page consists only of the blueprint CityBlueprint.astro. All
-// content comes from the central databases:
-//   • cityData.ts     – hero photo, university, Instagram, founding year, story …
-//   • applications.ts – application card + "Coming up" line
-//   • newsData.ts     – news band
-//   • teamData.ts     – team carousel
-// As long as fields are missing in cityData.ts, the blueprint shows placeholders.
+// City page, one per entry in the city database (src/data/cityData.ts).
+// Everything on it is in CityBlueprint.astro.
 
-import BaseLayout     from "../../layouts/BaseLayout.astro";
-import CityBlueprint  from "../../components/sections/CityBlueprint.astro";
-
-import { cities }     from "../../data/cityData";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import CityBlueprint from "../../components/sections/CityBlueprint.astro";
+import { cities } from "../../data/cityData";
 import { liveContent } from "../../data/liveContent";
 
-// Created when opened, with the rounds published in the team area
+// Created when opened, with the content and rounds published in the team area
 export const prerender = false;
-await liveContent(Astro);
+
+// Every unknown address with one part ends up here: answered before anything is loaded
 const city = cities.find(c => c.slug === Astro.params.city);
 if (!city) return new Response(null, { status: 404 });
-// Shown by search engines below the title
-const descriptions: Record<string, string> = {
-  munich:     "Where OneAIM started: students of TUM and LMU from medicine, engineering and business build HealthTech together. Programs, events and how to join in Munich.",
-  aachen:     "OneAIM Aachen brings RWTH students from medicine, engineering and business together. Apply for AIM Connect or AIM Code and join our events in Aachen.",
-  frankfurt:  "OneAIM Frankfurt connects students of Goethe University, Frankfurt School and TU Darmstadt with the HealthTech scene. Programs, events and how to join.",
-  heidelberg: "OneAIM Heidelberg brings students of Heidelberg University from medicine, engineering and business together. Programs, events and how to join in Heidelberg.",
-};
+
+await liveContent(Astro);
 ---
 
 <BaseLayout
   title={city.displayName}
-  description={descriptions[city.slug] ?? `OneAIM ${city.displayName} chapter overview.`}
+  description={city.metaDescription ?? `OneAIM ${city.displayName} chapter overview.`}
 >
   <CityBlueprint citySlug={city.slug} />
 </BaseLayout>

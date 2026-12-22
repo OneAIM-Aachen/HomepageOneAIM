@@ -2,6 +2,9 @@
 // src/pages/404.astro – shown for addresses that don't exist
 import BaseLayout from "../layouts/BaseLayout.astro";
 import Button from "../components/ui/Button.astro";
+
+// Built when opened: a pre-built page would arrive empty for addresses like /xyz or /news/xyz
+export const prerender = false;
 ---
 
 <BaseLayout title="Page not found" description="This page doesn't exist." noindex>

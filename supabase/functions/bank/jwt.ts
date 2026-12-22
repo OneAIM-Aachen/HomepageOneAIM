@@ -2,7 +2,8 @@
 // (RS256, kid = application id, at most 24 h valid). Accepts PKCS#8 keys
 // ("BEGIN PRIVATE KEY") and PKCS#1 keys ("BEGIN RSA PRIVATE KEY", e.g. from openssl genrsa).
 
-const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const b64url = (bytes: Uint8Array) =>
+  btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const b64urlText = (s: string) => b64url(new TextEncoder().encode(s));
 
 function pemBytes(pem: string): { der: Uint8Array; pkcs1: boolean } {
@@ -15,7 +16,10 @@ function pemBytes(pem: string): { der: Uint8Array; pkcs1: boolean } {
 function derLen(n: number): number[] {
   if (n < 0x80) return [n];
   const out: number[] = [];
-  while (n > 0) { out.unshift(n & 0xff); n >>= 8; }
+  while (n > 0) {
+    out.unshift(n & 0xff);
+    n >>= 8;
+  }
   return [0x80 | out.length, ...out];
 }
 

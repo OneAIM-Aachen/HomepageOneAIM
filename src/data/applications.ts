@@ -7,58 +7,50 @@
 // This file holds the round type and the helpers the pages use to show rounds:
 // status (upcoming / open / closed, computed from the dates), labels, deadlines.
 
+import { day, shortDate, shortDateRange, todayBerlin } from "../lib/dates";
 import { cityData, type CitySlug } from "./cityData";
+import { callDatabase, env, SUPABASE_KEY, SUPABASE_URL } from "./database";
 import { getProgram } from "./programs";
 
 export type ApplicationStatus = "upcoming" | "open" | "closed";
 
-/** WS = winter semester, SS = summer semester. */
-export type Semester = "WS" | "SS";
+/** Where the program itself stands, see getProgramPhase() */
+export type ProgramPhase = "upcoming" | "current" | "past";
 
 /** A date of the program (team area → application → Program dates). Without `from` and `when`: TBA. */
 export interface ProgramDate { title: string; from?: string; to?: string; when?: string; text?: string }
 
+/** All dates are written as YYYY-MM-DD. */
 export interface Application {
-  /** Stable key, one round: "munich-aim-connect-ws26" */
+  /** One round: "db-munich-aim-connect-ws26" */
   id: string;
-  /** "munich" | "aachen" | "frankfurt" */
+  /** City slug. Joint rounds have "all", cities without their own page the slug from the database. */
   city: CitySlug;
   /** Slug from programs.ts, e.g. "aim-connect" */
   program: string;
-  /** Semester of the round */
-  semester: Semester;
-  /**
-   * Starting year of the semester, four digits.
-   * WS 2026 → "WS 26/27", SS 2026 → "SS 26".
-   * The label is derived from this – it is not maintained by hand.
-   */
+
+  /** WS = winter semester, SS = summer semester */
+  semester: "WS" | "SS";
+  /** Year the semester starts in, four digits: 2026 → "WS 26/27" or "SS 26" */
   year: number;
 
-  /** ISO YYYY-MM-DD – applications open from this date */
+  /** Applications open from this day */
   opensAt: string;
-  /** ISO YYYY-MM-DD – last day */
-  /**
-   * ISO YYYY-MM-DD – application deadline. May be missing as long as it is
-   * not fixed yet: the round then counts as open from opensAt, the pages show
-   * "to be announced". Once the date is fixed, enter it here.
-   */
+  /** Last day to apply. Missing while it isn't fixed: the round counts as open, the pages say "to be announced". */
   deadline?: string;
   /**
-   * Optional time of day of the deadline, "HH:MM" (German time), e.g. "12:00".
-   * If set, the cards show the deadline written out with the time
-   * ("6 November 12:00") instead of the short form ("6 Nov").
-   * Note: the round still counts as open for the whole deadline day –
-   * the static site only switches at the next nightly build.
+   * Time of day of the deadline, "12:00" (German time). With it, the cards write the deadline
+   * out ("6 November 12:00" instead of "6 Nov"). The round counts as open for the whole day.
    */
   deadlineTime?: string;
-  /** ISO YYYY-MM-DD – interviews from/to */
   interviewsFrom?: string;
   interviewsTo?: string;
-  /** Free-form display instead of from/to, e.g. "Oct", while only the month is fixed */
+  /** Shown instead of from/to while only the month is fixed, e.g. "Oct" */
   interviewsLabel?: string;
-  /** ISO YYYY-MM-DD – offers sent by this date at the latest */
+  /** Offers are sent by this day */
   decisionBy?: string;
-  /** ISO YYYY-MM-DD – program start (first of the program dates) */
+
+  /** Program start (first of the program dates) */
   startsAt?: string;
   /** Kickoff, visits, makeathon … */
   schedule?: ProgramDate[];
@@ -71,67 +63,50 @@ export interface Application {
   /** What the fee includes, one item per line */
   feeIncludes?: string;
 
-  /** Application link – required at the latest once the round is open */
-  applyUrl?: string;
-  /** Optional extra line for the card */
-  note?: string;
+  /** Address of the application form */
+  applyUrl: string;
 }
 
 /** The rounds currently shown; filled by liveRounds() from the database. */
 export const applications: Application[] = [];
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Derived helpers
+// Labels
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Day-precise comparison – times of day do not matter here. */
-function day(iso: string): number {
-  return new Date(`${iso}T00:00:00`).getTime();
-}
-
-/**
- * "Today" as a GERMAN calendar date. The build may run on a UTC server
- * (Netlify), where a plain new Date() is still yesterday between
- * midnight and 2 am German time – a date flip published at midnight
- * would silently not happen there.
- */
-function todayBerlin(): number {
-  return day(new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date()));
-}
-
-export function getStatus(app: Application, today?: Date): ApplicationStatus {
-  const now = today
-    ? new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()
-    : todayBerlin();
-  if (now < day(app.opensAt))  return "upcoming";
-  if (!app.deadline || now <= day(app.deadline)) return "open";
-  return "closed";
-}
+type Term = Pick<Application, "semester" | "year">;
 
 /** Two-digit year, e.g. 2026 → "26". */
 function yy(year: number): string {
   return String(year % 100).padStart(2, "0");
 }
 
-/**
- * Semester label in a fixed notation:
- *   WS 2026 → "WS 26/27"   (spans the turn of the year)
- *   SS 2026 → "SS 26"
- */
-export function getTermLabel(app: Application): string {
-  return app.semester === "WS"
-    ? `WS ${yy(app.year)}/${yy(app.year + 1)}`
-    : `SS ${yy(app.year)}`;
+/** "WS 26/27" (spans the turn of the year) or "SS 26" */
+export function getTermLabel({ semester, year }: Term): string {
+  return semester === "WS" ? `WS ${yy(year)}/${yy(year + 1)}` : `SS ${yy(year)}`;
+}
+
+/** The semester after it: WS 26/27 → "SS 27", SS 27 → "WS 27/28" */
+export function getNextTermLabel({ semester, year }: Term): string {
+  return semester === "WS"
+    ? getTermLabel({ semester: "SS", year: year + 1 })
+    : getTermLabel({ semester: "WS", year });
+}
+
+/** "ws26", "ss27": the semester's id in the database */
+export const getTermId = ({ semester, year }: Term): string => `${semester}${yy(year)}`.toLowerCase();
+
+/** Last day of the semester */
+export function getSemesterEnd({ semester, year }: Term): string {
+  return semester === "WS" ? `${year + 1}-03-31` : `${year}-09-30`;
 }
 
 /** Names of locations that have no city page on the website yet (added in the
  *  team portal's settings), as the database delivers them with their rounds. */
 const extraCityNames = new Map<string, string>();
 
-/** Location of a joint round for all cities (team portal: "All cities") */
-export const ALL_CITIES = "all";
-/** Joint round: counts for every city, applicants pick their city on the form */
-export const isJointRound = (a: Application): boolean => (a.city as string) === ALL_CITIES;
+/** Joint round (team portal: "All cities"): counts for every city, applicants pick their city on the form */
+export const isJointRound = (round: Application): boolean => (round.city as string) === "all";
 
 /** Does this location have its own page on the website? */
 export const hasCityPage = (city: string): boolean => city in cityData;
@@ -141,62 +116,120 @@ export function getCityName(city: CitySlug): string {
   return cityData[city]?.displayName ?? extraCityNames.get(city) ?? city;
 }
 
-/** Display name of the program – from programs.ts, so it lives only there. */
-export function getProgramName(app: Application): string {
-  return getProgram(app.program)?.name ?? app.program;
+/** Display name of the program, from programs.ts */
+export function getProgramName(round: Application): string {
+  return getProgram(round.program)?.name ?? round.program;
 }
 
-/**
- * Full title of a round, built the same way everywhere:
- *   "<Program> <City> – <Semester>"
- *   e.g. "AIM Connect Aachen – WS 26/27" or "AIM Code Munich – SS 26"
- * Program name, city name and semester each come from their own
- * source – this only assembles them.
- */
-export function getApplicationTitle(app: Application): string {
-  if (isJointRound(app)) return `${getProgramName(app)} – ${getTermLabel(app)} (all cities)`;
-  return `${getProgramName(app)} ${getCityName(app.city)} – ${getTermLabel(app)}`;
+const dayAndLongMonth = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long" });
+
+/** Deadline on the cards: "6 Nov", or with a time of day "6 November 12:00" */
+export function getDeadlineLabel(round: Application): string {
+  if (!round.deadline) return "To be announced";
+  if (!round.deadlineTime) return shortDate(round.deadline);
+  return `${dayAndLongMonth.format(day(round.deadline))} ${round.deadlineTime}`;
 }
 
-/**
- * Deadline for display on the cards:
- *   with deadlineTime → "6 November 12:00"
- *   without           → short form "6 Nov" (as before)
- */
-export function getDeadlineLabel(app: Application): string {
-  if (!app.deadline) return "To be announced";
-  const d = new Date(`${app.deadline}T00:00:00`);
-  if (app.deadlineTime) {
-    return `${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long" }).format(d)} ${app.deadlineTime}`;
+/** The deadline as part of a line about an open round: "until 6 Nov" */
+export function getUntilLabel(round: Application): string {
+  return round.deadline ? `until ${getDeadlineLabel(round)}` : "deadline to be announced";
+}
+
+/** Days of a program date: "23 Oct" or "23–25 Oct". Undefined while no day is fixed. */
+export function getProgramDays({ from, to }: ProgramDate): string | undefined {
+  if (!from) return undefined;
+  return to && to !== from ? shortDateRange(from, to) : shortDate(from);
+}
+
+/** What people should know about a round, one line per fact */
+export function getRoundFacts(round: Application): string[] {
+  const facts: string[] = [];
+  if (getStatus(round) !== "open") facts.push(`Applications open: ${shortDate(round.opensAt)}`);
+  if (round.deadline) facts.push(`Application deadline: ${getDeadlineLabel(round)}`);
+  for (const date of round.schedule ?? []) {
+    const when = [getProgramDays(date), date.when].filter(Boolean).join(", ") || "TBA";
+    facts.push(`${date.title}: ${when}`);
   }
-  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(d).replace("Sept", "Sep");
+  if (round.spots) facts.push(`Spots: ${round.spots}`);
+  return facts;
 }
 
-/** Days left until the deadline (negative once it has passed). */
-export function getDaysLeft(app: Application, today?: Date): number {
-  if (!app.deadline) return Number.POSITIVE_INFINITY;
-  const now = today
-    ? new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()
-    : todayBerlin();
-  const ms = day(app.deadline) - now;
-  return Math.round(ms / 86_400_000);
+// ─────────────────────────────────────────────────────────────────────────────
+// Which rounds to show
+// ─────────────────────────────────────────────────────────────────────────────
+
+export function getStatus(round: Application): ApplicationStatus {
+  const today = todayBerlin();
+  if (today < day(round.opensAt)) return "upcoming";
+  if (!round.deadline || today <= day(round.deadline)) return "open";
+  return "closed";
 }
 
-function matches(city?: CitySlug, program?: string) {
-  return (a: Application) =>
-    // A city's rounds include the joint rounds for all cities
-    (city ? a.city === city || isJointRound(a) : true) && (program ? a.program === program : true);
+/**
+ * Where the program of a round stands: "upcoming" until its first date,
+ * then "current", and "past" once the last date is over. If the last date isn't
+ * fixed to a day (e.g. "January"), it runs until the end of the semester.
+ */
+export function getProgramPhase(round: Application): ProgramPhase {
+  const today = todayBerlin();
+  const last = round.schedule?.at(-1);
+  const end = last?.to ?? last?.from ?? getSemesterEnd(round);
+  if (today > day(end)) return "past";
+  return round.startsAt && today >= day(round.startsAt) ? "current" : "upcoming";
+}
+
+/** Rounds of a city and program. Without arguments: all. */
+function getRounds(city?: CitySlug, program?: string): Application[] {
+  // A city's rounds include the joint rounds for all cities
+  const inCity = (round: Application) => !city || round.city === city || isJointRound(round);
+  return applications.filter(round => inCity(round) && (!program || round.program === program));
 }
 
 /** Open rounds, nearest deadline first. Without arguments: all locations. */
-export function getOpenApplications(
-  city?: CitySlug, program?: string, today?: Date,
-): Application[] {
-  return applications
-    .filter(matches(city, program))
-    .filter(a => getStatus(a, today) === "open")
-    .sort((a, b) => (a.deadline ? day(a.deadline) : Infinity) - (b.deadline ? day(b.deadline) : Infinity));
+export function getOpenApplications(city?: CitySlug, program?: string): Application[] {
+  const deadlineDay = (round: Application) => (round.deadline ? day(round.deadline) : Infinity);
+  return getRounds(city, program)
+    .filter(round => getStatus(round) === "open")
+    .sort((a, b) => deadlineDay(a) - deadlineDay(b));
 }
+
+/** Upcoming rounds, earliest opening first. */
+export function getUpcomingApplications(city?: CitySlug, program?: string): Application[] {
+  return getRounds(city, program)
+    .filter(round => getStatus(round) === "upcoming")
+    .sort((a, b) => day(a.opensAt) - day(b.opensAt));
+}
+
+/** The round that matters now: the open one with the nearest deadline, otherwise the next upcoming one. */
+export function getApplicationFor(city: CitySlug, program: string): Application | undefined {
+  return getOpenApplications(city, program)[0] ?? getUpcomingApplications(city, program)[0];
+}
+
+/**
+ * Like getApplicationFor, but falls back to a round that is already closed and
+ * whose program hasn't started yet. Feeds "Upcoming batch" on the city pages.
+ */
+export function getNextRoundFor(city: CitySlug, program: string): Application | undefined {
+  const closedBeforeStart = getRounds(city, program)
+    .filter(round => getStatus(round) === "closed" && getProgramPhase(round) === "upcoming")
+    .sort((a, b) => day(b.opensAt) - day(a.opensAt));
+  return getApplicationFor(city, program) ?? closedBeforeStart[0];
+}
+
+/** All rounds of a program in a city whose program is in this phase, latest first */
+export function getRoundsInPhase(city: CitySlug, program: string, phase: ProgramPhase): Application[] {
+  const start = (round: Application) => day(round.startsAt ?? round.opensAt);
+  return getRounds(city, program)
+    .filter(round => getProgramPhase(round) === phase)
+    .sort((a, b) => start(b) - start(a));
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Links
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Where "Apply" leads (PUBLIC_APPLY_URL, see docs/deployment.md) */
+const APPLY_URL = env("PUBLIC_APPLY_URL")?.trim().replace(/\/$/, "");
 
 /**
  * Where a general "Apply" button leads (homepage, program pages): straight to
@@ -210,85 +243,10 @@ export function getApplyLink(program?: string): string | undefined {
   return `${APPLY_URL}/${name ? `?program=${encodeURIComponent(name)}` : ""}`;
 }
 
-/** Upcoming rounds, earliest opening first. */
-export function getUpcomingApplications(
-  city?: CitySlug, program?: string, today?: Date,
-): Application[] {
-  return applications
-    .filter(matches(city, program))
-    .filter(a => getStatus(a, today) === "upcoming")
-    .sort((a, b) => day(a.opensAt) - day(b.opensAt));
-}
-
-/**
- * The relevant round for city + program – first the open one with the
- * nearest deadline, otherwise the next upcoming one. Feeds the program
- * pages per location (/munich/aim-connect …).
- */
-export function getApplicationFor(
-  city: CitySlug, program: string, today?: Date,
-): Application | undefined {
-  return getOpenApplications(city, program, today)[0]
-      ?? getUpcomingApplications(city, program, today)[0];
-}
-
-/**
- * Like getApplicationFor, but falls back to a round that is already closed and
- * whose program hasn't started yet. Feeds "Upcoming batch" on the city pages.
- */
-export function getNextRoundFor(
-  city: CitySlug, program: string, today?: Date,
-): Application | undefined {
-  return getApplicationFor(city, program, today)
-      ?? applications
-           .filter(matches(city, program))
-           .filter(a => getStatus(a, today) === "closed" && getProgramPhase(a) === "upcoming")
-           .sort((a, b) => day(b.opensAt) - day(a.opensAt))[0];
-}
-
-/** "ws26", "ss27": the semester's id in the database */
-export const getTermId = (a: Application): string => `${a.semester}${yy(a.year)}`.toLowerCase();
-
-/**
- * Where the program of a round stands: "upcoming" until its first date,
- * then "current", and "past" once the last date is over. If the last date isn't
- * fixed to a day (e.g. "January"), it runs until the end of the semester.
- */
-export function getProgramPhase(a: Application): "upcoming" | "current" | "past" {
-  const now = todayBerlin();
-  const last = a.schedule?.at(-1);
-  const semesterEnd = a.semester === "WS" ? `${a.year + 1}-03-31` : `${a.year}-09-30`;
-  const end = last?.to ?? last?.from ?? semesterEnd;
-  if (now > day(end)) return "past";
-  return a.startsAt && now >= day(a.startsAt) ? "current" : "upcoming";
-}
-
-/** All rounds of a program in a city whose program is in this phase, latest semester first */
-export function getRoundsInPhase(city: CitySlug, program: string, phase: ReturnType<typeof getProgramPhase>): Application[] {
-  return applications
-    .filter(matches(city, program))
-    .filter(a => getProgramPhase(a) === phase)
-    .sort((a, b) => day(b.startsAt ?? b.opensAt) - day(a.startsAt ?? a.opensAt));
-}
-
-/**
- * The round highlighted in the hero of a location page:
- * the open one with the nearest deadline – if there is none, the next upcoming one.
- */
-export function getFeaturedApplication(city: CitySlug, today?: Date): Application | undefined {
-  return getOpenApplications(city, undefined, today)[0]
-      ?? getUpcomingApplications(city, undefined, today)[0];
-}
-
 /** What the program looks like in this city: dates, visits, partners (CityProgramsPanel). */
 export const getProgramInfoHref = (city: CitySlug, program: string): string =>
   // A new location without its own page: the program page instead
   hasCityPage(city) ? `/${city}#${program}-timeline` : `/programs/${program}`;
-
-/** The round for the "Coming up" line – the next one that is not yet running. */
-export function getNextUpcoming(city: CitySlug, today?: Date): Application | undefined {
-  return getUpcomingApplications(city, undefined, today)[0];
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Rounds published in the team area (Supabase)
@@ -296,93 +254,74 @@ export function getNextUpcoming(city: CitySlug, today?: Date): Application | und
 //
 // Loaded when a page is opened (pages with `prerender = false` call liveRounds()),
 // so publishing, editing or a round opening/closing shows up without a new build.
-// Needs PUBLIC_APPLY_URL (where "Apply" leads) and the two Supabase settings,
-// see docs/deployment.md. Without them no rounds are shown.
-
-// Read at build time, or (pages created on request) from the server's environment
-const env = (name: string): string | undefined =>
-  (import.meta.env[name] as string | undefined)
-  || (typeof process !== "undefined" ? process.env?.[name] : undefined)
-  || undefined;
-const APPLY_URL = env("PUBLIC_APPLY_URL")?.trim().replace(/\/$/, "");
-const SUPABASE_URL = env("PUBLIC_SUPABASE_URL")?.trim().replace(/\/$/, "");
-const SUPABASE_KEY = env("PUBLIC_SUPABASE_ANON_KEY")?.trim();
+// Needs PUBLIC_APPLY_URL and the two Supabase settings, see docs/deployment.md.
+// Without them no rounds are shown.
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-function fromDatabase(r: any): Application | undefined {
-  const term = /^(WS|SS)\s*(\d{2})/.exec(r.semester_label ?? "");
-  if (!term || !r.location_id || !getProgram(r.program_id)) return undefined;
-  // Locations without a city page yet are shown with their name from the database
-  if (!hasCityPage(r.location_id)) extraCityNames.set(r.location_id, r.location_name || r.location_id);
+function fromDatabase(row: any): Application | undefined {
+  const term = /^(WS|SS)\s*(\d{2})/.exec(row.semester_label ?? "");
+  if (!term || !row.location_id || !getProgram(row.program_id)) return undefined;
+  if (!hasCityPage(row.location_id)) extraCityNames.set(row.location_id, row.location_name || row.location_id);
   return {
-    id: `db-${r.slug}`,
-    city: r.location_id as CitySlug,
-    program: r.program_id,
-    semester: term[1] as Semester,
+    id: `db-${row.slug}`,
+    city: row.location_id as CitySlug,
+    program: row.program_id,
+    semester: term[1] as Application["semester"],
     year: 2000 + Number(term[2]),
-    opensAt: r.opens_at,
-    deadline: r.deadline ?? undefined,
-    deadlineTime: r.deadline_time ? String(r.deadline_time).slice(0, 5) : undefined,
-    interviewsFrom: r.interviews_from ?? undefined,
-    interviewsTo: r.interviews_to ?? undefined,
-    interviewsLabel: r.interviews_label ?? undefined,
-    decisionBy: r.decision_by ?? undefined,
-    startsAt: r.starts_at ?? undefined,
-    schedule: r.schedule ?? [],
-    spots: r.spots ?? undefined,
-    intro: r.intro || undefined,
-    fee: r.fee || undefined,
-    feeIncludes: r.fee_includes || undefined,
-    applyUrl: `${APPLY_URL}/form?a=${encodeURIComponent(r.slug)}`,
+    opensAt: row.opens_at,
+    deadline: row.deadline ?? undefined,
+    deadlineTime: row.deadline_time ? String(row.deadline_time).slice(0, 5) : undefined,
+    interviewsFrom: row.interviews_from ?? undefined,
+    interviewsTo: row.interviews_to ?? undefined,
+    interviewsLabel: row.interviews_label ?? undefined,
+    decisionBy: row.decision_by ?? undefined,
+    startsAt: row.starts_at ?? undefined,
+    schedule: row.schedule ?? [],
+    spots: row.spots ?? undefined,
+    intro: row.intro || undefined,
+    fee: row.fee || undefined,
+    feeIncludes: row.fee_includes || undefined,
+    applyUrl: `${APPLY_URL}/form?a=${encodeURIComponent(row.slug)}`,
   };
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
-/** Calls one of the database's public read functions (Supabase) */
-export async function callDatabase<T>(name: string): Promise<T> {
-  if (!SUPABASE_URL || !SUPABASE_KEY) throw new Error("PUBLIC_SUPABASE_URL / PUBLIC_SUPABASE_ANON_KEY missing");
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
-    method: "POST",
-    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
-    body: "{}",
-    signal: AbortSignal.timeout(5000),
-  });
-  if (!res.ok) throw new Error(`Supabase ${res.status}`);
-  return (await res.json()) as T;
-}
+const settings = {
+  PUBLIC_APPLY_URL: APPLY_URL,
+  PUBLIC_SUPABASE_URL: SUPABASE_URL,
+  PUBLIC_SUPABASE_ANON_KEY: SUPABASE_KEY,
+};
 
-let cache: { at: number; rounds: Application[] } | undefined;
+let loadedAt = 0;
+
+/** Fills `applications`, at most once a minute. Returns a short note on how it went. */
+async function refreshRounds(): Promise<string> {
+  const missing = Object.entries(settings).filter(([, value]) => !value).map(([name]) => name);
+  if (missing.length > 0) return `off; missing ${missing.join(",")}`;
+  try {
+    if (Date.now() - loadedAt > 60_000) {
+      const rows = await callDatabase<unknown[]>("published_applications");
+      const rounds = rows.map(fromDatabase).filter(round => round !== undefined);
+      applications.splice(0, applications.length, ...rounds);
+      loadedAt = Date.now();
+    }
+    return `ok; ${applications.length} published`;
+  } catch (e) {
+    console.error("Could not load application rounds:", e);   // the last known rounds stay
+    return `error; ${String((e as Error)?.message ?? e).slice(0, 80)}`;
+  }
+}
 
 /**
  * Loads the published rounds into `applications`, so all helpers above (and every
  * component using them) see them. Call it at the top of a page
  * with `export const prerender = false`, passing Astro: the page is then kept
  * by Netlify's CDN for 5 minutes and refreshed in the background.
- * Without PUBLIC_APPLY_URL / Supabase settings no rounds are shown.
  */
 export async function liveRounds(astro?: { response: { headers: Headers } }): Promise<void> {
-  if (astro) {
-    astro.response.headers.set("Cache-Control", "public, max-age=0, must-revalidate");
-    astro.response.headers.set("Netlify-CDN-Cache-Control", "public, durable, s-maxage=300, stale-while-revalidate=86400");
-  }
-  // Diagnostic header (no secrets): which settings are present and how many rounds came back
-  const note = (v: string) => astro?.response.headers.set("X-OneAIM-Rounds", v);
-  if (!APPLY_URL || !SUPABASE_URL || !SUPABASE_KEY) {
-    note(`off; missing ${[!APPLY_URL && "PUBLIC_APPLY_URL", !SUPABASE_URL && "PUBLIC_SUPABASE_URL", !SUPABASE_KEY && "PUBLIC_SUPABASE_ANON_KEY"].filter(Boolean).join(",")}`);
-    return;
-  }
-  if (!cache || Date.now() - cache.at > 60_000) {
-    try {
-      const rows = await callDatabase<unknown[]>("published_applications");
-      cache = { at: Date.now(), rounds: rows.map(fromDatabase).filter((a): a is Application => !!a) };
-    } catch (e) {
-      // Database not reachable: keep the last known rounds (or none)
-      console.error("Could not load application rounds:", e);
-      note(`error; ${String((e as Error)?.message ?? e).slice(0, 80)}`);
-      if (!cache) return;
-    }
-  }
-  const live = cache.rounds;
-  if (!astro?.response.headers.has("X-OneAIM-Rounds")) note(`ok; ${live.length} published`);
-  applications.splice(0, applications.length, ...live);
+  const headers = astro?.response.headers;
+  headers?.set("Cache-Control", "public, max-age=0, must-revalidate");
+  headers?.set("Netlify-CDN-Cache-Control", "public, durable, s-maxage=300, stale-while-revalidate=86400");
+  // For finding problems (no secrets): which settings are missing and how many rounds came back
+  headers?.set("X-OneAIM-Rounds", await refreshRounds());
 }

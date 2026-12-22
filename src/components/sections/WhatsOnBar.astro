@@ -11,67 +11,116 @@
 // the full width; with neither the bar is left out.
 
 import {
-  getApplyLink, getCityName, getOpenApplications, getProgramInfoHref, getProgramName, getUpcomingApplications, isJointRound,
+  getApplyLink,
+  getCityName,
+  getOpenApplications,
+  getProgramInfoHref,
+  getProgramName,
+  getUpcomingApplications,
+  isJointRound,
+  type Application,
 } from "../../data/applications";
-import { cities } from "../../data/cityData";
-import { getEventCity, getEventDateLabel, getEventHref, getUpcomingEvents, signupAttributes } from "../../data/eventsData";
+import { ALL_CITY_SLUGS } from "../../data/cityData";
+import {
+  getEventCity,
+  getEventDateLabel,
+  getEventHref,
+  getUpcomingEvents,
+  signupAttributes,
+  type OneAimEvent,
+} from "../../data/eventsData";
+import { shortDate } from "../../lib/dates";
 
 const MAX = 5;
 
-const fmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
-const short = (iso: string) => fmt.format(new Date(iso)).replace("Sept", "Sep");
+/** One line of the banner. `link`: attributes of the link behind the whole line */
+interface Line {
+  city: string;
+  title: string;
+  info: string;
+  date: string;
+  action: string;
+  link: Record<string, string | undefined>;
+}
 
-const programs = [
-  ...getOpenApplications().map(r => ({
-    city: getCityName(r.city), title: getProgramName(r), date: r.deadline ? `until ${short(r.deadline)}` : "open now",
-    info: getProgramInfoHref(r.city, r.program), action: "Apply", attrs: { href: r.applyUrl },
-  })),
-  ...getUpcomingApplications().map(r => ({
-    city: getCityName(r.city), title: getProgramName(r), date: `opens ${short(r.opensAt)}`,
-    info: getProgramInfoHref(r.city, r.program), action: "Keep me posted", attrs: {
-      href: getProgramInfoHref(r.city, r.program),
-      // Joint round for all cities: people pick their city in the pop-up
-      ...(isJointRound(r)
-        ? { "data-alert-cities": cities.map(c => c.slug).join(" "), "data-title": `${getProgramName(r)} (all cities)` }
-        : { "data-alert-city": r.city, "data-alert-city-name": getCityName(r.city), "data-title": `${getProgramName(r)} in ${getCityName(r.city)}` }),
-    },
-  })),
-];
+const programLine = (round: Application) => ({
+  city: getCityName(round.city),
+  title: getProgramName(round),
+  info: getProgramInfoHref(round.city, round.program),
+});
 
-const events = getUpcomingEvents().map(e => ({
-  city: getEventCity(e), title: e.title, info: getEventHref(e),
-  date: e.dateLabel ?? (e.endDate && e.endDate !== e.date ? getEventDateLabel(e).replace(/ \d{4}/g, "") : short(e.date)),
-  action: e.signup || e.registerUrl ? "Sign up" : "Details",
-  attrs: e.signup ? { href: `/#signup-${e.id}`, ...signupAttributes(e) }
-    : e.registerUrl ? { href: e.registerUrl, target: "_blank", rel: "noopener noreferrer" }
-    : { href: getEventHref(e) },
-}));
+const openLine = (round: Application): Line => ({
+  ...programLine(round),
+  date: round.deadline ? `until ${shortDate(round.deadline)}` : "open now",
+  action: "Apply",
+  link: { href: round.applyUrl },
+});
+
+const announcedLine = (round: Application): Line => ({
+  ...programLine(round),
+  date: `opens ${shortDate(round.opensAt)}`,
+  action: "Keep me posted",
+  link: { href: getProgramInfoHref(round.city, round.program), ...alertAttributes(round) },
+});
+
+/** Opens the "Keep me posted" pop-up (SignupDialog). In a joint round people pick their city there. */
+function alertAttributes(round: Application) {
+  if (isJointRound(round)) return { "data-alert-cities": ALL_CITY_SLUGS };
+  return { "data-alert-city": round.city, "data-alert-city-name": getCityName(round.city) };
+}
+
+const eventLine = (event: OneAimEvent): Line => ({
+  city: getEventCity(event),
+  title: event.title,
+  info: getEventHref(event),
+  date: eventDate(event),
+  action: event.signup || event.registerUrl ? "Sign up" : "Details",
+  link: eventLink(event),
+});
+
+/** Without the year, except in a date written by hand */
+function eventDate(event: OneAimEvent): string {
+  const isOneDay = !event.endDate || event.endDate === event.date;
+  const days = isOneDay ? shortDate(event.date) : getEventDateLabel(event).replace(/ \d{4}/g, "");
+  return event.dateLabel ?? days;
+}
+
+function eventLink(event: OneAimEvent): Line["link"] {
+  if (event.signup) return { href: `/#signup-${event.id}`, ...signupAttributes(event) };
+  if (event.registerUrl) return { href: event.registerUrl, target: "_blank", rel: "noopener noreferrer" };
+  return { href: getEventHref(event) };
+}
+
+const programs = [...getOpenApplications().map(openLine), ...getUpcomingApplications().map(announcedLine)];
+const events = getUpcomingEvents().map(eventLine);
 
 const groups = [
-  { kind: "program", one: "Program", many: "Programs", rows: programs, all: getApplyLink() ?? "/#programs" },
-  { kind: "event",   one: "Event",   many: "Events",   rows: events,   all: "/#events" },
-].filter(g => g.rows.length > 0);
+  { kind: "program", one: "Program", many: "Programs", lines: programs, all: getApplyLink() ?? "/#programs" },
+  { kind: "event",   one: "Event",   many: "Events",   lines: events,   all: "/#events" },
+].filter(group => group.lines.length > 0);
 ---
 
 {groups.length > 0 && (
   <section class="whats-on" aria-label="What's on">
-    <div class:list={["container", "whats-on__groups", groups.length === 1 && "whats-on__groups--single"]}>
-      {groups.map(g => (
+    <div class:list={["container", "whats-on__groups", { "whats-on__groups--single": groups.length === 1 }]}>
+      {groups.map(({ kind, one, many, lines, all }) => (
         <div class="whats-on__group">
-          <span class:list={["whats-on__label", `whats-on__label--${g.kind}`]}>{g.rows.length > 1 ? g.many : g.one}</span>
+          <span class:list={["whats-on__label", `whats-on__label--${kind}`]}>{lines.length > 1 ? many : one}</span>
           <ul class="whats-on__list">
-            {g.rows.slice(0, MAX).map(r => (
+            {lines.slice(0, MAX).map(({ city, title, info, date, action, link }) => (
               <li class="whats-on__item">
-                <strong class="whats-on__city">{r.city}</strong>
+                <strong class="whats-on__city">{city}</strong>
                 <span class="whats-on__title">
-                  <span class="whats-on__name">{r.title}</span>
-                  <a class="whats-on__info" href={r.info} aria-label={`About ${r.title}, ${r.city}`}>Info</a>
+                  <span class="whats-on__name">{title}</span>
+                  <a class="whats-on__info" href={info} aria-label={`About ${title}, ${city}`}>Info</a>
                 </span>
-                <span class="whats-on__date">{r.date}</span>
-                <a class="whats-on__action" {...r.attrs} aria-label={`${r.action}: ${r.title}, ${r.city}`}>{r.action} <span class="whats-on__arrow" aria-hidden="true">→</span></a>
+                <span class="whats-on__date">{date}</span>
+                <a class="whats-on__action" {...link} aria-label={`${action}: ${title}, ${city}`}>
+                  {action} <span class="whats-on__arrow" aria-hidden="true">→</span>
+                </a>
               </li>
             ))}
-            {g.rows.length > MAX && <li><a class="whats-on__more" href={g.all}>+ {g.rows.length - MAX} more</a></li>}
+            {lines.length > MAX && <li><a class="whats-on__more" href={all}>+ {lines.length - MAX} more</a></li>}
           </ul>
         </div>
       ))}
@@ -80,14 +129,26 @@ const groups = [
 )}
 
 <style>
-  .whats-on { background: linear-gradient(90deg, var(--color-brand-blue), var(--color-accent-purple)); color: #fff; }
+  .whats-on {
+    background: linear-gradient(90deg, var(--color-brand-blue), var(--color-accent-purple));
+    color:      #fff;
+  }
 
   .whats-on__groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .whats-on__groups--single { grid-template-columns: minmax(0, 760px); justify-content: center; }
 
-  .whats-on__group { display: flex; align-items: flex-start; gap: 16px; min-width: 0; padding-block: 10px; }
+  .whats-on__group {
+    display:       flex;
+    align-items:   flex-start;
+    gap:           16px;
+    min-width:     0;
+    padding-block: 10px;
+  }
   .whats-on__group:first-child:not(:last-child) { padding-right: var(--space-6); }
-  .whats-on__group + .whats-on__group { padding-left: var(--space-6); border-left: 1px solid rgba(255, 255, 255, 0.3); }
+  .whats-on__group + .whats-on__group {
+    padding-left: var(--space-6);
+    border-left:  1px solid rgba(255, 255, 255, 0.3);
+  }
 
   .whats-on__label {
     flex:          none;
@@ -101,7 +162,7 @@ const groups = [
   .whats-on__label--program { color: var(--color-brand-blue); }
   .whats-on__label--event   { color: var(--color-accent-purple); }
 
-  .whats-on__list { flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; }
+  .whats-on__list { flex: 1; min-width: 0; }
 
   .whats-on__item {
     position:              relative;
@@ -117,13 +178,33 @@ const groups = [
   .whats-on__item + .whats-on__item { border-top: 1px solid rgba(255, 255, 255, 0.16); }
 
   .whats-on__city   { font-weight: 800; }
-  .whats-on__title  { display: flex; align-items: baseline; gap: 10px; min-width: 0; font-weight: 600; }
+  .whats-on__title  {
+    display:     flex;
+    align-items: baseline;
+    gap:         10px;
+    min-width:   0;
+    font-weight: 600;
+  }
   .whats-on__name   { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* Above the action link, which covers the whole line */
-  .whats-on__info   { position: relative; z-index: 1; color: #fff; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+  .whats-on__info   {
+    position:              relative;
+    z-index:               1;
+    color:                 #fff;
+    font-size:             12px;
+    text-decoration:       underline;
+    text-underline-offset: 3px;
+  }
   .whats-on__info::after { content: ""; position: absolute; inset: -8px -10px; }
   .whats-on__date   { font-size: 13px; white-space: nowrap; opacity: 0.9; }
-  .whats-on__action { color: #fff; font-size: 13px; font-weight: 800; white-space: nowrap; text-align: right; text-decoration: none; }
+  .whats-on__action {
+    color:           #fff;
+    font-size:       13px;
+    font-weight:     800;
+    white-space:     nowrap;
+    text-align:      right;
+    text-decoration: none;
+  }
   .whats-on__action::after { content: ""; position: absolute; inset: 0; }
   .whats-on__arrow  { display: inline-block; transition: transform var(--transition-fast); }
 
@@ -131,12 +212,24 @@ const groups = [
   .whats-on__item:hover .whats-on__arrow { transform: translateX(3px); }
   .whats-on a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
-  .whats-on__more { display: inline-block; padding-block: 4px; color: #fff; font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+  .whats-on__more {
+    display:               inline-block;
+    padding-block:         4px;
+    color:                 #fff;
+    font-size:             13px;
+    font-weight:           700;
+    text-decoration:       underline;
+    text-underline-offset: 3px;
+  }
 
   @media (max-width: 960px) {
     .whats-on__groups { grid-template-columns: minmax(0, 1fr); }
     .whats-on__group:first-child:not(:last-child) { padding-right: 0; }
-    .whats-on__group + .whats-on__group { padding-left: 0; border-left: 0; border-top: 1px solid rgba(255, 255, 255, 0.3); }
+    .whats-on__group + .whats-on__group {
+      padding-left: 0;
+      border-left:  0;
+      border-top:   1px solid rgba(255, 255, 255, 0.3);
+    }
     .whats-on__label { min-width: 84px; text-align: center; }
   }
 
@@ -150,6 +243,11 @@ const groups = [
     .whats-on__action { grid-column: 3; max-width: 76px; white-space: normal; }
     .whats-on__title { display: block; grid-column: 2; grid-row: 1; }
     .whats-on__name  { margin-right: 6px; white-space: normal; }   /* "Info" follows the last word */
-    .whats-on__date  { grid-column: 2; grid-row: 2; font-size: 12px; line-height: 16px; }
+    .whats-on__date  {
+      grid-column: 2;
+      grid-row:    2;
+      font-size:   12px;
+      line-height: 16px;
+    }
   }
 </style>

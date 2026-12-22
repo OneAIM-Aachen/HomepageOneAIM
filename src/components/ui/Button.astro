@@ -1,29 +1,19 @@
 ---
 // src/components/ui/Button.astro
-// Reusable CTA button following the OneAIM Brand Style Guide.
+// Reusable button following the OneAIM Brand Style Guide.
 //
-// variant="primary"   → AIM Blue #0052E9 (primary color, trust/medicine)
-// variant="secondary" → pink-purple gradient #D400FF → #8D2DF1
-//                        (creativity/innovation, per the guide always as a duo)
+// variant="primary"   → filled in AIM Blue
+// variant="secondary" → blue text with an outline
 
 interface Props {
-  href:      string;
-  variant?:  "primary" | "secondary";
-  external?: boolean;
-  class?:    string;
+  href:     string;
+  variant?: "primary" | "secondary";
 }
 
-const { href, variant = "primary", external = false, class: className } = Astro.props as Props;
+const { href, variant = "primary" } = Astro.props;
 ---
 
-<a
-  href={href}
-  class:list={[`btn btn--${variant}`, className]}
-  target={external ? "_blank" : undefined}
-  rel={external ? "noopener noreferrer" : undefined}
->
-  <slot />
-</a>
+<a href={href} class={`btn btn--${variant}`}><slot /></a>
 
 <style>
   .btn {
@@ -78,8 +68,6 @@ const { href, variant = "primary", external = false, class: className } = Astro.
     opacity: 1;
   }
 
-  /* Secondary: pink + purple as a gradient – per the guide always a duo */
-  /* (Style Guide p. 9–10: "Usually use together as graduation")          */
   .btn--secondary {
     background: transparent;
     color:      var(--color-brand-blue);
@@ -88,18 +76,5 @@ const { href, variant = "primary", external = false, class: className } = Astro.
 
   .btn--secondary:hover {
     background: rgba(0, 82, 233, 0.06);
-  }
-
-  /* ── Homepage hero buttons (München / Aachen) ─────────────────────
-     Larger and slightly transparent. Only these two buttons are affected.
-     Adjust padding and font size here – takes effect immediately.     */
-  .btn.hero-city-btn {
-    padding:   var(--space-4) var(--space-12);   /* ← size */
-    font-size: var(--fs-body-lg);               /* ← font */
-    opacity:   0.82;                            /* ← transparency (0–1) */
-  }
-
-  .btn.hero-city-btn:hover {
-    opacity: 1;
   }
 </style>

@@ -1,46 +1,59 @@
 // portal/src/lib/members.ts
 //
-// Data layer of the members site (/members, the OneAIM network site).
+// Data layer of the network site (/network).
 // Network logins have no table access: everything goes through the
 // database functions network_directory / network_me / network_update_me,
 // which only return what a network profile may show.
 
 import type { NetworkProfile } from "../components/network/Profile";
 import type { Post, PostDraft } from "../components/network/Board";
-import type { Answer, Field, RoleEntry, TeamRole } from "./types";
-import { IMAGES_BUCKET, friendlyError, supabase } from "./supabase";
+import type { Answer, Field, RoleEntry } from "./types";
+import { callFunction, check, IMAGES_BUCKET, supabase } from "./supabase";
+import { roleLabel } from "./teamRoles";
 
 export interface Member extends NetworkProfile {
   /** Also on the team: show the link to the team area */
   isTeam: boolean;
 }
 
-const ROLE: Record<TeamRole, string> = { president: "President", co_president: "Co-President", lead: "Team Lead", member: "Member" };
-
-/* eslint-disable @typescript-eslint/no-explicit-any */
 function mapProfile(j: any): NetworkProfile {
-  const t = j.team;
   return {
-    key: j.key, name: j.name, photo: j.photo ?? undefined, email: j.email ?? undefined, phone: j.phone ?? undefined,
-    showEmail: j.showEmail === true, showPhone: j.showPhone === true,
-    linkedin: j.linkedin ?? undefined, universities: j.universities ?? [], studyPrograms: j.studyPrograms ?? [], companies: j.companies ?? [],
-    researchGroups: j.researchGroups ?? [], publications: j.publications ?? [],
-    semester: j.semester ?? undefined, degree: j.degree ?? undefined, participations: j.participations ?? [],
-    team: t ? {
-      status: t.status, city: t.city, alumniSince: t.alumniSince ?? undefined,
-      label: t.position || (t.role === "lead" && t.department ? `Team Lead | ${t.department}` : ROLE[t.role as TeamRole]),
-      history: (t.history ?? []).map((h: any) => ({
-        id: h.id, city: h.city, role: h.role, department: h.department ?? undefined, position: h.position ?? undefined,
-        from: h.from, to: h.to ?? undefined,
-      }) as RoleEntry),
-    } : undefined,
+    key: j.key,
+    name: j.name,
+    photo: j.photo ?? undefined,
+    email: j.email ?? undefined,
+    phone: j.phone ?? undefined,
+    showEmail: j.showEmail === true,
+    showPhone: j.showPhone === true,
+    linkedin: j.linkedin ?? undefined,
+    universities: j.universities ?? [],
+    studyPrograms: j.studyPrograms ?? [],
+    companies: j.companies ?? [],
+    researchGroups: j.researchGroups ?? [],
+    publications: j.publications ?? [],
+    semester: j.semester ?? undefined,
+    degree: j.degree ?? undefined,
+    participations: j.participations ?? [],
+    team: j.team ? mapTeam(j.team) : undefined,
   };
 }
-/* eslint-enable @typescript-eslint/no-explicit-any */
 
-function check<T>(res: { data: T; error: unknown }): T {
-  if (res.error) throw new Error(friendlyError(res.error));
-  return res.data;
+function mapTeam(t: any): NetworkProfile["team"] {
+  return {
+    status: t.status,
+    city: t.city,
+    alumniSince: t.alumniSince ?? undefined,
+    label: roleLabel(t),
+    history: (t.history ?? []).map((h: any): RoleEntry => ({
+      id: h.id,
+      city: h.city,
+      role: h.role,
+      department: h.department ?? undefined,
+      position: h.position ?? undefined,
+      from: h.from,
+      to: h.to ?? undefined,
+    })),
+  };
 }
 
 /** Signs in; only people in the OneAIM network (and team members) are let in. */
@@ -59,11 +72,11 @@ export async function memberLogout() {
   await supabase.auth.signOut();
 }
 
+/** The signed-in person; null when nobody is signed in or the login isn't part of the network */
 export async function currentMember(): Promise<Member | null> {
   const { data } = await supabase.auth.getSession();
   if (!data.session) return null;
-  const { data: ok } = await supabase.rpc("is_network_member");
-  if (ok !== true) return null;
+  // The database refuses this to everyone outside the network
   const { data: me, error } = await supabase.rpc("network_me");
   if (error || !me) return null;
   return { ...mapProfile(me), isTeam: !!(me as { isTeam?: boolean }).isTeam };
@@ -73,7 +86,9 @@ export async function fetchDirectory(): Promise<NetworkProfile[]> {
   return (check(await supabase.rpc("network_directory")) as unknown[]).map(mapProfile);
 }
 
-export type MemberPatch = Partial<Pick<NetworkProfile, "phone" | "showEmail" | "showPhone" | "linkedin" | "universities" | "studyPrograms" | "companies" | "researchGroups" | "publications" | "semester" | "degree" | "photo">>;
+type MemberPatch = Partial<Pick<NetworkProfile,
+  "phone" | "showEmail" | "showPhone" | "linkedin" | "universities" | "studyPrograms" | "companies" | "researchGroups"
+  | "publications" | "semester" | "degree" | "photo">>;
 
 export async function updateMe(p: MemberPatch) {
   check(await supabase.rpc("network_update_me", { p }));
@@ -91,7 +106,9 @@ export async function uploadMemberPhoto(file: File): Promise<string> {
 
 /** "Forgot password?" / first login: emails a link if the address belongs to someone in the network. */
 export async function requestMemberLink(email: string) {
-  const { error } = await supabase.functions.invoke("team-accounts", { body: { action: "reset", site: "members", email: email.trim() } });
+  const { error } = await supabase.functions.invoke("team-accounts", {
+    body: { action: "reset", site: "members", email: email.trim() },
+  });
   if (error) throw new Error("Could not send the link. Please try again later.");
 }
 
@@ -99,7 +116,9 @@ export async function requestMemberLink(email: string) {
 export async function redeemMemberLink(tokenHash: string, type: "invite" | "recovery"): Promise<Member | null> {
   await supabase.auth.signOut();
   const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
-  if (error || !data.user) throw new Error("This link has expired or was already used. Use “Forgot password?” on the login page to get a new one.");
+  if (error || !data.user) {
+    throw new Error("This link has expired or was already used. Use “Forgot password?” on the login page to get a new one.");
+  }
   return currentMember();
 }
 
@@ -116,7 +135,10 @@ export async function fetchMyApplications(): Promise<MyApplication[]> {
   return (data ?? []) as MyApplication[];
 }
 
-export type WelcomeState = { state: "set_password"; email: string; name: string } | { state: "login"; email?: string } | { state: "invalid" };
+export type WelcomeState =
+  | { state: "set_password"; email: string; name: string }
+  | { state: "login"; email?: string }
+  | { state: "invalid" };
 
 /** Welcome link (/network/welcome?invite=…): what it should show. Never uses the link up. */
 export async function welcomeStatus(token: string): Promise<WelcomeState> {
@@ -127,11 +149,14 @@ export async function welcomeStatus(token: string): Promise<WelcomeState> {
 
 /** Sets the first password via the welcome link, then logs in. */
 export async function acceptWelcome(token: string, password: string): Promise<"ok" | "login"> {
-  const { data, error } = await supabase.functions.invoke("team-accounts", { body: { action: "welcome_set_password", token, password } });
+  const { data, error } = await supabase.functions.invoke("team-accounts", {
+    body: { action: "welcome_set_password", token, password },
+  });
   if (data?.state === "login") return "login";
-  if (error || !data?.ok) throw new Error(data?.error === "password_too_short" ? "Please use at least 10 characters." : "The password couldn't be saved. Please try again.");
-  const { error: e2 } = await supabase.auth.signInWithPassword({ email: data.email, password });
-  if (e2) throw new Error(e2.message);
+  if (data?.error === "password_too_short") throw new Error("Please use at least 10 characters.");
+  if (error || !data?.ok) throw new Error("The password couldn't be saved. Please try again.");
+  const signIn = await supabase.auth.signInWithPassword({ email: data.email, password });
+  if (signIn.error) throw new Error(signIn.error.message);
   return "ok";
 }
 
@@ -145,16 +170,16 @@ const EMAIL_CHANGE_ERRORS: Record<string, string> = {
 /** Own name (e.g. a typo or a new name); the team profile follows */
 export async function updateMyName(first: string, last: string) {
   const { error } = await supabase.rpc("network_update_my_name", { p_first: first, p_last: last });
-  if (error) throw new Error(/invalid_name/.test(error.message) ? "Please enter a valid name (no links or special characters)." : "Your name couldn't be saved. Please try again.");
+  if (error && /invalid_name/.test(error.message)) throw new Error("Please enter a valid name (no links or special characters).");
+  if (error) throw new Error("Your name couldn't be saved. Please try again.");
 }
 
 /** Sends a confirmation link to the new address; the change happens when it's clicked. */
 export async function requestEmailChange(email: string) {
-  const { data, error } = await supabase.functions.invoke("team-accounts", { body: { action: "email_change_request", email: email.trim() } });
-  if (data?.ok) return;
-  let code = data?.error as string | undefined;
-  if (!code && error && "context" in error) code = (await (error as { context: Response }).context.json().catch(() => ({})))?.error;
-  throw new Error(EMAIL_CHANGE_ERRORS[code ?? ""] ?? "The confirmation email couldn't be sent. Please try again later.");
+  await callFunction("team-accounts", { action: "email_change_request", email: email.trim() }, {
+    messages: EMAIL_CHANGE_ERRORS,
+    fallback: () => "The confirmation email couldn't be sent. Please try again later.",
+  });
 }
 
 export type EmailChangeState = { state: "changed" | "done"; email: string } | { state: "expired" | "invalid" | "taken" };
@@ -173,17 +198,26 @@ export async function setMemberPassword(password: string) {
 
 // ── Board (jobs, events, news) ───────────────────────────────────────────
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
+/** A post as network_board() returns it (camelCase) or as a row of the table network_posts */
 export function mapPost(j: any): Post {
   return {
-    id: j.id, kind: j.kind, title: j.title, organization: j.organization ?? undefined, location: j.location ?? undefined,
-    date: j.date ?? j.date_on ?? undefined, link: j.link ?? undefined, body: j.body, status: j.status,
-    authorName: j.authorName ?? j.author_name, authorIsTeam: j.authorIsTeam ?? j.author_is_team ?? false,
-    reviewNote: j.reviewNote ?? j.review_note ?? undefined, reviewedBy: j.reviewed_by ?? undefined,
-    createdAt: j.createdAt ?? j.created_at, mine: j.mine ?? false,
+    id: j.id,
+    kind: j.kind,
+    title: j.title,
+    organization: j.organization ?? undefined,
+    location: j.location ?? undefined,
+    date: j.date ?? j.date_on ?? undefined,
+    link: j.link ?? undefined,
+    body: j.body,
+    status: j.status,
+    authorName: j.authorName ?? j.author_name,
+    authorIsTeam: j.authorIsTeam ?? j.author_is_team ?? false,
+    reviewNote: j.reviewNote ?? j.review_note ?? undefined,
+    reviewedBy: j.reviewed_by ?? undefined,
+    createdAt: j.createdAt ?? j.created_at,
+    mine: j.mine ?? false,
   };
 }
-/* eslint-enable @typescript-eslint/no-explicit-any */
 
 export async function fetchBoard(): Promise<Post[]> {
   return (check(await supabase.rpc("network_board")) as unknown[]).map(mapPost);
@@ -201,14 +235,15 @@ export async function withdrawPost(id: string) {
 /** "Keep me posted about OneAIM in <city>": one switch per city (signed in, so no confirmation email) */
 export type CityUpdate = { locationId: string; name: string; subscribed: boolean };
 export async function fetchMyCityUpdates(): Promise<CityUpdate[]> {
-  return (check(await supabase.rpc("my_city_updates")) as { location_id: string; name: string; subscribed: boolean }[])
-    .map(r => ({ locationId: r.location_id, name: r.name, subscribed: r.subscribed }));
+  const rows = check(await supabase.rpc("my_city_updates")) as { location_id: string; name: string; subscribed: boolean }[];
+  return rows.map(r => ({ locationId: r.location_id, name: r.name, subscribed: r.subscribed }));
 }
 export async function setMyCityUpdate(locationId: string, on: boolean) {
   check(await supabase.rpc("set_my_city_update", { p_location: locationId, p_on: on }));
 }
 
-/** Application form: do this email and name belong to a profile with a login? (Nothing is revealed without the matching name.) */
+/** Application form: do this email and name belong to a profile with a login?
+ *  (Nothing is revealed without the matching name.) */
 export async function hasAccount(email: string, name: string): Promise<boolean> {
   const { data } = await supabase.rpc("apply_account_hint", { p_email: email, p_name: name });
   return data === true;

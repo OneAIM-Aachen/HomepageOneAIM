@@ -19,3 +19,10 @@
 # see src/data/applications.ts); Netlify keeps them for 5 minutes.
 [build.environment]
   NODE_VERSION = "22"
+
+# Browsers keep photos for a day and may show them for another week while they check for
+# a new version. So: when you replace a photo, give it a new file name.
+[[headers]]
+  for = "/images/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400, stale-while-revalidate=604800"

@@ -1,5 +1,8 @@
 ---
 import Base from "../../layouts/Base.astro";
-import { ProfileUpdatePage } from "../../components/apply/ApplyPages";
+import { FirstScreen } from "../../components/apply/ApplyFrame";
+import { ProfileUpdatePage } from "../../components/apply/EmailLinkPages";
 ---
-<Base title="Update your profile · OneAIM"><ProfileUpdatePage client:only="preact" /></Base>
+<Base title="Update your profile · OneAIM">
+  <ProfileUpdatePage client:only="preact"><FirstScreen slot="fallback" /></ProfileUpdatePage>
+</Base>

@@ -1,80 +1,24 @@
 ---
 // src/components/sections/CityTeamCarousel.astro
 //
-// Team section of the location pages – implementation of draft 3a
-// ("City Team Options.dc.html", "Lead row + team row, arrow scrolling").
-//
-// ONE horizontally scrolling row with all members (President and
-// Team Leads not separated – they stand at the front and carry their role
-// in the description; the President card stays blue). Arrow buttons scroll
-// the row; hovering over a person reveals a LinkedIn overlay
-// (only if a link is stored).
-//
-// Role line below the name:
-//   President  → "President | <Team>"
-//   Team Lead  → "Team Lead | <Team>"
-//   Alumni     → "Alumni"
-//   otherwise  → "<Team>"
-//
-// The members come from the team area (Team overview): if `citySlug` is set, the
-// row fills itself automatically (President first, then founders, then
-// Team Leads, then all remaining, alumni last). As long as the database is
-// empty for the location, the placeholder cards remain. `members` overrides
-// the database.
+// Team section of a city page: one row with everyone in the city, scrolled with the arrows
+// or by swiping. Hovering over a person shows the link to their LinkedIn profile.
+// Only used when the city has members (CityBlueprint). They come from the team area
+// (Team overview); the order and the line below the name are set in teamData.ts.
 
-import { getVisibleMembersByCity, isPresident, roleLine } from "../../data/teamData";
-import type { TeamMember as DbMember } from "../../data/teamData";
 import type { CitySlug } from "../../data/cityData";
-
-interface CardMember {
-  name: string;
-  /** Displayed line below the name – the person's team */
-  position: string;
-  photo?: string;
-  linkedin?: string;
-  president?: boolean;
-}
+import { resized } from "../../data/media";
+import { getVisibleMembersByCity, initials, isPresident, roleLine } from "../../data/teamData";
 
 interface Props {
-  city?: string;
-  citySlug?: CitySlug;
-  /** Optional link to the separate team page */
-  teamHref?: string;
-  members?: CardMember[];
+  /** Display name, e.g. "Munich" */
+  city: string;
+  citySlug: CitySlug;
+  /** Link to the page with the whole team */
+  teamHref: string;
 }
 
-const {
-  city = "[City]",
-  citySlug,
-  teamHref,
-  members,
-} = Astro.props as Props;
-
-// Initials as a photo substitute, e.g. "Lucas Gildehaus" → "LG".
-const initials = (name: string): string =>
-  name.split(/\s+/).map(part => part[0] ?? "").join("").slice(0, 2).toUpperCase();
-
-const fromDb = (m: DbMember): CardMember => ({
-  name:      m.name,
-  position:  roleLine(m),
-  photo:     m.photo,
-  linkedin:  m.linkedIn,
-  president: isPresident(m),
-});
-
-// Order: President, founders, Team Leads, all remaining, alumni last
-// (defined once in teamData.ts, shared with /team).
-const dbAll = citySlug
-  ? getVisibleMembersByCity(citySlug).map(fromDb)
-  : [];
-
-// Props → database → placeholders (as long as the database is empty)
-const resolvedMembers = members ?? (dbAll.length ? dbAll : [
-  { name: "[Name]", position: "President | [Team]", president: true },
-  { name: "[Name]", position: "Team Lead | [Team]" },
-  { name: "[Name]", position: "Team Lead | [Team]" },
-  ...Array.from({ length: 7 }, () => ({ name: "[Name]", position: "[Team]" })),
-]);
+const { city, citySlug, teamHref } = Astro.props;
 ---
 
 <section class="ctc" aria-labelledby="ctc-heading">
@@ -85,47 +29,46 @@ const resolvedMembers = members ?? (dbAll.length ? dbAll : [
     </div>
     <div class="ctc__head-actions">
       <div class="ctc__nav">
-        <button type="button" class="ctc__nav-btn" data-nav="prev" data-row="team" aria-label="Scroll team back">←</button>
-        <button type="button" class="ctc__nav-btn" data-nav="next" data-row="team" aria-label="Scroll team forward">→</button>
+        <button type="button" class="ctc__nav-btn" data-nav="prev" aria-label="Scroll team back">←</button>
+        <button type="button" class="ctc__nav-btn" data-nav="next" aria-label="Scroll team forward">→</button>
       </div>
-      {teamHref && <a class="ctc__all" href={teamHref}>Full team overview →</a>}
+      <a class="ctc__all" href={teamHref}>Full team overview →</a>
     </div>
   </div>
 
-  <div class="ctc__block">
-    <div class="ctc__scroll" data-scroll="team" tabindex="0">
-      {resolvedMembers.map(m => (
-        <div class={`ctc__lead ${m.president ? "ctc__lead--president" : ""}`}>
-          {m.linkedin && (
-            <a class="ctc__overlay" href={m.linkedin} target="_blank" rel="noopener noreferrer"
-               aria-label={`${m.name} on LinkedIn`}>
-              <span class="ctc__in">in</span>
-            </a>
-          )}
-          {m.photo
-            ? <img class="ctc__lead-photo" src={m.photo} alt="" loading="lazy" decoding="async" />
-            : <span class="ctc__lead-photo ctc__slot" aria-hidden="true">{initials(m.name)}</span>}
-          <div>
-            <p class="ctc__lead-name">{m.name}</p>
-            <p class="ctc__lead-role">{m.position}</p>
-          </div>
+  <div class="ctc__scroll" tabindex="0">
+    {getVisibleMembersByCity(citySlug).map(m => (
+      <div class:list={["ctc__lead", { "ctc__lead--president": isPresident(m) }]}>
+        {m.linkedIn && (
+          <a
+            class="ctc__overlay"
+            href={m.linkedIn}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`${m.name} on LinkedIn`}
+          >
+            <span class="ctc__in">in</span>
+          </a>
+        )}
+        {m.photo
+          ? <img class="ctc__lead-photo" loading="lazy" decoding="async" src={resized(m.photo, 480)} alt="" />
+          : <span class="ctc__lead-photo ctc__initials" aria-hidden="true">{initials(m.name)}</span>}
+        <div>
+          <p class="ctc__lead-name">{m.name}</p>
+          <p class="ctc__lead-role">{roleLine(m)}</p>
         </div>
-      ))}
-    </div>
+      </div>
+    ))}
   </div>
 
   <script is:inline>
     (function () {
-      var root = document.currentScript.closest(".ctc");
-      if (!root) return;
-      [].slice.call(root.querySelectorAll("[data-nav]")).forEach(function (btn) {
+      var row = document.querySelector(".ctc__scroll");
+      document.querySelectorAll(".ctc [data-nav]").forEach(function (btn) {
         btn.addEventListener("click", function () {
-          var row = root.querySelector('[data-scroll="' + btn.getAttribute("data-row") + '"]');
-          if (!row) return;
-          var dir = btn.getAttribute("data-nav") === "next" ? 1 : -1;
-          // Roughly one screen width of the row, so cards do not
-          // end up half cut off.
-          row.scrollBy({ left: dir * row.clientWidth * 0.8, behavior: "smooth" });
+          // Not quite a full row width, so the last card stays in view
+          var step = row.clientWidth * 0.8;
+          row.scrollBy({ left: btn.dataset.nav === "next" ? step : -step });
         });
       });
     })();
@@ -160,34 +103,21 @@ const resolvedMembers = members ?? (dbAll.length ? dbAll : [
     margin-bottom:  var(--space-2);
   }
 
+  .ctc__head-actions { display: flex; align-items: center; gap: var(--space-4); margin-left: auto; }
+
   .ctc__all { font-size: 14px; font-weight: var(--fw-bold); color: var(--color-brand-blue); white-space: nowrap; }
+
+  .ctc__nav { display: flex; gap: 8px; }
+
+  /* The link gets a line of its own; you swipe the row, so no arrows */
+  @media (max-width: 760px) {
+    .ctc__head-actions { width: 100%; justify-content: flex-end; }
+    .ctc__nav          { display: none; }
+  }
 
   /* Phones: at least 44 px tap height */
   @media (max-width: 560px) {
     .ctc__all { display: inline-flex; align-items: center; min-height: 44px; }
-  }
-
-  /* Arrows, then the team overview link on the far right. When the head row
-     wraps (narrow screens), the actions keep to the right on their own line. */
-  .ctc__head-actions { margin-left: auto; }
-  @media (max-width: 760px) {
-    .ctc__head-actions {
-      width:           100%;
-      justify-content: flex-end;
-    }
-
-  }
-
-  .ctc__block { display: flex; flex-direction: column; gap: var(--space-4); }
-
-  .ctc__head-actions { display: flex; align-items: center; gap: var(--space-4); }
-
-  .ctc__nav { display: flex; gap: 8px; }
-
-  /* On phones you swipe the row directly, the arrows just take up space.
-     (Placed after the base rule above, which would otherwise win.) */
-  @media (max-width: 760px) {
-    .ctc__nav { display: none; }
   }
 
   .ctc__nav-btn {
@@ -207,7 +137,7 @@ const resolvedMembers = members ?? (dbAll.length ? dbAll : [
 
   .ctc__nav-btn:hover { border-color: var(--color-brand-blue); color: var(--color-brand-blue); }
 
-  /* Scrolling row – scrollbar hidden, keyboard keeps access */
+  /* ── Scrolling row ────────────────────────────────────────── */
   .ctc__scroll {
     display:         flex;
     gap:             20px;
@@ -225,23 +155,11 @@ const resolvedMembers = members ?? (dbAll.length ? dbAll : [
     border-radius: var(--radius-md);
   }
 
-  /* Initials instead of a photo – same look as on the team page */
-  .ctc__slot {
-    display:         flex;
-    align-items:     center;
-    justify-content: center;
-    font-family:     var(--font-display);
-    font-size:       34px;
-    font-weight:     800;
-    color:           var(--color-brand-blue);
-    background:      #EDF2FF;
-  }
-
-  /* ── Lead cards ───────────────────────────────────────────── */
+  /* ── Person ───────────────────────────────────────────────── */
   .ctc__lead {
     position:       relative;
     flex:           0 0 220px;
-    background:     #EDF2FF;
+    background:     var(--color-bg-tint);
     border-radius:  20px;
     padding:        18px 16px 20px;
     display:        flex;
@@ -259,6 +177,17 @@ const resolvedMembers = members ?? (dbAll.length ? dbAll : [
     background:    var(--color-bg-surface);
   }
 
+  /* No photo */
+  .ctc__initials {
+    display:         flex;
+    align-items:     center;
+    justify-content: center;
+    font-family:     var(--font-display);
+    font-size:       34px;
+    font-weight:     800;
+    color:           var(--color-brand-blue);
+  }
+
   .ctc__lead-name { font-size: 17px; font-weight: 800; color: var(--color-brand-blue-dark); }
   .ctc__lead-role { font-size: 12px; font-weight: var(--fw-bold); color: var(--color-brand-blue); margin-top: 3px; }
 
@@ -266,7 +195,7 @@ const resolvedMembers = members ?? (dbAll.length ? dbAll : [
   .ctc__lead--president .ctc__lead-photo { border: 4px solid rgba(255, 255, 255, 0.4); }
   .ctc__lead--president .ctc__lead-name { color: var(--color-text-on-dark); }
   .ctc__lead--president .ctc__lead-role { color: #A6BEFF; }
-  .ctc__lead--president .ctc__slot { background: rgba(255, 255, 255, 0.14); color: rgba(255, 255, 255, 0.75); border-color: rgba(255, 255, 255, 0.4); }
+  .ctc__lead--president .ctc__initials { background: rgba(255, 255, 255, 0.14); color: rgba(255, 255, 255, 0.75); }
 
   /* ── LinkedIn overlay ─────────────────────────────────────── */
   .ctc__overlay {

@@ -1,64 +1,40 @@
 // src/components/navigation/navData.ts
 //
-// Single source of the navigation structure (Single Source of Truth).
-//
-// The program entries come from src/data/programs.ts, so that a new
-// program does not have to be maintained in two places.
+// Entries of the menu bar (Header.astro). Cities and programs come from cityData.ts and
+// programs.ts, so a new one appears here by itself. Contact and the legal pages are only
+// in the footer (Footer.astro).
 
+import { cities } from "../../data/cityData";
 import { programNavItems } from "../../data/programs";
-import { cities }          from "../../data/cityData";
 
 export interface NavItem {
   label: string;
-  href:  string;
-  /**
-   * Sub-entries. If the field is set, the header renders an expand/collapse
-   * button with a dropdown instead of a link (see Header.astro).
-   */
+  /** Empty for a group: it only opens its sub-entries */
+  href: string;
+  /** Sub-entries, shown as a dropdown */
   children?: NavItem[];
   /** Opens in a new tab (separate sites such as the members network) */
   newTab?: boolean;
 }
 
-/**
- * Locations – target of the "Locations" dropdown in the header.
- * Derived from the location database (cityData.ts): a new entry
- * there appears here automatically.
- */
-export const locationItems: NavItem[] = cities.map(city => ({
+const locationItems: NavItem[] = cities.map(city => ({
   label: city.displayName,
-  href:  `/${city.slug}`,
+  href: `/${city.slug}`,
 }));
 
-/**
- * Community – people and institutions around OneAIM.
- */
-/** Network site for all members (separate address, see docs/deployment.md); only where it's set up */
-const NETWORK_URL = import.meta.env.PUBLIC_NETWORK_URL?.replace(/\/$/, "");
+/** The members network has its own address (docs/deployment.md); without it no entry */
+const networkUrl = import.meta.env.PUBLIC_NETWORK_URL?.replace(/\/$/, "");
 
-export const communityItems: NavItem[] = [
-  { label: "Partners & Sponsors", href: "/partners"     },
-  { label: "Team",                href: "/team"         },
-  // The members network has its own address; without it (local development) no entry
-  ...(NETWORK_URL ? [{ label: "Members network", href: `${NETWORK_URL}/`, newTab: true }] : []),
+const communityItems: NavItem[] = [
+  { label: "Partners & Sponsors", href: "/partners" },
+  { label: "Team", href: "/team" },
+  ...(networkUrl ? [{ label: "Members network", href: `${networkUrl}/`, newTab: true }] : []),
 ];
 
-/**
- * Global top-level navigation.
- *
- * "Contact Us", "Datenschutz" and "Impressum" deliberately live only in the
- * footer (see Footer.astro) – the header stays limited to content.
- *
- * "Locations" and "Programs" only bundle their sub-entries and deliberately
- * have no target of their own (href empty): there is no overview page,
- * the individual pages are reachable directly via the dropdown.
- */
 export const globalNavItems: NavItem[] = [
-  { label: "Locations",    href: "",              children: locationItems },
-  { label: "Programs",     href: "",              children: programNavItems },
-  { label: "Community",    href: "",              children: communityItems },
-  { label: "News",         href: "/news"          },
-  { label: "Publications", href: "/publications"  },
+  { label: "Locations", href: "", children: locationItems },
+  { label: "Programs", href: "", children: programNavItems },
+  { label: "Community", href: "", children: communityItems },
+  { label: "News", href: "/news" },
+  { label: "Publications", href: "/publications" },
 ];
-
-

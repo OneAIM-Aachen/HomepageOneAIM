@@ -1,310 +1,116 @@
 ---
 // src/components/sections/CityProgramsPanel.astro
 //
-// "Our programs in [City]" – implementation of draft 6a
-// ("City Past Programs Options.dc.html", "Full Connect panel").
+// "Our programs in [City]" on a city page: one pill per program, each opens a panel.
+//   • AIM Connect: intro, three key components, where the program stands and the
+//     semester timeline. The timeline has a tab per view: "Upcoming batch" (with fee
+//     and Apply), "Current batch" and the past ones, with a sub-tab per semester. A city
+//     without a past batch shows one of another city ("Example program").
+//   • AIM Code: the open or announced round, or a note that the next course is being
+//     planned, and the schedule of the last course.
+//   • AIM Innovate: the open or announced round, or "Coming soon".
 //
-// Structure:
-//   • Program pills (AIM Connect / AIM Code) switch panels
-//   • AIM Connect: intro + photo → "Three key components" (numbered bar)
-//     → semester timeline, the same views in every city (tab bar, also with one view):
-//     "Upcoming batch" once the next application is set up (fee card, "Already on board"
-//     partner picker, Apply), "Current batch" while one runs (both can show), and
-//     "How the last batches went" (one sub-tab per semester, newest first). A city
-//     without a past batch shows the fullest past batch of another city instead
-//     ("Example program"). All of it comes from the rounds and partners in the team area.
-//   • The partner picker shows LOGOS as buttons and automatically cycles
-//     through the partners (every 4 s). A click selects manually and stops
-//     the cycling; with prefers-reduced-motion it never starts at all.
-//   • AIM Code: intro + "Last semester" recap + CTA + photo
-//
-// STATE: scaffold. City-specific facts (dates, partners, fee) appear as
-// [placeholders] or come – where available – from src/data/applications.ts
-// (application opening and deadline for AIM Connect). The explanatory program
-// texts are deliberately fixed: they are the same at all locations.
-//
-// Interactivity is pure inline JS (hidden attributes) – no framework.
+// The texts about the programs are the same in every city. Photos, tabs and the course
+// schedule: src/data/cityData.ts. Rounds and partners come from the team area; how they
+// become batches and timelines: src/data/connectBatches.ts.
 
-import { applications, getApplicationFor, getCityName, getDeadlineLabel, getNextRoundFor, getProgramPhase, getRoundsInPhase, getStatus, getTermId, getTermLabel, isJointRound, type Application, type ProgramDate } from "../../data/applications";
+import { getApplicationFor, getCityName, getRoundFacts, getStatus, getTermId, getTermLabel } from "../../data/applications";
 import { cityData, type CitySlug } from "../../data/cityData";
-import { batchPartners, type BatchPartner } from "../../data/partners";
-import BatchRow, { type TimelineRow } from "../BatchRow.astro";
+import {
+  feeLabel, getConnectBatches, getConnectStatus, intoColumns, pastBatchRows, programRows, upcomingBatchRows,
+} from "../../data/connectBatches";
+import { resized, srcSet } from "../../data/media";
+import { getBatchPartners } from "../../data/partners";
+import BatchRow from "../BatchRow.astro";
 
 interface Props {
-  city?: string;
-  citySlug?: CitySlug;
-  contactHref?: string;
-  applyHref?: string;
-  /** Text of the fee card; amount and "Included" come from the application (team area → Setup → Spots & fee) */
-  fee?: { note: string };
-  codeRecap?: { term: string; text: string };
+  /** Display name, e.g. "Munich" */
+  city: string;
+  citySlug: CitySlug;
 }
 
-// While no round with program dates is published
-const USUAL_DATES: ProgramDate[] = [
-  { title: "Kickoff Weekend", text: "Get to know your cohort: team building and intro talks." },
-  { title: "Partner visits & workshops", when: "Weekly", text: "One visit or workshop per week with our partners: hospitals, labs, companies and startups." },
-  { title: "Makeathon", text: "An intensive build weekend. Your team turns its project into a prototype." },
-  { title: "Summit", text: "The closing event: final pitches in front of partners and guests." },
-];
+const { city, citySlug } = Astro.props;
+const db = cityData[citySlug];
 
-const {
-  city        = "[City]",
-  citySlug,
-  contactHref = "/contact",
-  applyHref,
+// ── AIM Connect ──
+const fieldTerm = db.connectFieldTerm ?? "MedTech";
+const batches = getConnectBatches(citySlug);
+const { upcoming, current, example } = batches;
+const status = getConnectStatus(city, batches);
+const applicationsOpen = upcoming !== undefined && getStatus(upcoming) === "open";
 
-  fee = {
-    note: "Participation fee, due only after a positive interview and your invitation to the batch.",
+// The fee only matters to people who can apply
+const fee = applicationsOpen ? feeLabel(upcoming.fee) : undefined;
+const feeIncludes = (upcoming?.feeIncludes ?? "").split("\n").map(line => line.trim()).filter(Boolean);
+
+// The upcoming and the current batch look alike: timeline, partners in a box below, Apply
+const batchViews = [
+  upcoming && {
+    key: "next",
+    tab: "Upcoming batch",
+    shortTab: "Upcoming",
+    caption: `The upcoming batch (${getTermLabel(upcoming)})`,
+    rows: upcomingBatchRows(upcoming),
+    partners: getBatchPartners(citySlug, getTermId(upcoming)).filter(p => p.name.trim()),
+    partnersTitle: "Already on board for the upcoming batch",
+    more: "will",
   },
+  current && {
+    key: "current",
+    tab: "Current batch",
+    shortTab: "Current",
+    caption: `The current batch (${getTermLabel(current)})`,
+    rows: programRows(current.schedule),
+    partners: getBatchPartners(current.city, getTermId(current)).filter(p => p.name.trim()),
+    partnersTitle: "On board for the current batch",
+    more: "can",
+  },
+].filter(view => view !== undefined);
 
-  codeRecap    = { term: "[Term]", text: "[What the last edition looked like: courses, workshops, outcomes]" },
-} = Astro.props as Props;
-
-// Batches of this city. Upcoming: the next round whose program hasn't started;
-// after the deadline it stays, so the timeline keeps its dates.
-const running  = citySlug ? getRoundsInPhase(citySlug, "aim-connect", "current")[0] : undefined;
-const nextRound = citySlug ? getNextRoundFor(citySlug, "aim-connect") : undefined;
-const round    = nextRound && nextRound.id !== running?.id ? nextRound : undefined;
-const finished = citySlug ? getRoundsInPhase(citySlug, "aim-connect", "past").filter(r => r.schedule?.length) : [];
-
-// Partners of a batch (team area: Website → AIM Connect partners)
-const partnersOf = (c: CitySlug, term: string) => batchPartners.filter(p => p.city === c && p.term === term);
-// "Upcoming batch" once the next application (round) is set up, "Current batch" while
-// one runs: independent of each other, so both can show.
-const showNext = !!round;
-
-// Field term in the Connect texts: default "MedTech", Munich says "HealthTech".
-const fieldTerm = (citySlug ? cityData[citySlug]?.connectFieldTerm : undefined) ?? "MedTech";
-
-// Same format as the fixed dates ("23–25 Oct"): day first, month short.
-// en-GB abbreviates September as "Sept" – normalize to three letters
-// so it matches the hand-maintained dates ("23–25 Oct").
-const fmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
-const compact = { format: (x: Date) => fmt.format(x).replace("Sept", "Sep") };
-const dayNum  = new Intl.DateTimeFormat("en-GB", { day: "numeric" });
-const noDate = citySlug ? "TBA" : "[Date]";
-const d = (iso?: string) => (iso ? compact.format(new Date(iso)) : noDate);
-
-// Range in the same format as the fixed dates: "18–22 Sep" or "19 Oct–13 Dec".
-const dRange = (from?: string, to?: string) => {
-  if (!from || !to) return noDate;
-  const a = new Date(from), b = new Date(to);
-  return a.getMonth() === b.getMonth()
-    ? `${dayNum.format(a)}–${compact.format(b)}`
-    : `${compact.format(a)}–${compact.format(b)}`;
-};
-
-const dateOf = (p: ProgramDate) => (p.to && p.to !== p.from ? dRange(p.from, p.to) : d(p.from));
-
-const applicationSteps: TimelineRow[] = [
-  { date: d(round?.opensAt),  dot: "hollow", title: "Applications open",     text: "Apply online. Open to students of all disciplines." },
-  { date: round && !round.deadline ? "TBA" : d(round?.deadline), dot: "hollow", title: "Application deadline",  text: "Last day to submit your application." },
-  { date: round?.interviewsLabel ?? dRange(round?.interviewsFrom, round?.interviewsTo), dot: "hollow", title: "Interviews", text: "Short personal conversations. We want to get to know you, not grill you." },
-  { date: d(round?.decisionBy), dot: "hollow", title: "Final decision",      text: "You hear back from us and the cohort is complete." },
-];
-
-const upcomingLabel = round ? `The upcoming batch (${getTermLabel(round)})` : citySlug ? "The upcoming batch" : "The upcoming batch ([Term])";
-// Show the AIM Innovate tab? (cityData.ts → showInnovate)
-const innovateRound = citySlug ? getApplicationFor(citySlug, "aim-innovate") : undefined;
-const showInnovate = citySlug ? Boolean(cityData[citySlug]?.showInnovate || innovateRound) : false;
-
-// AIM Code still being set up? (cityData.ts → codeComingSoon)
-const codeComingSoon = citySlug ? Boolean(cityData[citySlug]?.codeComingSoon) : false;
-
-// AIM Code round (open or announced) at this location (applications.ts)? Then the Code tab
-// shows the registration with deadline and button instead of "Coming soon".
-const codeRound = citySlug ? getApplicationFor(citySlug, "aim-code") : undefined;
-
-// AIM Code course schedule (cityData.ts → codeSchedule). Sessions are
-// numbered across both days (1–8), breaks get no number.
-const codeScheduleRaw = citySlug ? cityData[citySlug]?.codeSchedule : undefined;
-let sessionNo = 0;
-const codeSchedule = codeScheduleRaw?.map(d => ({
-  ...d,
-  slots: d.slots.map(s => ({ ...s, no: s.type === "break" ? undefined : ++sessionNo })),
-}));
-
-const codeScheduleConfigTitle = (citySlug ? cityData[citySlug]?.codeScheduleTitle : undefined) ?? "Course schedule";
-// While a round is open or announced, or the next course is still being planned
-// ("Coming soon"), the schedule is the LAST course: titled so and shown below the
-// registration / planning box, so its dates aren't taken for the next course's.
-const codeScheduleTerm = codeScheduleConfigTitle.match(/\b(?:WS|SS) \d{2}(?:\/\d{2})?/)?.[0];
-const codeScheduleIsLast = !!codeRound || codeComingSoon;
-const codeScheduleTitle = codeRound
-  ? `Last course${codeScheduleTerm ? ` (${codeScheduleTerm})` : ""}`
-  : codeComingSoon
-  ? `Our last course${codeScheduleTerm ? ` (${codeScheduleTerm})` : ""}`
-  : codeScheduleConfigTitle;
-
-// Show AIM Code at this location? (cityData.ts → showCode, default: yes;
-// always while there is a round)
-const showCode = citySlug ? cityData[citySlug]?.showCode !== false || Boolean(codeRound) : true;
-
-// What people should know about a round: the city's own text and the key facts
-const roundFacts = (r: Application) => [
-  getStatus(r) === "open" ? undefined : `Applications open: ${d(r.opensAt)}`,
-  r.deadline && `Application deadline: ${getDeadlineLabel(r)}`,
-  ...(r.schedule ?? []).map(p => `${p.title}: ${[p.from && dateOf(p), p.when].filter(Boolean).join(", ") || "TBA"}`),
-  r.spots && `Spots: ${r.spots}`,
-].filter(Boolean);
-
-// Connect intro photo from the location database (cityData.ts).
-const connectImage    = citySlug ? cityData[citySlug]?.connectImage    : undefined;
-const connectImageAlt = citySlug ? cityData[citySlug]?.connectImageAlt : "";
-
-// Apply button only when a round is open; the target is the application form
-// (applications.ts → applyUrl, e.g. the Tally link), until it is entered
-// it is the contact page.
-const applicationsOpen  = round ? getStatus(round) === "open" : false;
-const resolvedApplyHref = applyHref ?? round?.applyUrl ?? contactHref;
-
-// Participation fee card: only while applications are open (it is only relevant to applicants)
-// and only if the application has a fee (team area → Setup → Spots & fee)
-function feeLabel(f?: string): string | undefined {
-  const amount = f?.match(/\d+(?:[.,]\d{1,2})?/)?.[0]?.replace(",", ".");
-  const n = Number(amount);
-  if (!f || !amount || !n) return undefined;   // no fee or 0 (free): no card
-  const currency = f.match(/\b[A-Z]{3}\b/)?.[0];
-  try { return currency ? new Intl.NumberFormat("en-GB", { style: "currency", currency, minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(n) : f; }
-  catch { return f; }
-}
-const feeAmount = applicationsOpen ? feeLabel(round?.fee) : undefined;
-const showFee = !!feeAmount;
-const feeIncludes = (round?.feeIncludes ?? "").split("\n").map(x => x.trim()).filter(Boolean);
-
-/** Program dates as timeline rows with their partners: at their exact program date if they have one,
- *  otherwise by part of the semester (Kickoff, semester visits, Makeathon/Summit). Semester visits with
- *  a date/week ("Week 3") get their own entry per week, with all partners of that week together.
- *  Only for the recap: the upcoming and current batch show their partners in a box below the timeline. */
-function withPartners(dates: ProgramDate[], list: BatchPartner[]): TimelineRow[] {
-  const rows = dates.map(p => ({ ...programRow(p), partners: [] as NonNullable<TimelineRow["partners"]> }));
-  const last = (re: RegExp) => rows.reduce((n, x, i) => (re.test(x.title) ? i : n), -1);
-  const weeks = new Map<string, BatchPartner[]>();
-  for (const p of list) {
-    let i = rows.findIndex(x => x.title === p.date || x.title === p.session);
-    if (i < 0 && p.category === "visit" && p.label) {   // grouped by week below
-      if (!weeks.has(p.label)) weeks.set(p.label, []);
-      weeks.get(p.label)!.push(p);
-      continue;
-    }
-    if (i < 0 && p.category === "kickoff") i = Math.max(rows.findIndex(x => /kick/i.test(x.title)), 0);
-    if (i < 0 && p.category === "finale") i = last(/makeathon|summit|final/i);
-    if (i < 0) {
-      i = rows.findIndex(x => /visit|workshop|session/i.test(x.title));
-      if (i < 0) {   // no row for the visits yet: after the kickoff
-        i = rows.length ? 1 : 0;
-        rows.splice(i, 0, { ...programRow(USUAL_DATES[1]), partners: [] });
-      }
-    }
-    if (!rows[i]) continue;
-    rows[i]!.partners!.push(miniPartner(p, rows[i]!.title));
-  }
-  if (weeks.size) {
-    // One entry per week, in the order of the list, after the kickoff (or the general visits entry)
-    const week = [...weeks].map(([label, ps]): TimelineRow => {
-      const title = [...new Set(ps.map(p => p.session).filter(Boolean))].join(" · ") || "Partner visit";
-      return { date: label, title, text: "", dot: "filled", partners: ps.map(p => ({ ...miniPartner(p, title), label: undefined })) };   // the week is on the left already
-    });
-    const visits = rows.findIndex(x => /visit|workshop|session/i.test(x.title));
-    rows.splice(visits >= 0 ? visits + 1 : Math.max(rows.findIndex(x => /kick/i.test(x.title)) + 1, rows.length ? 1 : 0), 0, ...week);
-  }
-  // Every batch has weekly partner visits during the semester: if neither a program date nor
-  // a partner shows them, add the general entry after the kickoff, so a batch with only
-  // Kickoff/Makeathon/Summit doesn't look like three events.
-  if (!rows.some(x => /visit|workshop|session/i.test(x.title))) {
-    const kick = rows.findIndex(x => /kick/i.test(x.title));
-    rows.splice(kick >= 0 ? kick + 1 : 0, 0, { ...programRow(USUAL_DATES[1]), partners: [] });
-  }
-  return rows;
-}
-// "Already on board for the upcoming batch": the partners of the upcoming application, in a box below the timeline
-const securedPartners: BatchPartner[] = citySlug && round ? partnersOf(citySlug, getTermId(round)).filter(p => p.name.trim()) : [];
-// Recap: without the general "Partner visits & workshops" entry (the weeks / partners say it already)
-// The general "Partner visits" entry without partners is dropped only when the week-by-week
-// entries show the visits instead; otherwise it stays, so every batch shows its weekly visits.
-const batchRows = (r: Application) => {
-  const list = partnersOf(r.city, getTermId(r));
-  const rows = withPartners(r.schedule ?? [], list);
-  const weekly = rows.some(x => /^week\b/i.test(x.date));
-  // No partners entered for this batch yet: say so at the visits entry
-  if (!list.length) {
-    const v = rows.find(x => /visit|workshop|session/i.test(x.title));
-    if (v) v.text = `${v.text} The partners of this batch will be added here soon.`.trim();
-  }
-  return rows.filter(x => !(weekly && /visit|workshop|session/i.test(x.title) && !x.partners?.length && !/^week\b/i.test(x.date)));
-};
-// The session name only when it says more than the timeline row it is in
-const miniPartner = (p: BatchPartner, rowTitle?: string) => ({
-  label: p.label, session: p.session === rowTitle ? undefined : p.session, name: p.name,
-  detail: [p.subtitle, p.text].filter(Boolean).join(" · "), logo: p.logo, wide: p.wide,
-});
-function programRow(p: ProgramDate): TimelineRow {
+const pastRounds = example ? [example] : batches.past;
+const pastViews = pastRounds.map(round => {
+  const term = getTermLabel(round);
+  const partners = getBatchPartners(round.city, getTermId(round));
   return {
-    date:  p.from ? dateOf(p) : p.when || "TBA",
-    title: p.title,
-    text:  [p.from && p.when && `${p.when}.`, p.text].filter(Boolean).join(" "),
-    dot:   /makeathon|summit|final/i.test(p.title) ? "accent" : "filled",
+    key: round.id,
+    term,
+    caption: example ? `The ${getCityName(round.city)} batch (${term})` : `AIM Connect (${term})`,
+    columns: intoColumns(pastBatchRows(round.schedule ?? [], partners)),
   };
+});
+
+function pastTab() {
+  if (example) return { key: "past", tab: "Example program", shortTab: "Example" };
+  const tab = pastViews.length > 1 ? "How the last batches went" : "How the last batch went";
+  return { key: "past", tab, shortTab: "Past" };
 }
-
-// Split a batch into two columns. With an odd count the RIGHT column gets the
-// extra row: the tall kickoff entry is on the left, so the columns stay balanced.
-const split = (rows: TimelineRow[]) => {
-  const h = Math.floor(rows.length / 2);
-  return [rows.slice(0, h), rows.slice(h)];
-};
-
-// Library of past batches, latest first. A city without one shows, as an example,
-// the past AIM Connect batch with the most program dates of all cities.
-const examples = finished.length || !citySlug ? [] : applications
-  .filter(r => r.program === "aim-connect" && !isJointRound(r) && r.city !== citySlug && r.schedule?.length && getProgramPhase(r) === "past")
-  .sort((a, b) => b.schedule!.length - a.schedule!.length)
-  .slice(0, 1);
-const pastViews = [...finished, ...examples].map(r => ({
-  key:     r.id,
-  name:    getTermLabel(r),
-  caption: `${examples.length ? `The ${getCityName(r.city)} batch` : "AIM Connect"} (${getTermLabel(r)})`,
-  cols:    split(batchRows(r)),
-}));
-const pastLabel = examples.length ? "Example program" : finished.length > 1 ? "How the last batches went" : "How the last batch went";
-const pastNote  = examples.length
-  ? `${running ? "This is" : "This will be"} the first AIM Connect batch in ${city}, so there is no past batch to look back on yet. ` +
-    `Here is the program of another city as an example: it shows the general structure of AIM Connect, but ${city} ${running ? "runs" : "will run"} its sessions with local partners.`
-  : undefined;
-
-// Current batch: like the upcoming batch – the timeline without partners, the partners in the box below
-// The semester after a batch: WS 26/27 → SS 27, SS 27 → WS 27/28
-const termAfter = (r: Application) => r.semester === "WS"
-  ? `SS ${String((r.year + 1) % 100).padStart(2, "0")}`
-  : `WS ${String(r.year % 100).padStart(2, "0")}/${String((r.year + 1) % 100).padStart(2, "0")}`;
-const nextTerm = running && termAfter(running);
-// Keeps "SS 27" on one line in the status box
-const nbsp = (t: string) => t.replace(/ /g, "\u00a0");
-// The city's last batch is over but its semester isn't yet (e.g. Summit in December,
-// semester until March): "The program just finished."
-const lastDone = finished[0];
-const semesterEnd = (r: Application) => r.semester === "WS" ? `${r.year + 1}-03-31` : `${r.year}-09-30`;
-const justFinished = !running && lastDone && new Date().toISOString().slice(0, 10) <= semesterEnd(lastDone);
-const currentView = running && { caption: `The current batch (${getTermLabel(running)})`, rows: withPartners(running.schedule ?? [], []) };
-const tabs = [
-  ...(showNext ? [{ key: "next", label: "Upcoming batch", short: "Upcoming" }] : []),
-  ...(currentView ? [{ key: "current", label: "Current batch", short: "Current" }] : []),
-  ...(pastViews.length ? [{ key: "past", label: pastLabel, short: examples.length ? "Example" : "Past" }] : []),
-];
+const tabs = pastViews.length > 0 ? [...batchViews, pastTab()] : batchViews;
 const firstTab = tabs[0]?.key;
 
-// Dates of the program, from the team area (application → Program dates)
-const programDates = round?.schedule?.length ? round.schedule : USUAL_DATES;
-const upcomingRows: TimelineRow[] = [
-  ...applicationSteps,
-  ...withPartners(programDates, []),
-];
-// Upcoming and current batch: partners in the "on board" box below the timeline
-const boxViews = [
-  ...(showNext ? [{ key: "next", caption: upcomingLabel, rows: upcomingRows, partners: securedPartners, title: "Already on board for the upcoming batch", more: "will" }] : []),
-  ...(currentView ? [{ key: "current", caption: currentView.caption, rows: currentView.rows, partners: partnersOf(running!.city, getTermId(running!)).filter(p => p.name.trim()), title: "On board for the current batch", more: "can" }] : []),
-];
+const exampleNote =
+  `${current ? "This is" : "This will be"} the first AIM Connect batch in ${city}, ` +
+  "so there is no past batch to look back on yet. Here is the program of another city as an example: " +
+  "it shows the general structure of AIM Connect, " +
+  `but ${city} ${current ? "runs" : "will run"} its sessions with local partners.`;
+
+// ── AIM Code ──
+const codeRound = getApplicationFor(citySlug, "aim-code");
+const showCode = db.showCode !== false || codeRound !== undefined;
+
+const codeTerm = db.codeScheduleTerm ? ` (${db.codeScheduleTerm})` : "";
+const codeScheduleTitle = `${codeRound ? "Last" : "Our last"} course${codeTerm}`;
+// Sessions are numbered across all days, breaks have no number
+let sessionNumber = 0;
+const codeSchedule = (db.codeSchedule ?? []).map(day => ({
+  ...day,
+  slots: day.slots.map(slot => ({ ...slot, number: slot.type === "break" ? undefined : ++sessionNumber })),
+}));
+
+// ── AIM Innovate ──
+const innovateRound = getApplicationFor(citySlug, "aim-innovate");
+const showInnovate = db.showInnovate || innovateRound !== undefined;
+
+const hasSeveralPrograms = showCode || showInnovate;
 ---
 
 <section class="cpp" id="programs" aria-labelledby="cpp-heading">
@@ -312,7 +118,8 @@ const boxViews = [
     <p class="cpp__overline">Our programs in {city}</p>
     <h2 id="cpp-heading">Know what you're signing up for</h2>
     <p class="cpp__sub">
-      {showCode || showInnovate ? "Pick a program to see what it offers, and how" : "See what AIM Connect offers, and how"} a semester with us is built.
+      {hasSeveralPrograms ? "Pick a program to see what it offers," : "See what AIM Connect offers,"}{" "}
+      and how a semester with us is built.
     </p>
   </div>
 
@@ -336,9 +143,18 @@ const boxViews = [
         research institutions to startups and established companies.
       </p>
       <div class="cpp__media">
-        {connectImage
-          ? <img src={connectImage} alt={connectImageAlt} loading="lazy" decoding="async" />
-          : <div class="cpp__slot">Photo: kickoff / cohort</div>}
+        {db.connectImage ? (
+          <img
+            loading="lazy"
+            decoding="async"
+            src={db.connectImage}
+            srcset={srcSet(db.connectImage, [400, 640, 960, 1260])}
+            sizes="(max-width: 940px) calc(92vw - 77px), 380px"
+            alt={db.connectImageAlt}
+          />
+        ) : (
+          <div class="cpp__slot">Photo: kickoff / cohort</div>
+        )}
       </div>
     </div>
 
@@ -354,35 +170,34 @@ const boxViews = [
         <div class="cpp__step">
           <span class="cpp__step-n">1</span>
           <h3>Kickoff Weekend</h3>
-          <p>Three days to get to know your cohort: intro talks, the first 2-3 partner visits, team building and a look at the semester ahead.</p>
+          <p>
+            Three days to get to know your cohort: intro talks, the first 2-3 partner visits,
+            team building and a look at the semester ahead.
+          </p>
         </div>
         <div class="cpp__step">
           <span class="cpp__step-n">2</span>
           <h3>Partner visits &amp; workshops</h3>
-          <p>Weekly sessions with our partners: clinicians, labs, start-ups, established companies and all other parts of {fieldTerm} innovation.</p>
+          <p>
+            Weekly sessions with our partners: clinicians, labs, start-ups, established companies
+            and all other parts of {fieldTerm} innovation.
+          </p>
         </div>
         <div class="cpp__step">
           <span class="cpp__step-n">3</span>
           <h3>Team project: Makeathon &amp; Summit</h3>
-          <p>In interdisciplinary teams you work on a {fieldTerm} project: preparation sessions during the semester, an intensive build at the Makeathon weekend, and the final pitch at the summit.</p>
+          <p>
+            In interdisciplinary teams you work on a {fieldTerm} project: preparation sessions during
+            the semester, an intensive build at the Makeathon weekend, and the final pitch at the summit.
+          </p>
         </div>
       </div>
     </div>
 
-    {/* Where the program stands, with the sign-up right under it (not while applications are
-        open: then the Apply button below the upcoming batch is the action) */}
-    {citySlug && !applicationsOpen && (running || !showNext) && (
+    {status && (
       <div class="cpp__running">
-        <p>{running
-          ? <>The program is running right now. {showNext
-              ? `Applications for the next batch (${nbsp(getTermLabel(round!))}): see “Upcoming batch”.`
-              : `Applications for the next batch (${nbsp(nextTerm || "")}) will open later.`}</>
-          : justFinished
-          ? `The program just finished. Applications for the next batch (${nbsp(termAfter(lastDone))}) will open later.`
-          : `Applications for the next batch in ${city} aren't open yet.`}</p>
-        {!showNext && (
-          <button type="button" class="cpp__btn" data-alert-city={citySlug} data-title={`AIM Connect in ${city}`}>Keep me posted</button>
-        )}
+        <p>{status}</p>
+        {!upcoming && <button type="button" class="cpp__btn" data-alert-city={citySlug}>Keep me posted</button>}
       </div>
     )}
 
@@ -391,153 +206,193 @@ const boxViews = [
       {/* Also with only one view: the tab says which batch the dates belong to */}
       {tabs.length > 0 && (
         <div class="cpp__toggle" role="group" aria-label="Timeline view">
-          {tabs.map(t => (
-            <button type="button" class={`cpp__toggle-btn ${t.key === firstTab ? "is-active" : ""}`} data-tl={t.key} aria-pressed={String(t.key === firstTab)} aria-label={t.label}><span class="cpp__tl-long">{t.label}</span><span class="cpp__tl-short">{t.short}</span></button>
+          {tabs.map(({ key, tab, shortTab }) => (
+            <button
+              type="button"
+              class:list={["cpp__toggle-btn", { "is-active": key === firstTab }]}
+              data-tl={key}
+              aria-pressed={String(key === firstTab)}
+              aria-label={tab}
+            >
+              <span class="cpp__tl-long">{tab}</span>
+              <span class="cpp__tl-short">{shortTab}</span>
+            </button>
           ))}
         </div>
       )}
     </div>
 
-    <!-- Upcoming / current batch: timeline, (fee,) partners on board in a box, Apply / alert -->
-    {boxViews.map(boxView => (
-    <div data-tlview={boxView.key} hidden={firstTab !== boxView.key}>
-      <p class="cpp__tl-caption">{boxView.caption}</p>
-      <div class="cpp__next">
-        <div class="cpp__tl">
-          {boxView.rows.map(row => <BatchRow row={row} />)}
+    <!-- Upcoming and current batch -->
+    {batchViews.map(view => (
+      <div data-tlview={view.key} hidden={view.key !== firstTab}>
+        <p class="cpp__tl-caption">{view.caption}</p>
+        <div class="cpp__next">
+          <div class="cpp__tl">
+            {view.rows.map(row => <BatchRow row={row} />)}
+          </div>
+          {fee && view.key === "next" && (
+            <aside class="cpp__fee">
+              <p class="cpp__fee-amount">{fee}</p>
+              <p class="cpp__fee-note">
+                Participation fee, due only after a positive interview and your invitation to the batch.
+              </p>
+              {feeIncludes.length > 0 && (
+                <>
+                  <p class="cpp__fee-included">Included:</p>
+                  <ul>{feeIncludes.map(item => <li>{item}</li>)}</ul>
+                </>
+              )}
+            </aside>
+          )}
         </div>
-        {showFee && boxView.key === "next" && (
-          <aside class="cpp__fee">
-            <p class="cpp__fee-amount">{feeAmount}</p>
-            <p class="cpp__fee-note">{fee.note}</p>
-            {feeIncludes.length > 0 && <>
-              <p class="cpp__fee-included">Included:</p>
-              <ul>{feeIncludes.map(i => <li>{i}</li>)}</ul>
-            </>}
-          </aside>
+
+        {view.partners.length === 0 && (
+          <p class="cpp__secured-note cpp__secured-note--soon">The partners of this batch will be added here soon.</p>
+        )}
+        {view.partners.length > 0 && (
+          <div class="cpp__secured">
+            <div class="cpp__secured-head">
+              <p class="cpp__label">{view.partnersTitle}</p>
+              <p class="cpp__secured-note">
+                Partners include, but are not limited to, the following. More {view.more} join over the semester.
+              </p>
+            </div>
+
+            {/* --i: on phones each card opens right under its button */}
+            <div class="cpp__secured-split">
+              <div class="cpp__prows">
+                {view.partners.map((p, i) => (
+                  <button
+                    type="button"
+                    class:list={["cpp__prow", { "is-active": i === 0 }]}
+                    style={`--i:${i}`}
+                    aria-pressed={String(i === 0)}
+                  >
+                    <span class="cpp__prow-logo">
+                      {p.logo && <img loading="lazy" decoding="async" src={resized(p.logo, 360)} alt="" />}
+                    </span>
+                    <span>{p.name}</span>
+                  </button>
+                ))}
+              </div>
+
+              {view.partners.map((p, i) => (
+                <div class="cpp__pdetail" style={`--i:${i}`} hidden={i !== 0}>
+                  {p.logo && (
+                    <span class:list={["cpp__pdetail-logo", { "cpp__pdetail-logo--wide": p.wide }]}>
+                      <img loading="lazy" decoding="async" src={resized(p.logo, 360)} alt="" />
+                    </span>
+                  )}
+                  {p.session && <p class="cpp__pdetail-when">{p.session}</p>}
+                  <h4>{p.name}</h4>
+                  {p.subtitle && <p><strong>{p.subtitle}</strong></p>}
+                  {p.text && <p>{p.text}</p>}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {applicationsOpen && <a class="cpp__apply" href={upcoming.applyUrl}>Apply for AIM Connect →</a>}
+        {!applicationsOpen && view.key === "next" && (
+          <div class="cpp__notify">
+            <p>Applications for this batch aren't open yet.</p>
+            <button type="button" class="cpp__btn" data-alert-city={citySlug}>Keep me posted</button>
+          </div>
         )}
       </div>
-
-      {/* No partners entered yet: a short note instead of the box */}
-      {boxView.partners.length === 0 && (
-        <p class="cpp__secured-note cpp__secured-note--soon">The partners of this batch will be added here soon.</p>
-      )}
-      {boxView.partners.length > 0 && (
-      <div class="cpp__secured">
-        <div class="cpp__secured-head">
-          <p class="cpp__label">{boxView.title}</p>
-          <p class="cpp__secured-note">Partners include, but are not limited to, the following. More {boxView.more} join over the semester.</p>
-        </div>
-
-        <div class="cpp__secured-split">
-          <div class="cpp__prows">
-            {boxView.partners.map((p, i) => (
-              <button
-                type="button"
-                class={`cpp__prow ${i === 0 ? "is-active" : ""}`}
-                style={`--i:${i}`}
-                data-pt={String(i)}
-                aria-pressed={i === 0 ? "true" : "false"}
-              >
-                <span class={`cpp__prow-logo ${p.wide ? "cpp__prow-logo--wide" : ""}`}>
-                  {p.logo && <img src={p.logo} alt="" loading="lazy" decoding="async" />}
-                </span>
-                <span>{p.name}</span>
-              </button>
-            ))}
-          </div>
-
-          {boxView.partners.map((p, i) => (
-            <div class="cpp__pdetail" style={`--i:${i}`} data-ptcard={String(i)} hidden={i !== 0}>
-              {p.logo && (
-                <span class={`cpp__pdetail-logo ${p.wide ? "cpp__pdetail-logo--wide" : ""}`}>
-                  <img src={p.logo} alt="" loading="lazy" decoding="async" />
-                </span>
-              )}
-              {p.session && <p class="cpp__pdetail-when">{p.session}</p>}
-              <h4>{p.name}</h4>
-              {p.subtitle && <p><strong>{p.subtitle}</strong></p>}
-              {p.text && <p>{p.text}</p>}
-            </div>
-          ))}
-        </div>
-      </div>
-      )}
-
-      {applicationsOpen && (
-        <a
-          class="cpp__apply"
-          href={resolvedApplyHref}
-        >Apply for AIM Connect →</a>
-      )}
-      {!applicationsOpen && citySlug && boxView.key === "next" && (
-        <div class="cpp__notify cpp__notify--below">
-          <p>Applications for this batch aren't open yet.</p>
-          <button type="button" class="cpp__btn" data-alert-city={citySlug} data-title={`AIM Connect in ${city}`}>Keep me posted</button>
-        </div>
-      )}
-    </div>
     ))}
 
-
-    <!-- Library of past batches -->
+    <!-- Past batches -->
     {pastViews.length > 0 && (
-    <div data-tlview="past" hidden={firstTab !== "past"}>
-      {pastNote && <p class="cpp__past-note">{pastNote}</p>}
-      {pastViews.length > 1 && (
-        <div class="cpp__toggle cpp__toggle--excity" role="group" aria-label="Semester">
-          {pastViews.map((v, i) => (
-            <button type="button" class={`cpp__toggle-btn ${i === 0 ? "is-active" : ""}`} data-exbtn={v.key} aria-pressed={i === 0 ? "true" : "false"}>{v.name}</button>
-          ))}
-        </div>
-      )}
-      {pastViews.map((v, i) => (
-      <div data-excity={v.key} hidden={i !== 0}>
-        <p class="cpp__tl-caption">{v.caption}</p>
-        <div class="cpp__past">
-        {v.cols.map(col => (
-          <div class="cpp__tl">
-            {col.map(row => <BatchRow row={row} />)}
+      <div data-tlview="past" hidden={firstTab !== "past"}>
+        {example && <p class="cpp__past-note">{exampleNote}</p>}
+        {pastViews.length > 1 && (
+          <div class="cpp__toggle cpp__toggle--semester" role="group" aria-label="Semester">
+            {pastViews.map((view, i) => (
+              <button
+                type="button"
+                class:list={["cpp__toggle-btn", { "is-active": i === 0 }]}
+                data-exbtn={view.key}
+                aria-pressed={String(i === 0)}
+              >{view.term}</button>
+            ))}
+          </div>
+        )}
+        {pastViews.map((view, i) => (
+          <div data-excity={view.key} hidden={i !== 0}>
+            <p class="cpp__tl-caption">{view.caption}</p>
+            <div class="cpp__past">
+              {view.columns.map(rows => (
+                <div class="cpp__tl">
+                  {rows.map(row => <BatchRow row={row} />)}
+                </div>
+              ))}
+            </div>
           </div>
         ))}
-        </div>
       </div>
-      ))}
-    </div>
     )}
   </div>
 
-  <!-- ── AIM Code (only if showCode) ─────────────────────────── -->
+  <!-- ── AIM Code ────────────────────────────────────────────── -->
   {showCode && (
-  <div class={`cpp__panel cpp__panel--simple ${codeComingSoon || codeRound ? "cpp__panel--single" : ""}`} data-panel="code" hidden>
-    <div class="cpp__simple-copy">
+    <div class="cpp__panel cpp__panel--simple" data-panel="code" hidden>
       <p class="cpp__text">
         Within AIM Code, we offer specialized coding courses for students and medical
         professionals, from hands-on introductory Python workshops to advanced sessions on
         artificial intelligence in healthcare. All courses are free of charge.
       </p>
 
-      {codeSchedule && codeSchedule.length > 0 && (
-        <div class:list={["cpp__sched", { "cpp__sched--last": codeScheduleIsLast }]} aria-labelledby="cpp-sched-head">
+      {codeRound ? (
+        /* data-apply-box: target of links to #aim-code-apply */
+        <div class="cpp__recap" data-apply-box>
+          <p class="cpp__recap-label">
+            {getStatus(codeRound) === "open" ? "Registration open" : "Next course"} ({getTermLabel(codeRound)})
+          </p>
+          {codeRound.intro && <p>{codeRound.intro}</p>}
+          <ul class="cpp__facts">{getRoundFacts(codeRound).map(fact => <li>{fact}</li>)}</ul>
+          {getStatus(codeRound) === "open"
+            ? <a class="cpp__btn" href={codeRound.applyUrl}>Apply now →</a>
+            : <button type="button" class="cpp__btn" data-alert-city={citySlug}>Keep me posted</button>}
+          <a class="cpp__btn cpp__btn--outline" href="/programs/aim-code">About AIM Code →</a>
+        </div>
+      ) : (
+        <div class="cpp__recap cpp__recap--soon">
+          <p class="cpp__recap-label">Next course in planning</p>
+          <p>
+            A new AIM Code course in {city} is currently being planned. Dates and
+            registration will be announced here as soon as they are set.{" "}
+            {codeSchedule.length > 0
+              ? "Below you can see how our last course went."
+              : "Until then, have a look at what the courses are about."}
+          </p>
+          <button type="button" class="cpp__btn" data-alert-city={citySlug}>Keep me posted</button>
+          <a class="cpp__btn cpp__btn--outline" href="/programs/aim-code">About AIM Code →</a>
+        </div>
+      )}
+
+      {codeSchedule.length > 0 && (
+        <div class="cpp__sched" aria-labelledby="cpp-sched-head">
           <p class="cpp__recap-label" id="cpp-sched-head">{codeScheduleTitle}</p>
           <div class="cpp__sched-days">
-            {codeSchedule.map(d => (
+            {codeSchedule.map(({ day, date, slots }) => (
               <div class="cpp__sched-day">
                 <div class="cpp__sched-dayhead">
-                  <h3 class="cpp__sched-dayname">{d.day}</h3>
-                  {d.date && <p class="cpp__sched-date">{d.date}</p>}
+                  <h3 class="cpp__sched-dayname">{day}</h3>
+                  {date && <p class="cpp__sched-date">{date}</p>}
                 </div>
                 <ol class="cpp__sched-list">
-                  {d.slots.map(s => s.type === "break" ? (
+                  {slots.map(slot => slot.type === "break" ? (
                     <li class="cpp__sched-break">
-                      <span>{s.title}</span>
-                      <span class="cpp__sched-break-time">{s.time}</span>
+                      <span>{slot.title}</span>
+                      <span class="cpp__sched-break-time">{slot.time}</span>
                     </li>
                   ) : (
                     <li class="cpp__sched-slot">
-                      <span class="cpp__sched-no" aria-hidden="true">{s.no}</span>
-                      <span class="cpp__sched-title">{s.title}</span>
-                      <span class="cpp__sched-time">{s.time}</span>
+                      <span class="cpp__sched-no" aria-hidden="true">{slot.number}</span>
+                      <span class="cpp__sched-title">{slot.title}</span>
+                      <span class="cpp__sched-time">{slot.time}</span>
                     </li>
                   ))}
                 </ol>
@@ -546,202 +401,161 @@ const boxViews = [
           </div>
         </div>
       )}
-
-      {codeRound ? (
-        /* data-apply-box: target of links to #aim-code-apply */
-        <div class="cpp__recap" data-apply-box>
-          <p class="cpp__recap-label">{getStatus(codeRound) === "open" ? "Registration open" : "Next course"} ({getTermLabel(codeRound)})</p>
-          {codeRound.intro && <p>{codeRound.intro}</p>}
-          <ul class="cpp__facts">{roundFacts(codeRound).map(f => <li>{f}</li>)}</ul>
-          {getStatus(codeRound) === "open"
-            ? <a class="cpp__btn" href={codeRound.applyUrl}>Apply now →</a>
-            : <button type="button" class="cpp__btn" data-alert-city={citySlug} data-title={`AIM Code in ${city}`}>Keep me posted</button>}
-          <a class="cpp__btn cpp__btn--outline" href="/programs/aim-code">About AIM Code →</a>
-        </div>
-      ) : codeComingSoon ? (
-        <div class="cpp__recap cpp__recap--soon">
-          <p class="cpp__recap-label">Next course in planning</p>
-          <p>
-            A new AIM Code course in {city} is currently being planned. Dates and
-            registration will be announced here as soon as they are set.{codeSchedule?.length ? " Below you can see how our last course went." : " Until then, have a look at what the courses are about."}
-          </p>
-          <button type="button" class="cpp__btn" data-alert-city={citySlug} data-title={`AIM Code in ${city}`}>Keep me posted</button>
-          <a class="cpp__btn cpp__btn--outline" href="/programs/aim-code">About AIM Code →</a>
-        </div>
-      ) : (
-        <>
-          <div class="cpp__recap">
-            <p class="cpp__recap-label">Last semester ({codeRecap.term})</p>
-            <p>{codeRecap.text}</p>
-          </div>
-          <button type="button" class="cpp__btn" data-alert-city={citySlug} data-title={`AIM Code in ${city}`}>Keep me posted</button>
-        </>
-      )}
     </div>
-    {!codeComingSoon && !codeRound && (
-      <div class="cpp__media cpp__media--tall"><div class="cpp__slot">Photo: coding course</div></div>
-    )}
-  </div>
   )}
 
   <!-- ── AIM Innovate ────────────────────────────────────────── -->
   {showInnovate && (
-    <div class="cpp__panel cpp__panel--simple cpp__panel--single" data-panel="innovate" hidden>
-      <div class="cpp__simple-copy">
-        <p class="cpp__text">
-          The AIM Innovate Impact Hub is our incubator dedicated to everything
-          behind HealthTech innovation: capability building, creation sprints
-          and start-up incubation, with the ambition to translate ideas into
-          your own startup.
-        </p>
-        {innovateRound ? (
-          <div class="cpp__recap">
-            <p class="cpp__recap-label">Next round ({getTermLabel(innovateRound)})</p>
-            {innovateRound.intro && <p>{innovateRound.intro}</p>}
-            <ul class="cpp__facts">{roundFacts(innovateRound).map(f => <li>{f}</li>)}</ul>
-            {getStatus(innovateRound) === "open"
-              ? <a class="cpp__btn" href={innovateRound.applyUrl}>Apply now →</a>
-              : <button type="button" class="cpp__btn" data-alert-city={citySlug} data-title={`AIM Innovate in ${city}`}>Keep me posted</button>}
-            <a class="cpp__btn cpp__btn--outline" href="/programs/aim-innovate">About the Impact Hub →</a>
-          </div>
-        ) : (
-          <div class="cpp__recap cpp__recap--soon">
-            <p class="cpp__recap-label">Coming soon</p>
-            <p>
-              The next Impact Hub round in {city} is in preparation. Dates and
-              the application will be announced here as soon as they are set.
-              Until then, have a look at what the program is about.
-            </p>
-            <button type="button" class="cpp__btn" data-alert-city={citySlug} data-title={`AIM Innovate in ${city}`}>Keep me posted</button>
-            <a class="cpp__btn cpp__btn--outline" href="/programs/aim-innovate">About the Impact Hub →</a>
-          </div>
-        )}
-      </div>
+    <div class="cpp__panel cpp__panel--simple" data-panel="innovate" hidden>
+      <p class="cpp__text">
+        The AIM Innovate Impact Hub is our incubator dedicated to everything
+        behind HealthTech innovation: capability building, creation sprints
+        and start-up incubation, with the ambition to translate ideas into
+        your own startup.
+      </p>
+
+      {innovateRound ? (
+        <div class="cpp__recap">
+          <p class="cpp__recap-label">Next round ({getTermLabel(innovateRound)})</p>
+          {innovateRound.intro && <p>{innovateRound.intro}</p>}
+          <ul class="cpp__facts">{getRoundFacts(innovateRound).map(fact => <li>{fact}</li>)}</ul>
+          {getStatus(innovateRound) === "open"
+            ? <a class="cpp__btn" href={innovateRound.applyUrl}>Apply now →</a>
+            : <button type="button" class="cpp__btn" data-alert-city={citySlug}>Keep me posted</button>}
+          <a class="cpp__btn cpp__btn--outline" href="/programs/aim-innovate">About the Impact Hub →</a>
+        </div>
+      ) : (
+        <div class="cpp__recap cpp__recap--soon">
+          <p class="cpp__recap-label">Coming soon</p>
+          <p>
+            The next Impact Hub round in {city} is in preparation. Dates and
+            the application will be announced here as soon as they are set.
+            Until then, have a look at what the program is about.
+          </p>
+          <button type="button" class="cpp__btn" data-alert-city={citySlug}>Keep me posted</button>
+          <a class="cpp__btn cpp__btn--outline" href="/programs/aim-innovate">About the Impact Hub →</a>
+        </div>
+      )}
     </div>
   )}
 
   <script is:inline>
-    (function () {
-      var root = document.currentScript.closest(".cpp");
-      if (!root) return;
+    (() => {
+      const root = document.currentScript.closest(".cpp");
 
-      function wire(btnSel, btnAttr, viewSel, viewAttr) {
-        var btns = [].slice.call(root.querySelectorAll(btnSel));
-        btns.forEach(function (btn) {
-          btn.addEventListener("click", function () {
-            var key = btn.getAttribute(btnAttr);
-            btns.forEach(function (b) {
-              var on = b === btn;
-              b.classList.toggle("is-active", on);
-              b.setAttribute("aria-pressed", String(on));
-            });
-            [].slice.call(root.querySelectorAll(viewSel)).forEach(function (v) {
-              v.hidden = v.getAttribute(viewAttr) !== key;
-            });
+      // ── Tabs ──
+      // Within a group, a button opens the view with the same key and closes the others.
+      function connectTabs(buttonName, viewName) {
+        const buttons = root.querySelectorAll(`[data-${buttonName}]`);
+        const views = root.querySelectorAll(`[data-${viewName}]`);
+        for (const button of buttons) {
+          button.addEventListener("click", () => {
+            for (const other of buttons) {
+              other.classList.toggle("is-active", other === button);
+              other.setAttribute("aria-pressed", String(other === button));
+            }
+            for (const view of views) view.hidden = view.dataset[viewName] !== button.dataset[buttonName];
           });
-        });
-      }
-
-      wire("[data-tab]",  "data-tab", "[data-panel]",  "data-panel");
-      wire("[data-tl]",   "data-tl",  "[data-tlview]", "data-tlview");
-      wire("[data-exbtn]", "data-exbtn", "[data-excity]", "data-excity");
-
-      // ── Deep links: /munich#aim-connect opens the matching panel.
-      // Suffixes control the scroll target within the Connect panel:
-      //   #aim-connect-timeline → semester timeline
-      //   #aim-connect-apply    → "Apply for AIM Connect" button, scrolled
-      //                           so that it sits at the bottom of the view
-      function applyHash(initial) {
-        var m = (location.hash || "").match(/^#aim-([a-z]+?)(?:-(timeline|apply))?$/);
-        if (!m) return;
-        var target = root.querySelector('[data-tab="' + m[1] + '"]');
-        if (!target) return;
-        target.click();
-        var el = m[2] === "timeline" ? root.querySelector(".cpp__tl-head")
-               : m[2] === "apply"    ? (root.querySelector('[data-panel="' + m[1] + '"] [data-apply-box]')
-                                        || root.querySelector(".cpp__apply"))
-               : root;
-        // Target invisible (another panel active)? Then go to the panel start.
-        if (!el || !el.offsetParent) el = root;
-        // Connect apply button: bottom of the view; apply box (e.g. AIM Code): centered
-        var block = m[2] === "apply" && el !== root
-          ? (el.hasAttribute("data-apply-box") ? "center" : "end")
-          : "start";
-        // Scroll multiple times: immediately and after the layout has
-        // settled – images loading in above would otherwise shift the position.
-        setTimeout(function () { el.scrollIntoView({ block: block }); }, 60);
-        setTimeout(function () { el.scrollIntoView({ block: block }); }, 450);
-        if (initial) {
-          window.addEventListener("load", function () {
-            el.scrollIntoView({ block: block });
-          }, { once: true });
         }
       }
-      applyHash(true);
-      window.addEventListener("hashchange", function () { applyHash(false); });
+      connectTabs("tab", "panel");
+      connectTabs("tl", "tlview");
+      connectTabs("exbtn", "excity");
 
-      // Clicking a link with an UNCHANGED hash again triggers no
-      // hashchange – then scroll directly (e.g. "More info" in the hero,
-      // after having scrolled back up).
-      document.addEventListener("click", function (e) {
-        var a = e.target && e.target.closest ? e.target.closest('a[href*="#aim-"]') : null;
-        if (!a) return;
-        var url = new URL(a.getAttribute("href"), location.href);
-        var samePath = url.pathname.replace(/\/$/, "") === location.pathname.replace(/\/$/, "");
-        if (samePath && url.hash === location.hash) {
-          e.preventDefault();
-          applyHash(false);
+      // ── Links to a program ──
+      //   /munich#aim-connect          → opens the panel
+      //   /munich#aim-connect-timeline → scrolls to the semester timeline
+      //   /munich#aim-connect-apply    → scrolls to the Apply button, at the bottom of the window
+      //   /munich#aim-code-apply       → scrolls to the box with the round, in the middle
+      function openFromAddress(isPageLoad) {
+        const [, program, part] = location.hash.match(/^#aim-([a-z]+?)(?:-(timeline|apply))?$/) ?? [];
+        const tab = program && root.querySelector(`[data-tab="${program}"]`);
+        if (!tab) return;
+        tab.click();
+        scrollToTarget(findTarget(program, part), isPageLoad);
+      }
+
+      function findTarget(program, part) {
+        const isShown = element => Boolean(element?.offsetParent);
+        const timeline = root.querySelector(".cpp__tl-head");
+        const applyBox = root.querySelector(`[data-panel="${program}"] [data-apply-box]`);
+        const applyButton = root.querySelector(".cpp__apply");
+        if (part === "timeline" && isShown(timeline)) return { element: timeline, block: "start" };
+        if (part === "apply" && isShown(applyBox)) return { element: applyBox, block: "center" };
+        if (part === "apply" && isShown(applyButton)) return { element: applyButton, block: "end" };
+        return { element: root, block: "start" };
+      }
+
+      // Images loading above the target move it, so this scrolls again once the layout has settled.
+      // Not after Back or Reload, where the browser restores the position, and no longer once the
+      // reader does something.
+      function scrollToTarget({ element, block }, isPageLoad) {
+        const arrival = performance.getEntriesByType("navigation")[0]?.type;
+        let stopped = isPageLoad && (arrival === "reload" || arrival === "back_forward");
+        for (const event of ["wheel", "touchstart", "pointerdown", "keydown"]) {
+          window.addEventListener(event, () => { stopped = true; }, { once: true, passive: true });
+        }
+        const scroll = () => { if (!stopped) element.scrollIntoView({ block }); };
+        setTimeout(scroll, 60);
+        setTimeout(scroll, 450);
+        if (isPageLoad) window.addEventListener("load", scroll, { once: true });
+      }
+
+      openFromAddress(true);
+      window.addEventListener("hashchange", () => openFromAddress(false));
+
+      // A link to the address that is open already triggers no hashchange, e.g. "Dates and
+      // details" in the hero after scrolling back up.
+      document.addEventListener("click", event => {
+        const link = event.target.closest?.('a[href*="#aim-"]');
+        if (!link) return;
+        const withoutSlash = path => path.replace(/\/$/, "");
+        const samePage = withoutSlash(link.pathname) === withoutSlash(location.pathname);
+        if (samePage && link.hash === location.hash) {
+          event.preventDefault();
+          openFromAddress(false);
         }
       });
 
-      // ── Partner picker: click + automatic advancing ────────────────
-      // Every 4 s the selection jumps to the next partner, so that
-      // interested visitors get to see all secured partners.
-      // A click selects manually and ends the rotation; while the
-      // mouse is over the box, it pauses. With reduced motion
-      // there is no rotation at all.
-      // One picker per box (upcoming and current batch can both have one).
-      [].slice.call(root.querySelectorAll(".cpp__secured")).forEach(function (securedBox) {
-        var ptBtns = [].slice.call(securedBox.querySelectorAll("[data-pt]"));
-        if (!ptBtns.length) return;
-        var ptCards = [].slice.call(securedBox.querySelectorAll("[data-ptcard]"));
-        var current = 0;
-        var timer = null;
+      // ── Partner boxes (upcoming and current batch) ──
+      // Every 4 seconds the next partner is shown, until someone picks one. Waits while the mouse
+      // is over the box, and while the box is out of view: the cards differ in height, so the text
+      // below would move under the reader. Never starts with "reduce motion".
+      function startPartnerBox(box) {
+        const buttons = [...box.querySelectorAll(".cpp__prow")];
+        const cards = [...box.querySelectorAll(".cpp__pdetail")];
+        let shown = 0;
+        let timer;
 
-        function showPartner(i) {
-          current = i;
-          var key = ptBtns[i].getAttribute("data-pt");
-          ptBtns.forEach(function (b, j) {
-            b.classList.toggle("is-active", j === i);
-            b.setAttribute("aria-pressed", String(j === i));
+        function show(index) {
+          shown = index;
+          buttons.forEach((button, i) => {
+            button.classList.toggle("is-active", i === index);
+            button.setAttribute("aria-pressed", String(i === index));
           });
-          ptCards.forEach(function (c) {
-            c.hidden = c.getAttribute("data-ptcard") !== key;
-          });
+          cards.forEach((card, i) => { card.hidden = i !== index; });
         }
 
-        function stopRotation() {
-          if (timer) { clearInterval(timer); timer = null; }
+        function isOutOfView() {
+          const { top, bottom } = box.getBoundingClientRect();
+          return bottom < 0 || top > window.innerHeight;
         }
 
-        ptBtns.forEach(function (btn, i) {
-          btn.addEventListener("click", function () {
-            stopRotation();          // manual selection wins permanently
-            showPartner(i);
+        buttons.forEach((button, i) => {
+          button.addEventListener("click", () => {
+            clearInterval(timer);
+            show(i);
           });
         });
 
-        var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        if (ptBtns.length > 1 && !reduceMotion) {
-          timer = setInterval(function () {
-            // Checked live instead of via mouseenter/mouseleave flags: the
-            // event pairs can fire without a counterpart during scroll
-            // restoration and halt the rotation permanently.
-            if (document.hidden || securedBox.matches(":hover")) return;
-            showPartner((current + 1) % ptBtns.length);
-          }, 4000);
-        }
-      });
+        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (buttons.length < 2 || reduceMotion) return;
+        timer = setInterval(() => {
+          if (document.hidden || box.matches(":hover") || isOutOfView()) return;
+          show((shown + 1) % buttons.length);
+        }, 4000);
+      }
+      root.querySelectorAll(".cpp__secured").forEach(startPartnerBox);
     })();
   </script>
 </section>
@@ -755,9 +569,7 @@ const boxViews = [
     padding:        0 clamp(var(--space-6), 5vw, 64px) clamp(var(--space-12), 5vw, 56px);
   }
 
-  /* The hidden attribute only works via display:none of the UA styles –
-     any own display declaration (grid of the panels/cards) would
-     override it. Therefore enforce it explicitly here. */
+  /* Panels and cards have their own display (flex), which would win over the hidden attribute */
   .cpp [hidden] { display: none !important; }
 
   .cpp__head { display: flex; flex-direction: column; gap: 10px; max-width: 760px; }
@@ -825,7 +637,6 @@ const boxViews = [
   }
 
   .cpp__media { height: 200px; }
-  .cpp__media--tall { height: 300px; }
   .cpp__media img { width: 100%; height: 100%; object-fit: cover; border-radius: 16px; }
 
   /* ── Three components ─────────────────────────────────────── */
@@ -901,10 +712,10 @@ const boxViews = [
 
   .cpp__tl-caption { font-size: 13px; font-weight: var(--fw-bold); color: var(--color-text-body); margin-bottom: var(--space-4); }
 
-  /* City toggle above the example timelines */
-  .cpp__toggle--excity { width: fit-content; margin-bottom: var(--space-8, 32px); }
+  /* Semester toggle above the past timelines */
+  .cpp__toggle--semester { width: fit-content; margin-bottom: var(--space-8); }
 
-  /* Note above the recap (e.g. example program from Munich) */
+  /* Note above the example program */
   .cpp__past-note {
     font-size:     14px;
     line-height:   1.6;
@@ -913,20 +724,20 @@ const boxViews = [
     border:        1px solid var(--color-border-subtle);
     border-radius: 12px;
     padding:       14px 18px;
-    margin-bottom: var(--space-8, 32px);
+    margin-bottom: var(--space-8);
   }
 
   /* ── Timeline ─────────────────────────────────────────────── */
   .cpp__tl { display: flex; flex-direction: column; }
 
-  /* ── Upcoming semester: timeline + fee card ───────────────── */
+  /* ── Upcoming and current batch: timeline + fee card ──────── */
   .cpp__next { display: flex; gap: 40px; align-items: flex-start; }
   .cpp__next .cpp__tl { flex: 1; max-width: 760px; }
 
   .cpp__fee {
     width:          300px;
     flex-shrink:    0;
-    background:     #EDF2FF;
+    background:     var(--color-bg-tint);
     border-radius:  16px;
     padding:        24px 28px;
     display:        flex;
@@ -948,8 +759,7 @@ const boxViews = [
   }
   .cpp__fee li::before { content: "·"; position: absolute; left: 0; color: var(--color-brand-blue); font-weight: 800; }
 
-  /* ── Secured partners ─────────────────────────────────────── */
-  /* White border instead of wash (updated draft 6a) */
+  /* ── Partners on board: list on the left, detail on the right ── */
   .cpp__secured {
     background:     var(--color-bg-surface);
     border:         1px solid #DEE3ED;
@@ -961,12 +771,10 @@ const boxViews = [
     margin-top:     var(--space-6);
   }
 
-
   .cpp__secured-head { display: flex; flex-direction: column; gap: 6px; }
   .cpp__secured-note { font-size: 14px; color: var(--color-brand-blue-dark); margin: 0; }
   .cpp__secured-note--soon { margin-top: 20px; }
 
-  /* List on the left, detail on the right */
   .cpp__secured-split {
     display:               grid;
     grid-template-columns: 340px minmax(0, 1fr);
@@ -1012,20 +820,14 @@ const boxViews = [
     justify-content: center;
     overflow:        hidden;
     flex-shrink:     0;
-    font-size:       9px;
-    font-weight:     800;
-    color:           #98A1B4;
   }
 
   /* Square logos are limited by the height, wordmarks (e.g. RWTH) by the width */
   .cpp__prow-logo img { max-width: 76px; max-height: 28px; object-fit: contain; }
 
-  /* Wordmark logos (e.g. Cinven, Nordic Capital) use the whole tile */
-  .cpp__prow-logo--wide img { max-width: 76px; }
-
   /* Detail card on a light-blue surface */
   .cpp__pdetail {
-    background:      #EDF2FF;
+    background:      var(--color-bg-tint);
     border-radius:   20px;
     padding:         32px 36px;
     display:         flex;
@@ -1040,36 +842,37 @@ const boxViews = [
   }
 
   .cpp__pdetail-logo {
-    width:           64px;
+    min-width:       64px;
+    max-width:       132px;
     height:          64px;
+    padding:         0 8px;
     border-radius:   12px;
     background:      var(--color-bg-surface);
     display:         flex;
     align-items:     center;
     justify-content: center;
     overflow:        hidden;
-    font-size:       11px;
-    font-weight:     800;
-    color:           #98A1B4;
   }
 
-  .cpp__pdetail-logo { width: auto; min-width: 64px; max-width: 132px; padding: 0 8px; }
   .cpp__pdetail-logo img { max-width: 116px; max-height: 52px; object-fit: contain; }
-
   .cpp__pdetail-logo--wide { width: 132px; }
-  .cpp__pdetail-logo--wide img { max-width: 116px; }
 
   .cpp__pdetail h4 { font-size: 20px; color: var(--color-brand-blue-dark); }
   .cpp__pdetail p  { font-size: 14px; line-height: 1.65; color: var(--color-brand-blue-dark); }
-  .cpp__pdetail-when { font-size: 12px !important; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--color-brand-blue) !important; }
+  .cpp__pdetail .cpp__pdetail-when {
+    font-size:      12px;
+    font-weight:    800;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color:          var(--color-brand-blue);
+  }
 
   @keyframes cpp-card-in {
     from { opacity: 0; transform: translateY(4px); }
     to   { opacity: 1; transform: none; }
   }
 
-  /* Full gradient apply across the whole width */
-  /* Status line and its sign-up together in one light blue box */
+  /* ── Where the program stands, with "Keep me posted" ──────── */
   .cpp__running {
     display:         flex;
     flex-wrap:       wrap;
@@ -1077,12 +880,14 @@ const boxViews = [
     justify-content: space-between;
     gap:             14px 24px;
     padding:         18px 22px;
-    margin-bottom:   var(--space-8, 32px);
+    margin-bottom:   var(--space-8);
     border-radius:   16px;
-    background:      #EDF2FF;
+    background:      var(--color-bg-tint);
   }
   .cpp__running p { margin: 0; font-size: 15px; font-weight: 600; color: var(--color-brand-blue-dark); }
 
+  /* ── Buttons ──────────────────────────────────────────────── */
+  /* Apply for AIM Connect: across the whole width */
   .cpp__apply {
     scroll-margin-bottom: var(--space-6);
     align-self:      stretch;
@@ -1097,7 +902,7 @@ const boxViews = [
     background:      linear-gradient(90deg, var(--color-brand-blue), var(--color-accent-purple));
     border-radius:   var(--radius-pill);
     padding:         18px 32px;
-    margin-top:      var(--space-10, 40px);
+    margin-top:      var(--space-10);
     text-decoration: none;
     box-shadow:      0 8px 24px rgba(0, 82, 233, 0.35);
     transition:      transform var(--transition-fast), box-shadow var(--transition-fast);
@@ -1122,8 +927,17 @@ const boxViews = [
     transition:      background var(--transition-fast);
   }
 
-  button.cpp__btn, button.cpp__apply { border: 0; cursor: pointer; font-family: inherit; }
-  /* No round yet: a compact line with the sign-up, under the note, above the past timelines */
+  .cpp__btn:hover { background: var(--color-brand-blue-dark); text-decoration: none; }
+  button.cpp__btn { border: 0; }
+
+  .cpp__btn--outline {
+    background: transparent;
+    color:      var(--color-brand-blue);
+    border:     2px solid var(--color-brand-blue);
+  }
+  .cpp__btn--outline:hover { background: #E5EDFF; }
+
+  /* Below an upcoming batch that isn't open yet */
   .cpp__notify {
     display:         flex;
     flex-wrap:       wrap;
@@ -1131,51 +945,34 @@ const boxViews = [
     justify-content: space-between;
     gap:             12px 20px;
     padding:         14px 18px;
-    margin-bottom:   var(--space-8, 32px);
+    margin-top:      var(--space-8);
     border:          1px solid var(--color-border-subtle);
     border-radius:   12px;
   }
-  .cpp__notify--below { margin: var(--space-8, 32px) 0 0; }
   .cpp__notify p { margin: 0; font-size: 15px; color: var(--color-text-body); }
-  button.cpp__btn { border: 0; cursor: pointer; }
-  .cpp__btn:hover { background: var(--color-brand-blue-dark); text-decoration: none; }
 
-  /* ── Recap: two columns ───────────────────────────────────── */
+  /* ── Past batches: two columns ────────────────────────────── */
   .cpp__past {
     display:               grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap:                   0 64px;
   }
 
-  /* ── Simple panel (Code) ──────────────────────────────────── */
-  .cpp__panel--simple {
-    display:               grid;
-    grid-template-columns: minmax(0, 1fr) 380px;
-    gap:                   48px;
-    align-items:           start;
-  }
-
-  .cpp__simple-copy { display: flex; flex-direction: column; gap: 20px; }
-
-  /* Coming-soon state: single column, note box with a dashed border. */
-  .cpp__panel--single { grid-template-columns: minmax(0, 1fr); }
-  .cpp__recap--soon { border: 2px dashed #C4CBD9; background: #F7F9FE; }
-  .cpp__recap--soon .cpp__btn { align-self: flex-start; margin-top: 6px; }
-  .cpp__btn--outline {
-    background:   transparent;
-    color:        var(--color-brand-blue);
-    border:       2px solid var(--color-brand-blue);
-  }
-  .cpp__btn--outline:hover { background: #E5EDFF; }
+  /* ── AIM Code and AIM Innovate: text + box with the round ─── */
+  .cpp__panel--simple { gap: 20px; }
 
   .cpp__recap {
-    background:     #EDF2FF;
+    background:     var(--color-bg-tint);
     border-radius:  16px;
     padding:        24px 28px;
     display:        flex;
     flex-direction: column;
     gap:            10px;
   }
+
+  /* No round yet */
+  .cpp__recap--soon { border: 2px dashed #C4CBD9; }
+  .cpp__recap--soon .cpp__btn { margin-top: 6px; }
 
   .cpp__recap-label {
     font-size:      12px;
@@ -1185,16 +982,13 @@ const boxViews = [
     color:          var(--color-accent-purple);
   }
 
-  .cpp__facts { margin: 0; padding: 0; list-style: none; font-size: 14px; font-weight: 700; line-height: 1.9; color: var(--color-brand-blue-dark); }
-
   .cpp__recap p:not(.cpp__recap-label) { font-size: 14px; line-height: 1.8; color: var(--color-brand-blue-dark); }
+  .cpp__facts { font-size: 14px; font-weight: 700; line-height: 1.9; color: var(--color-brand-blue-dark); }
 
   /* ── AIM Code course schedule (cityData → codeSchedule) ─────
      Two day columns; sessions as light-blue rows with a numbered badge
      and a white time chip, breaks as slim muted rows in between.     */
   .cpp__sched { display: flex; flex-direction: column; gap: 16px; }
-  /* The last course while a new round is open or announced: below the registration box */
-  .cpp__sched--last { order: 1; }
 
   .cpp__sched-days {
     display:               grid;
@@ -1222,7 +1016,7 @@ const boxViews = [
     grid-template-columns: 30px minmax(0, 1fr) auto;
     align-items:   center;
     gap:           12px;
-    background:    #EDF2FF;
+    background:    var(--color-bg-tint);
     border-radius: 14px;
     padding:       12px 14px;
   }
@@ -1263,13 +1057,12 @@ const boxViews = [
     display:         flex;
     justify-content: space-between;
     gap:             12px;
-    padding:         6px 14px 6px 56px;
+    padding:         6px 14px 6px 26px;
+    margin-left:     28px;
+    border-left:     2px dashed #C4CBD9;
     font-size:       13px;
     font-weight:     700;
     color:           var(--color-text-muted);
-    border-left:     2px dashed #C4CBD9;
-    margin-left:     28px;
-    padding-left:    26px;
   }
 
   .cpp__sched-break-time { white-space: nowrap; }
@@ -1280,22 +1073,19 @@ const boxViews = [
 
   /* ── Responsive ───────────────────────────────────────────── */
   @media (max-width: 940px) {
-    .cpp__connect-intro,
-    .cpp__panel--simple { grid-template-columns: minmax(0, 1fr); }
+    .cpp__connect-intro { grid-template-columns: minmax(0, 1fr); }
     .cpp__next { flex-direction: column; }
     /* Narrow screens: one list, the chosen partner's card opens right under its row */
     .cpp__secured { padding: 24px 20px; }
     .cpp__secured-split { display: flex; flex-direction: column; gap: 8px; }
     .cpp__prows { display: contents; }
     .cpp__prow { order: calc(var(--i) * 2); }
-    .cpp__secured-split .cpp__pdetail { order: calc(var(--i) * 2 + 1); padding: 20px 22px; margin-bottom: 8px; }
-    .cpp__secured-split .cpp__pdetail[hidden] { display: none; }
+    .cpp__pdetail { order: calc(var(--i) * 2 + 1); padding: 20px 22px; margin-bottom: 8px; }
 
     .cpp__fee  { width: 100%; }
     .cpp__past { grid-template-columns: minmax(0, 1fr); }
-    /* Stacked columns: the connector line must continue through the last
-       row of the FIRST column, otherwise the thread visibly breaks
-       between week 4 and week 5. */
+    /* Stacked columns: the line must continue through the last row of the
+       first column, otherwise it breaks between the two (rows: BatchRow.astro) */
     .cpp__past .cpp__tl:first-child :global(.cpp__row:last-child .cpp__line) { display: block; }
     .cpp__past .cpp__tl:first-child :global(.cpp__row:last-child .cpp__row-body) { padding-bottom: 28px; }
     .cpp__steps { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }

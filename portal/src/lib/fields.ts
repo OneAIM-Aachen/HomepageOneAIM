@@ -1,10 +1,12 @@
 // portal/src/lib/fields.ts
 //
-// Field catalogue for the form builder, default email templates and small
-// helpers shared by the team and the apply side.
+// Field catalogue for the form builder and small helpers shared by the team
+// and the apply side. The default emails are in supabase/functions/_shared.
 
 import type {
-  Application, EmailTemplate, Field, FieldKind, Pipeline, SubmissionStatus, TemplateKey, ProgramDate } from "./types";
+  Application, Field, FieldKind, Pipeline, ProgramDate, Scorecard, SubmissionStatus, TemplateKey,
+} from "./types";
+import { demoAvailable } from "./demoMode";
 
 export interface KindInfo {
   label: string;
@@ -50,14 +52,18 @@ export const CUSTOM_KINDS: FieldKind[] =
 export const FEEDBACK_KINDS: FieldKind[] = CUSTOM_KINDS.filter(k => k !== "file");
 
 // Same lists as the database (degree_options() / semester_options())
-export const DEGREE_OPTIONS = ["Bachelor", "Master", "State exam (Staatsexamen)", "Diploma", "PhD / Doctorate", "Graduated / working", "Not studying"];
+export const DEGREE_OPTIONS = [
+  "Bachelor", "Master", "State exam (Staatsexamen)", "Diploma", "PhD / Doctorate", "Graduated / working", "Not studying",
+];
 export const SEMESTER_OPTIONS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "12+", "Not applicable"];
-export const UNIVERSITY_HELP = "List every university you are or were affiliated with: your degree program(s), exchange semesters, research internships, theses abroad, etc.";
-export const COMPANY_HELP = "Add every company you work or worked at, with your position and when: internships, working student jobs, work experience, etc.";
+export const UNIVERSITY_HELP =
+  "List every university you are or were affiliated with: your degree program(s), exchange semesters, research "
+  + "internships, theses abroad, etc.";
+export const COMPANY_HELP =
+  "Add every company you work or worked at, with your position and when: internships, working student jobs, work "
+  + "experience, etc.";
 /** Answer of the company field when someone hasn't worked at a company yet */
 export const NO_COMPANY = "none";
-/** Prefix for free-text answers from "Other (please specify)" */
-export const OTHER_LABEL = "Other (please specify)";
 
 // ── Participation fee: stored as "<amount> <currency code>", e.g. "50 EUR" ──
 
@@ -66,7 +72,12 @@ export const CURRENCIES: [string, string][] = [
   ["SEK", "Swedish krona (SEK)"], ["DKK", "Danish krone (DKK)"], ["NOK", "Norwegian krone (NOK)"],
   ["PLN", "Polish złoty (PLN)"], ["CZK", "Czech koruna (CZK)"],
 ];
-const SYMBOLS: [RegExp, string][] = [[/€|\beur\b|euro/i, "EUR"], [/£|\bgbp\b/i, "GBP"], [/\$|\busd\b/i, "USD"], [/\bchf\b|\bfr\./i, "CHF"]];
+const SYMBOLS: [RegExp, string][] = [
+  [/€|\beur\b|euro/i, "EUR"],
+  [/£|\bgbp\b/i, "GBP"],
+  [/\$|\busd\b/i, "USD"],
+  [/\bchf\b|\bfr\./i, "CHF"],
+];
 
 /** Splits a stored fee into amount and currency (also understands older free text like "50 €") */
 export function parseFee(fee?: string): { amount: string; currency: string } {
@@ -86,7 +97,10 @@ export function formatFee(fee?: string): string | undefined {
   const n = Number(amount);
   if (!amount || !currency || Number.isNaN(n)) return fee;
   if (n === 0) return "Free";
-  return new Intl.NumberFormat("en-GB", { style: "currency", currency, minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(n);
+  const decimals = n % 1 ? 2 : 0;
+  return new Intl.NumberFormat("en-GB", {
+    style: "currency", currency, minimumFractionDigits: decimals, maximumFractionDigits: 2,
+  }).format(n);
 }
 
 export function uid(prefix = ""): string {
@@ -106,14 +120,22 @@ export function newField(kind: FieldKind): Field {
 }
 
 /** Core fields: part of every form, always mandatory (enforced by the database too). */
-export const LOCKED_KINDS: FieldKind[] = ["firstName", "lastName", "email", "phone", "university", "studyProgram", "company", "semester", "degree"];
+export const LOCKED_KINDS: FieldKind[] = [
+  "firstName", "lastName", "email", "phone", "university", "studyProgram", "company", "semester", "degree",
+];
 
 export function baseFields(): Field[] {
   return [
-    { id: "firstName", kind: "firstName", label: "First name(s)", help: "Including middle names, e.g. Anna Lena", required: true },
+    {
+      id: "firstName", kind: "firstName", label: "First name(s)", required: true,
+      help: "Including middle names, e.g. Anna Lena",
+    },
     { id: "lastName", kind: "lastName", label: "Last name", help: "Including prefixes, e.g. van der Berg", required: true },
     { id: "email", kind: "email", label: "Email address", required: true },
-    { id: "phone", kind: "phone", label: "Phone number", help: "We add everyone who takes part to the WhatsApp group of the program.", required: true },
+    {
+      id: "phone", kind: "phone", label: "Phone number", required: true,
+      help: "We add everyone who takes part to the WhatsApp group of the program.",
+    },
     { id: "university", kind: "university", label: "University affiliations", help: UNIVERSITY_HELP, required: true },
     { id: "studyProgram", kind: "studyProgram", label: "Study program(s)", required: true },
     { id: "company", kind: "company", label: "Company affiliations", help: COMPANY_HELP, required: true },
@@ -156,14 +178,14 @@ export const STATUS_LABEL: Record<SubmissionStatus, string> = {
 
 // ── Email templates ──────────────────────────────────────────────────────
 
-export const PLACEHOLDERS = [
+const PLACEHOLDERS = [
   "{first_name}", "{full_name}", "{application}", "{program}", "{location}",
   "{semester}", "{deadline}", "{start_date}", "{interview_dates}", "{book_by}", "{booking_link}",
   "{interview_time}", "{interview_place}", "{meeting_link}", "{feedback_link}",
 ];
 
 /** Placeholders that only make sense in some templates */
-export const PLACEHOLDER_ONLY: Record<string, TemplateKey[]> = {
+const PLACEHOLDER_ONLY: Record<string, TemplateKey[]> = {
   "{interview_dates}": ["invite", "interview_booked"],
   "{book_by}": ["invite"],
   "{booking_link}": ["invite", "interview_booked"],
@@ -173,57 +195,11 @@ export const PLACEHOLDER_ONLY: Record<string, TemplateKey[]> = {
   "{feedback_link}": ["feedback"],
 };
 
-export function defaultTemplates(pipeline: Pipeline): Record<TemplateKey, EmailTemplate> {
-  return {
-    confirmation: pipeline === "instant"
-      ? {
-          subject: "You're in: {application}",
-          body:
-            "Hi {first_name},\n\nthanks for registering for {application}. Your spot is confirmed.\n" +
-            "We'll send you all details closer to the date.\n\nSee you there!\nYour OneAIM {location} team",
-        }
-      : {
-          subject: "We received your application – {application}",
-          body:
-            "Hi {first_name},\n\nthank you for applying to {application}! We received your application " +
-            "and will get back to you after the deadline ({deadline}).\n\nBest,\nYour OneAIM {location} team",
-        },
-    invite: {
-      subject: "Interview invitation – {application}",
-      body:
-        "Hi {first_name},\n\nwe enjoyed reading your application and would love to get to know you " +
-        "in a short interview (about 15 minutes).\n\nInterviews take place {interview_dates}. " +
-        "Please pick a time slot by {book_by}:\n{booking_link}\n\n" +
-        "If none of the times work for you, just reply to this email.\n\nBest,\nYour OneAIM {location} team",
-    },
-    interview_booked: {
-      subject: "Interview confirmed – {application}",
-      body:
-        "Hi {first_name},\n\nyour interview is confirmed:\n\nWhen: {interview_time}\nWhere: {interview_place}\n" +
-        "Meeting link: {meeting_link}\n\nNeed a different time? You can change your slot here:\n{booking_link}\n\n" +
-        "See you soon!\nYour OneAIM {location} team",
-    },
-    rejection: {
-      subject: "Your application to {application}",
-      body:
-        "Hi {first_name},\n\nthank you for your interest in {application}. We received many strong " +
-        "applications and unfortunately can't offer you a spot this time.\n\nWe'd be happy to see you " +
-        "apply again and at our open events.\n\nBest,\nYour OneAIM {location} team",
-    },
-    acceptance: {
-      subject: "Welcome to {application}!",
-      body:
-        "Hi {first_name},\n\ncongratulations, you're in! We're excited to welcome you to {application}, " +
-        "starting {start_date}.\n\nWe'll be in touch with all details shortly.\n\nBest,\nYour OneAIM {location} team",
-    },
-    feedback: {
-      subject: "How was {application}? Your feedback",
-      body:
-        "Hi {first_name},\n\nthank you for taking part in {application}! We'd love to hear what you think, so we can make " +
-        "the next round even better. It only takes a few minutes:\n{feedback_link}\n\nThank you!\nYour OneAIM {location} team",
-    },
-  };
-}
+/** The placeholders that can be used in this email */
+export const placeholdersFor = (key: TemplateKey): string[] =>
+  PLACEHOLDERS.filter(p => PLACEHOLDER_ONLY[p]?.includes(key) ?? true);
+
+export { defaultTemplates } from "../../../supabase/functions/_shared/email-templates";
 
 export const TEMPLATE_LABEL: Record<TemplateKey, string> = {
   confirmation: "Confirmation (after submitting)",
@@ -249,7 +225,7 @@ const wdFmt = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric
 
 export const fmtDate = (iso?: string) => (iso ? dFmt.format(new Date(iso)).replace("Sept", "Sep") : "–");
 export const fmtShort = (iso?: string) => (iso ? dShort.format(new Date(iso)).replace("Sept", "Sep") : "–");
-export const fmtTime = (iso: string) => tFmt.format(new Date(iso));
+const fmtTime = (iso: string) => tFmt.format(new Date(iso));
 export const fmtSlot = (iso: string) => `${wdFmt.format(new Date(iso)).replace("Sept", "Sep")}, ${fmtTime(iso)}`;
 
 /** Usual dates of a program: what a new application starts with */
@@ -257,7 +233,10 @@ export function defaultSchedule(programId: string): ProgramDate[] {
   switch (programId) {
     case "aim-connect": return [
       { title: "Kickoff Weekend", text: "Get to know your cohort: team building and intro talks." },
-      { title: "Partner visits & workshops", when: "Weekly", text: "One visit or workshop per week with our partners: hospitals, labs, companies and startups." },
+      {
+        title: "Partner visits & workshops", when: "Weekly",
+        text: "One visit or workshop per week with our partners: hospitals, labs, companies and startups.",
+      },
       { title: "Makeathon", text: "An intensive build weekend. Your team turns its project into a prototype." },
       { title: "Summit", text: "The closing event: final pitches in front of partners and guests." },
     ];
@@ -265,6 +244,18 @@ export function defaultSchedule(programId: string): ProgramDate[] {
     case "aim-innovate": return [{ title: "Kickoff" }, { title: "Final pitches" }];
     default: return [{ title: "Program start" }];
   }
+}
+
+/** Standard scorecards for a new application: screening (and interview, if the pipeline has one) */
+export function defaultScorecards(templates: Scorecard[], pipeline: Pipeline): Application["scorecards"] {
+  const copyOf = (name: string) => {
+    const card = templates.find(c => c.name === name);
+    return card && { name: card.name, criteria: structuredClone(card.criteria) };
+  };
+  if (pipeline === "instant") return {};
+  const screening = copyOf("Screening – standard");
+  const interview = pipeline === "interview" ? copyOf("Interview – standard") : undefined;
+  return { ...(screening && { screening }), ...(interview && { interview }) };
 }
 
 export const firstDate = (schedule: ProgramDate[]) => schedule.map(d => d.from).filter((x): x is string => !!x).sort()[0];
@@ -288,17 +279,10 @@ export function bookByLabel(firstDay: string | undefined, todayIso: string): str
   return day < todayIso ? "as soon as possible" : fmtDate(day);
 }
 
-const wdShort = new Intl.DateTimeFormat("en-GB", { weekday: "short" });
-/** "Fri 16 Apr – Sun 18 Apr 2027", "Tuesdays, 17:00" or "TBA" */
-export function programDateLabel(d: Omit<ProgramDate, "title">): string {
-  const day = (iso: string) => `${wdShort.format(new Date(iso))} ${fmtShort(iso)}`;
-  const date = d.from && `${day(d.from)}${d.to && d.to !== d.from ? ` – ${day(d.to)}` : ""} ${(d.to ?? d.from).slice(0, 4)}`;
-  return [date, d.when?.trim()].filter(Boolean).join(", ") || "TBA";
-}
-
 export function appTitle(app: Pick<Application, "title" | "tags">): string {
   if (app.title) return app.title;
-  return isAllCities(app) ? `${app.tags.program} – ${app.tags.semester} (all cities)` : `${app.tags.program} ${app.tags.location} – ${app.tags.semester}`;
+  const { program, location, semester } = app.tags;
+  return isAllCities(app) ? `${program} – ${semester} (all cities)` : `${program} ${location} – ${semester}`;
 }
 
 // ── Joint rounds for all cities ──────────────────────────────────────────
@@ -319,6 +303,8 @@ export function applicantCity(app: Pick<Application, "tags">, answers: Record<st
 }
 /** Sender name of the round's emails: "OneAIM Munich", or "OneAIM" for joint rounds */
 export const senderName = (app: Pick<Application, "tags">) => isAllCities(app) ? "OneAIM" : `OneAIM ${app.tags.location}`;
+/** Address all emails come from, as shown in the previews */
+export const SENDER_EMAIL = "applications@one-aim.org";
 
 /** Joint round: the required city question (the profile fields stay first); other rounds: none */
 export function withHomeCity(fields: Field[], allCities: boolean, cities: string[]): Field[] {
@@ -341,19 +327,29 @@ export type AppPhase = "draft" | "upcoming" | "open" | "closed";
 // to the database always use the real time.
 
 const SIM_KEY = "oneaim-sim-date";
-const simAllowed = () => import.meta.env.DEV || import.meta.env.PUBLIC_DEMO_MODE === "true";
-
-export function simDate(): string | null {
-  if (typeof window === "undefined" || !simAllowed()) return null;
-  try { const v = localStorage.getItem(SIM_KEY); return v && validSimDate(v) ? v : null; } catch { return null; }
-}
 
 /** A complete, realistic date (date fields report e.g. "0026-11-10" while the year is being typed) */
-const validSimDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && Number(v.slice(0, 4)) >= 2020 && Number(v.slice(0, 4)) <= 2100;
+function validSimDate(v: string): boolean {
+  const year = Number(v.slice(0, 4));
+  return /^\d{4}-\d{2}-\d{2}$/.test(v) && year >= 2020 && year <= 2100;
+}
+
+export function simDate(): string | null {
+  if (typeof window === "undefined" || !demoAvailable()) return null;
+  try {
+    const day = localStorage.getItem(SIM_KEY);
+    return day && validSimDate(day) ? day : null;
+  } catch {
+    return null;
+  }
+}
 
 export function setSimDate(day: string | null) {
   if (day && !validSimDate(day)) return;   // half-typed: wait for the full date
-  try { day ? localStorage.setItem(SIM_KEY, day) : localStorage.removeItem(SIM_KEY); } catch { /* ignore */ }
+  try {
+    if (day) localStorage.setItem(SIM_KEY, day);
+    else localStorage.removeItem(SIM_KEY);
+  } catch { /* storage blocked */ }
   location.reload();
 }
 
@@ -369,9 +365,11 @@ export function nowLocal(): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-export function today(): string {
-  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(now());
-}
+const berlinDay = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" });
+/** The real day in Germany ("YYYY-MM-DD"), also while a date is simulated */
+export const realToday = (): string => berlinDay.format(new Date());
+/** The day in Germany ("YYYY-MM-DD"), or the simulated one */
+export const today = (): string => berlinDay.format(now());
 
 export function appPhase(app: Application, now = today()): AppPhase {
   if (!app.published) return "draft";
@@ -386,6 +384,12 @@ export const PHASE_LABEL: Record<AppPhase, string> = {
   open: "Open",
   closed: "Closed",
 };
+
+/** plural(1, "slot") = "1 slot", plural(3, "slot") = "3 slots", plural(2, "person", "people") = "2 people" */
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** Format only: whether the address exists is checked in lib/contact.ts */
+export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export function initials(name: string): string {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]!.toUpperCase()).join("");

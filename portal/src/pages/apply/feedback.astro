@@ -1,5 +1,8 @@
 ---
 import Base from "../../layouts/Base.astro";
-import { FeedbackPage } from "../../components/apply/ApplyPages";
+import { FirstScreen } from "../../components/apply/ApplyFrame";
+import { FeedbackPage } from "../../components/apply/FeedbackPage";
 ---
-<Base title="Your feedback · OneAIM"><FeedbackPage client:only="preact" /></Base>
+<Base title="Your feedback · OneAIM">
+  <FeedbackPage client:only="preact"><FirstScreen slot="fallback" /></FeedbackPage>
+</Base>

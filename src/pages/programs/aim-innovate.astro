@@ -1,159 +1,164 @@
 ---
 // src/pages/programs/aim-innovate.astro
 //
-// AIM Innovate Impact Hub (rebranding, draft 1a from
-// "AIM Impact Hub Page Options": light editorial with pillar cards).
-//
-// Bands:
-//   ① Hero            – light blue band, photo on the right, "New" pill, CTA
+// AIM Innovate Impact Hub page. Bands:
+//   ① Hero            – light blue band, photo on the right, "New" pill, buttons
 //   ② What it is      – two columns: heading + two paragraphs
-//   ③ Three pillars   – three interactive cards (AIMcubate / Creation
-//                       Sprints / Capability Building), detail box
-//                       below; changes only on click (no auto-rotation)
-//                       The AIMcubate box (pillar 01) also holds the batch
-//                       roadmap: phases with milestones (`roadmap`)
-//   ④ FAQ             – AIMcubate questions, accordion in the style of the
-//                       AIM Connect page (aim-connect.astro, "acp__faq")
-//   ⑤ News            – latest posts with programs: ["aim-innovate"]
+//   ③ Three pillars   – three cards (AIMcubate / Creation Sprints / Capability
+//                       Building); a click shows the box of the card. The
+//                       AIMcubate box also holds the timeline (BatchRoadmap).
+//   ④ FAQ             – questions about AIMcubate
+//   ⑤ News            – latest posts with the program AIM Innovate
+//
+// Applying: the button in the hero (ProgramApply) and "Apply" in the menu bar.
+// Look shared with the other program pages: src/styles/programPage.css.
 
 import BaseLayout from "../../layouts/BaseLayout.astro";
+import BatchRoadmap from "../../components/innovate/BatchRoadmap.astro";
+import FaqList from "../../components/FaqList.astro";
+import NewsTeaser from "../../components/cards/NewsTeaser.astro";
 import ProgramApply from "../../components/ProgramApply.astro";
-import { getNewsByProgram, NEWS_FALLBACK_IMAGE } from "../../data/newsData";
 import { liveContent } from "../../data/liveContent";
+import { resized, srcSet } from "../../data/media";
+import { getNewsByProgram } from "../../data/newsData";
+import "../../styles/programPage.css";
 
 // Created when opened, with the rounds published in the team area
 export const prerender = false;
 await liveContent(Astro);
 
-// ── Capability Building: the skills (photos = weekly photos of the old program) ──
-const skills = [
-  { pill: "R&D", title: "Research & Development",
-    desc: "Exploring structured ideation and the R&D cycle with insights from a leading industry player.",
-    img: "/images/innovate/week-02-rd.jpg" },
-  { pill: "Patent Law", title: "Patent Law",
-    desc: "Understanding patent rights, protection scope, and intellectual property considerations in MedTech.",
-    img: "/images/innovate/week-03-patent.jpg" },
-  { pill: "Clinical Trials", title: "Clinical Trials",
-    desc: "An overview of clinical trial types, ethical concerns, and regulatory challenges in MedTech studies.",
-    img: "/images/innovate/week-04-clinical-trials.jpg" },
-  { pill: "Authorities", title: "Authorities",
-    desc: "Insights into regulatory decision-making, quality management, and submission requirements for approvals.",
-    img: "/images/innovate/week-05-authorities.jpg" },
-  { pill: "Venture Capital", title: "Venture Capital",
-    desc: "Exploring VC funding requirements, the key elements of a successful startup, and the state of innovation in Germany.",
-    img: "/images/innovate/week-06-vc.jpg" },
-  { pill: "Health Policy", title: "Health Policy",
-    desc: "Examining regulatory reasoning, MDR, the EU AI Act, and responses to startup concerns in health policy.",
-    img: "/images/innovate/week-07-health-policy.jpg" },
-  { pill: "Clinical Practice Guidelines", title: "Clinical Practice Guidelines",
-    desc: "The pathway towards the highest scientific approval of new technologies in healthcare.",
-    img: "/images/innovate/week-09-guidelines.jpg" },
-];
-
-// ── News ───────────────────────────────────────────────────────────────
-const newsDateFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" });
 const news = getNewsByProgram("aim-innovate", 3);
 
-// ── Roadmap (AIMcubate batch, 10 weeks) ──────────────────────────────────
-// One entry per phase, items in display order.
-//   week:      label below the title (optional)
-//   milestone: true = filled dot (key events), otherwise a hollow dot
-//   gate:      pill below the item (quality gates); winner: dark pill
-// detailTitle / detail: text box that appears below the timeline when the
-// phase header is clicked.
-// tone: color of the phase's bar/border (1 = dark blue → purple,
-// 2 = light purple, 3 = purple → dark blue), independent of its position.
-// The number of columns follows the number of phases automatically.
-type RoadmapItem = { title: string; week?: string; milestone?: boolean; gate?: string; winner?: string };
-const roadmap: { phase: string; title: string; when: string; tone: 1 | 2 | 3; detailTitle: string; detail: string; items: RoadmapItem[] }[] = [
+const description =
+  "The AIM Innovate Impact Hub: capability building, creation sprints and start-up incubation " +
+  "to turn HealthTech ideas into ventures. First implementation in Munich.";
+
+const heroPhoto = "/images/innovate/week-01-kickoff.jpg";
+const sprintPhoto = "/images/innovate/week-10-hackathon.jpg";
+
+// ── Capability Building: one button per skill ────────────────────────────
+const skills = [
   {
-    phase: "Phase 1", title: "Primary Phase", when: "Weeks 1–5", tone: 2,
-    detailTitle: "Phase 1 · Primary Phase · 5 weeks",
-    detail:
-      "You work on an industry challenge week by week. Workshops on healthcare systems, " +
-      "regulation, funding, and pitching support you, along with a weekly check-in with " +
-      "industry partners. The phase closes with the Midterm Pitch.",
-    items: [
-      { title: "Onboarding & Scoping Hackathon",  week: "Week 1" },
-      { title: "Roast session #1",                week: "Week 2" },
-      { title: "Workshop 1: Regulation",          week: "Week 3" },
-      { title: "Midterm Pitch",                   week: "Week 5" },
-    ],
+    button: "R&D",
+    title: "Research & Development",
+    text: "Exploring structured ideation and the R&D cycle with insights from a leading industry player.",
+    photo: "/images/innovate/week-02-rd.jpg",
   },
   {
-    phase: "Phase 2", title: "Final Phase", when: "Weeks 6–10", tone: 3,
-    detailTitle: "Phase 2 · Final Phase · 5 weeks",
-    detail:
-      "You deepen and validate your concept and prepare the final deliverable. " +
-      "The culmination is the Final Pitch.",
-    items: [
-      { title: "Workshop 2: Pitching",             week: "Week 6" },
-      { title: "Christmas Sprint" },
-      { title: "Roast session #2",                 week: "Week 7" },
-      { title: "Workshop 3: Start-up & Funding",   week: "Week 8" },
-      { title: "Final Pitch",                      week: "Week 10", milestone: true, winner: "Winner" },
-    ],
+    button: "Patent Law",
+    title: "Patent Law",
+    text:
+      "Understanding patent rights, protection scope, and intellectual property " +
+      "considerations in MedTech.",
+    photo: "/images/innovate/week-03-patent.jpg",
+  },
+  {
+    button: "Clinical Trials",
+    title: "Clinical Trials",
+    text:
+      "An overview of clinical trial types, ethical concerns, and regulatory " +
+      "challenges in MedTech studies.",
+    photo: "/images/innovate/week-04-clinical-trials.jpg",
+  },
+  {
+    button: "Authorities",
+    title: "Authorities",
+    text:
+      "Insights into regulatory decision-making, quality management, and submission " +
+      "requirements for approvals.",
+    photo: "/images/innovate/week-05-authorities.jpg",
+  },
+  {
+    button: "Venture Capital",
+    title: "Venture Capital",
+    text:
+      "Exploring VC funding requirements, the key elements of a successful startup, " +
+      "and the state of innovation in Germany.",
+    photo: "/images/innovate/week-06-vc.jpg",
+  },
+  {
+    button: "Health Policy",
+    title: "Health Policy",
+    text:
+      "Examining regulatory reasoning, MDR, the EU AI Act, and responses to startup " +
+      "concerns in health policy.",
+    photo: "/images/innovate/week-07-health-policy.jpg",
+  },
+  {
+    button: "Clinical Practice Guidelines",
+    title: "Clinical Practice Guidelines",
+    text: "The pathway towards the highest scientific approval of new technologies in healthcare.",
+    photo: "/images/innovate/week-09-guidelines.jpg",
   },
 ];
 
-// ── FAQ (AIMcubate) – one entry per question, order = display order ──────
-const faqs: { q: string; a: string }[] = [
-  { q: "Can I take part in both the open track and a challenge track?",
-    a: "No. Each track works on its own challenge, so you choose one path and commit to it fully." },
-  { q: "Can I keep working on my project after the program ends?",
-    a: "Yes, and we strongly encourage teams to keep building their startup beyond the program." },
-  { q: "Can I join remotely?",
-    a: "No. AIMcubate takes place entirely in person in Munich." },
-  { q: "Do I need prior founding experience?",
-    a: "No. Experience helps, but AIMcubate is designed for first-time founders who want to learn by building." },
-  { q: "Who owns the equity?",
-    a: "The team that builds the startup keeps all of it." },
+// ── FAQ (AIMcubate), shown in this order ─────────────────────────────────
+const faqs = [
+  {
+    q: "Can I take part in both the open track and a challenge track?",
+    a: "No. Each track works on its own challenge, so you choose one path and commit to it fully.",
+  },
+  {
+    q: "Can I keep working on my project after the program ends?",
+    a: "Yes, and we strongly encourage teams to keep building their startup beyond the program.",
+  },
+  {
+    q: "Can I join remotely?",
+    a: "No. AIMcubate takes place entirely in person in Munich.",
+  },
+  {
+    q: "Do I need prior founding experience?",
+    a: "No. Experience helps, but AIMcubate is designed for first-time founders who want to learn by building.",
+  },
+  {
+    q: "Who owns the equity?",
+    a: "The team that builds the startup keeps all of it.",
+  },
 ];
 ---
 
-<BaseLayout
-  title="AIM Innovate Impact Hub"
-  description="The AIM Innovate Impact Hub: capability building, creation sprints and start-up incubation to turn HealthTech ideas into ventures. First implementation in Munich."
->
-  <article class="acv" aria-label="AIM Innovate Impact Hub">
+<BaseLayout title="AIM Innovate Impact Hub" description={description}>
+  <article class="program-page acv" aria-label="AIM Innovate Impact Hub">
     <div class="container">
-      <div class="acv__panel">
+      <div class="program-page__panel">
 
         <!-- ① Hero -->
-        <header class="acv__hero">
+        <header class="program-page__hero">
           <div class="acv__hero-glow" aria-hidden="true"></div>
-          <div class="acv__hero-copy">
+          <div class="program-page__hero-copy">
             <div class="acv__hero-tags">
-              <p class="acv__overline acv__overline--purple">AIM Innovate</p>
+              <p class="program-page__overline">AIM Innovate</p>
               <span class="acv__new">New</span>
             </div>
-            <h1 class="acv__title">AIM Innovate Impact Hub</h1>
-            <p class="acv__lead">
+            <h1 class="program-page__title">AIM Innovate Impact Hub</h1>
+            <p class="program-page__lead">
               The new incubator dedicated to everything behind HealthTech
               innovation with the ambition to translate it into your own
               startup. The extension of two successful AIM Innovate batches.
             </p>
-            <div class="acv__hero-actions">
-              <ProgramApply program="aim-innovate" class="acv__btn" />
-              <!-- Opens the "Start-up Incubation" pillar (AIMcubate, "From idea
-                   to venture") and scrolls to it, see the script below. -->
-              <a class="acv__btn acv__btn--secondary" href="#incubation" data-open-pillar="0">How it works ↓</a>
+            <div class="program-page__hero-actions">
+              <ProgramApply program="aim-innovate" class="program-page__btn" />
+              <!-- Opens the AIMcubate pillar and scrolls to it, see the script below -->
+              <a class="program-page__btn acv__btn--secondary" href="#incubation" data-open-incubation>How it works ↓</a>
             </div>
           </div>
           <img
-            class="acv__hero-img"
-            src="/images/innovate/week-01-kickoff.jpg"
-            alt="The AIM Innovate cohort at the kickoff"
+            class="program-page__hero-img"
             loading="eager"
+            fetchpriority="high"
             decoding="async"
+            srcset={srcSet(heroPhoto, [640, 1000, 1200])}
+            sizes="(max-width: 960px) max(330px, 92vw - 77px), 605px"
+            src={heroPhoto}
+            alt="The AIM Innovate cohort at the kickoff"
           />
         </header>
 
         <!-- ② What it is -->
-        <section class="acv__what" aria-labelledby="acv-what">
-          <div class="acv__what-head">
-            <p class="acv__overline acv__overline--purple">What it is</p>
-            <h2 id="acv-what" class="acv__h2">What happens behind HealthTech innovation</h2>
+        <section class="program-page__what" aria-labelledby="acv-what">
+          <div class="program-page__what-head">
+            <p class="program-page__overline">What it is</p>
+            <h2 id="acv-what" class="program-page__h2">What happens behind HealthTech innovation</h2>
           </div>
           <div class="acv__what-copy">
             <p>
@@ -175,17 +180,18 @@ const faqs: { q: string; a: string }[] = [
           </div>
         </section>
 
-        <!-- ③ Three pillars – cards switch the detail box below -->
-        <section class="acv__pillars" aria-labelledby="acv-pillars">
-          <div class="acv__pillars-head">
-            <p class="acv__overline acv__overline--purple">Three pillars</p>
-            <h2 id="acv-pillars" class="acv__h2">What the Impact Hub does</h2>
+        <!-- ③ Three pillars: each card is followed by its box -->
+        <section class="program-page__section acv__pillars" aria-labelledby="acv-pillars">
+          <div class="program-page__section-head">
+            <p class="program-page__overline">Three pillars</p>
+            <h2 id="acv-pillars" class="program-page__h2">What the Impact Hub does</h2>
           </div>
 
           <div class="acv__pillar-grid">
-            <button type="button" class="acv__pillar acv__pillar--inc is-active" data-pillar="0" aria-pressed="true">
+            <!-- 01 AIMcubate -->
+            <button type="button" class="acv__pillar acv__color--pink is-active" data-pillar aria-pressed="true">
               <span class="acv__pillar-toprow">
-                <span class="acv__pillar-num acv__pillar-num--magenta">01</span>
+                <span class="acv__pillar-num">01</span>
                 <span class="acv__soon">Coming soon</span>
               </span>
               <span class="acv__pillar-title">AIMcubate: The HealthTech Incubation Programme</span>
@@ -194,229 +200,164 @@ const faqs: { q: string; a: string }[] = [
                 teams to work on real-world healthcare challenges and transform
                 promising ideas into impactful HealthTech ventures.
               </span>
-              <span class="acv__pillar-cta acv__pillar-cta--magenta" data-pillar-label="0"
-                data-active-label="Showing below ↓" data-idle-label="See how we incubate ↓">Showing below ↓</span>
+              <span class="acv__pillar-cta" data-closed-label="See how we incubate ↓">Showing below ↓</span>
             </button>
 
-          <!-- Detail: AIMcubate (Start-up Incubation) – target of "How it works" -->
-          <div class="acv__detail" id="incubation" data-pillar-panel="0">
-            <div class="acv__detail-labelrow">
-              <p class="acv__detail-label acv__detail-label--magenta">From idea to venture</p>
-              <span class="acv__soon">Coming soon</span>
-            </div>
-            <div class="acv__skill-copy acv__skill-copy--wide">
-              <p class="acv__skill-title">Incubating HealthTech ventures</p>
-              <p class="acv__skill-desc">
-                Healthcare presents countless opportunities for meaningful
-                innovation, yet turning promising ideas into viable solutions
-                remains particularly challenging. Building in HealthTech requires
-                medical, technological, and entrepreneurial expertise that rarely
-                comes together naturally, while complex regulation, limited access
-                to networks, and the demands of early-stage execution create real
-                barriers. AIMcubate brings together students from different
-                backgrounds to work on real-world healthcare challenges with
-                partners in the field.
-              </p>
-
-              <!-- AIMcubate in four steps: bold, colored lead-in + paragraph -->
-              <div class="acv__inc-steps">
-                <div class="acv__inc-step">
-                  <p class="acv__inc-step-title">Start with a challenge. Or bring your own.</p>
-                  <p class="acv__skill-desc">
-                    Some teams begin with a real healthcare challenge brought into
-                    the program by our partners. Others bring their own HealthTech
-                    idea through our open track. What matters is not where you
-                    start, but the ambition to build something worth taking forward.
-                  </p>
-                </div>
-                <div class="acv__inc-step">
-                  <p class="acv__inc-step-title">From potential to something real.</p>
-                  <p class="acv__skill-desc">
-                    In 10 weeks, interdisciplinary teams turn early ideas into
-                    advanced HealthTech projects. You explore the problem, build and
-                    iterate on your solution, develop a viable path forward, and
-                    continuously put your assumptions to the test.
-                  </p>
-                </div>
-                <div class="acv__inc-step">
-                  <p class="acv__inc-step-title">Built by teams. Backed by an ecosystem.</p>
-                  <p class="acv__skill-desc">
-                    Founders, healthcare experts, mentors, and challenge partners
-                    bring the expertise, feedback, and connections you need at the
-                    moments that matter, while your team stays responsible for
-                    building and driving the venture forward.
-                  </p>
-                </div>
-                <div class="acv__inc-step">
-                  <p class="acv__inc-step-title">Ready for what comes next.</p>
-                  <p class="acv__skill-desc">
-                    The goal is not to leave with another student project. You
-                    finish with an advanced solution, a clearer path to validation,
-                    and the foundations needed to take the next step toward building
-                    a real HealthTech venture.
-                  </p>
-                </div>
+            <div class="acv__detail acv__color--pink" id="incubation" data-pillar-box>
+              <div class="acv__detail-labelrow">
+                <p class="acv__detail-label">From idea to venture</p>
+                <span class="acv__soon">Coming soon</span>
               </div>
+              <div class="acv__copy acv__copy--wide">
+                <p class="acv__copy-title">Incubating HealthTech ventures</p>
+                <p class="acv__copy-text">
+                  Healthcare presents countless opportunities for meaningful
+                  innovation, yet turning promising ideas into viable solutions
+                  remains particularly challenging. Building in HealthTech requires
+                  medical, technological, and entrepreneurial expertise that rarely
+                  comes together naturally, while complex regulation, limited access
+                  to networks, and the demands of early-stage execution create real
+                  barriers. AIMcubate brings together students from different
+                  backgrounds to work on real-world healthcare challenges with
+                  partners in the field.
+                </p>
 
-              <p class="acv__inc-closing">
-                The program ends after 10 weeks. The venture should not.
-              </p>
-            </div>
-
-            <!-- Roadmap – AIMcubate batch timeline (data: `roadmap` above); part of
-                 the AIMcubate box, so it only shows while pillar 01 is open -->
-            <section class="acv__roadmap" aria-labelledby="acv-roadmap">
-              <div class="acv__roadmap-head">
-                <p class="acv__overline">The batch · 10 weeks</p>
-                <h2 id="acv-roadmap" class="acv__h2 acv__h2--blue acv__roadmap-title">Your roadmap to the final pitch</h2>
-                <p class="acv__roadmap-hint">Click on a phase to see what happens in it.</p>
-              </div>
-
-              <div class="acv__phases" style={`--phase-count: ${roadmap.length}`}>
-                {roadmap.map((ph, i) => (
-                  <>
-                  <div class={`acv__phase acv__phase--col-${i + 1} acv__phase--tone-${ph.tone}`}>
-                    <!-- Phase header = button: toggles the text box of this phase -->
-                    <h3 class="acv__phase-heading">
-                      <button type="button" class="acv__phase-head" data-phase={String(i)}
-                        aria-expanded="false" aria-controls={`acv-phase-detail-${i}`}>
-                        <span class="acv__phase-label">{ph.phase}</span>
-                        <span class="acv__phase-title">{ph.title}</span>
-                        <span class="acv__phase-when">{ph.when}</span>
-                        <span class="acv__phase-chev" aria-hidden="true">↓</span>
-                        <span class="acv__phase-cta" data-phase-cta
-                          data-open-label="Hide details" data-closed-label="Show details">Show details</span>
-                        <span class="acv__phase-bar" aria-hidden="true"></span>
-                      </button>
-                    </h3>
-                    <ol class="acv__phase-items">
-                      {ph.items.map(it => (
-                        <li class={`acv__phase-item ${it.milestone ? "acv__phase-item--milestone" : ""}`}>
-                          <span class="acv__phase-dot" aria-hidden="true"></span>
-                          <p class="acv__phase-item-title">{it.title}</p>
-                          {it.week && <p class="acv__phase-week">{it.week}</p>}
-                          {it.gate && <span class="acv__phase-pill">{it.gate}</span>}
-                          {it.winner && <span class="acv__phase-pill acv__phase-pill--winner">{it.winner}</span>}
-                        </li>
-                      ))}
-                    </ol>
+                <div class="acv__steps">
+                  <div class="acv__step">
+                    <p class="acv__step-title">Start with a challenge. Or bring your own.</p>
+                    <p class="acv__copy-text">
+                      Some teams begin with a real healthcare challenge brought into
+                      the program by our partners. Others bring their own HealthTech
+                      idea through our open track. What matters is not where you
+                      start, but the ambition to build something worth taking forward.
+                    </p>
                   </div>
-
-                  <!-- Text box of the phase: desktop below the whole timeline,
-                       mobile directly below its phase (DOM order) -->
-                  <div class={`acv__phase-detail acv__phase-detail--tone-${ph.tone}`}
-                    id={`acv-phase-detail-${i}`} data-phase-detail={String(i)} hidden>
-                    <p class="acv__phase-detail-title">{ph.detailTitle}</p>
-                    <p class="acv__phase-detail-text">{ph.detail}</p>
+                  <div class="acv__step">
+                    <p class="acv__step-title">From potential to something real.</p>
+                    <p class="acv__copy-text">
+                      In 10 weeks, interdisciplinary teams turn early ideas into
+                      advanced HealthTech projects. You explore the problem, build and
+                      iterate on your solution, develop a viable path forward, and
+                      continuously put your assumptions to the test.
+                    </p>
                   </div>
-                  </>
-                ))}
-              </div>
-            </section>
-          </div>
+                  <div class="acv__step">
+                    <p class="acv__step-title">Built by teams. Backed by an ecosystem.</p>
+                    <p class="acv__copy-text">
+                      Founders, healthcare experts, mentors, and challenge partners
+                      bring the expertise, feedback, and connections you need at the
+                      moments that matter, while your team stays responsible for
+                      building and driving the venture forward.
+                    </p>
+                  </div>
+                  <div class="acv__step">
+                    <p class="acv__step-title">Ready for what comes next.</p>
+                    <p class="acv__copy-text">
+                      The goal is not to leave with another student project. You
+                      finish with an advanced solution, a clearer path to validation,
+                      and the foundations needed to take the next step toward building
+                      a real HealthTech venture.
+                    </p>
+                  </div>
+                </div>
 
-            <button type="button" class="acv__pillar acv__pillar--sprint" data-pillar="1" aria-pressed="false">
-              <span class="acv__pillar-num acv__pillar-num--purple">02</span>
+                <p class="acv__closing">
+                  The program ends after 10 weeks. The venture should not.
+                </p>
+              </div>
+
+              <BatchRoadmap />
+            </div>
+
+            <!-- 02 Creation Sprints -->
+            <button type="button" class="acv__pillar acv__color--purple" data-pillar aria-pressed="false">
+              <span class="acv__pillar-num">02</span>
               <span class="acv__pillar-title">Creation Sprints</span>
               <span class="acv__pillar-text">
                 Hackathons, makeathons, and innovation challenges designed to
                 foster collaboration, test ideas rapidly, and turn concepts into
                 solutions.
               </span>
-              <span class="acv__pillar-cta acv__pillar-cta--purple" data-pillar-label="1"
-                data-active-label="Showing below ↓" data-idle-label="See a sprint in action ↓">See a sprint in action ↓</span>
+              <span class="acv__pillar-cta" data-closed-label="See a sprint in action ↓">See a sprint in action ↓</span>
             </button>
 
-          <!-- Detail: Creation Sprints -->
-          <div class="acv__detail" data-pillar-panel="1" hidden>
-            <p class="acv__detail-label acv__detail-label--purple">What a sprint looks like</p>
-            <div class="acv__skill-detail">
-              <div class="acv__skill-copy">
-                <p class="acv__skill-title">Hackathons, makeathons and innovation challenges</p>
-                <p class="acv__skill-desc">
-                  Independent events designed to foster collaboration, test
-                  ideas rapidly, and turn concepts into solutions: teams create,
-                  develop, and pitch real-world HealthTech projects.
-                </p>
+            <div class="acv__detail acv__color--purple" data-pillar-box hidden>
+              <p class="acv__detail-label">What a sprint looks like</p>
+              <div class="acv__detail-columns">
+                <div class="acv__copy">
+                  <p class="acv__copy-title">Hackathons, makeathons and innovation challenges</p>
+                  <p class="acv__copy-text">
+                    Independent events designed to foster collaboration, test
+                    ideas rapidly, and turn concepts into solutions: teams create,
+                    develop, and pitch real-world HealthTech projects.
+                  </p>
+                </div>
+                <div class="acv__detail-photo" style={`background-image: url("${resized(sprintPhoto, 1200)}")`}></div>
               </div>
-              <div class="acv__skill-img" style="background-image:url('/images/innovate/week-10-hackathon.jpg')"></div>
             </div>
-          </div>
 
-            <button type="button" class="acv__pillar acv__pillar--cap" data-pillar="2" aria-pressed="false">
-              <span class="acv__pillar-num acv__pillar-num--blue">03</span>
+            <!-- 03 Capability Building -->
+            <button type="button" class="acv__pillar acv__color--blue" data-pillar aria-pressed="false">
+              <span class="acv__pillar-num">03</span>
               <span class="acv__pillar-title">Capability Building</span>
               <span class="acv__pillar-text">
                 A curated series of workshops and educational formats covering
                 HealthTech, entrepreneurship, innovation, venture building, and
                 regulation.
               </span>
-              <span class="acv__pillar-cta acv__pillar-cta--blue" data-pillar-label="2"
-                data-active-label="Showing below ↓" data-idle-label="Explore the capabilities ↓">Explore the capabilities ↓</span>
+              <span class="acv__pillar-cta" data-closed-label="Explore the capabilities ↓">Explore the capabilities ↓</span>
             </button>
 
-          <!-- Detail: Capability Building -->
-          <div class="acv__detail" data-pillar-panel="2" hidden>
-            <p class="acv__detail-label acv__detail-label--blue">The capabilities we build</p>
-            <div class="acv__skill-pills">
-              {skills.map((s, i) => (
-                <button type="button" class={`acv__skill-pill ${i === 0 ? "is-active" : ""}`} data-skill={String(i)} aria-pressed={i === 0 ? "true" : "false"}>{s.pill}</button>
-              ))}
-            </div>
-            <div class="acv__skill-detail">
-              <div class="acv__skill-copy">
-                <p class="acv__skill-title" data-skill-title>{skills[0].title}</p>
-                <p class="acv__skill-desc" data-skill-desc>{skills[0].desc}</p>
+            <div class="acv__detail acv__color--blue" data-pillar-box hidden>
+              <p class="acv__detail-label">The capabilities we build</p>
+              <div class="acv__skills">
+                {skills.map((skill, i) => (
+                  <button
+                    type="button"
+                    class:list={["acv__skill", { "is-active": i === 0 }]}
+                    aria-pressed={i === 0 ? "true" : "false"}
+                    data-title={skill.title}
+                    data-text={skill.text}
+                    data-photo={resized(skill.photo, 1200)}
+                  >{skill.button}</button>
+                ))}
               </div>
-              <div class="acv__skill-img" data-skill-img style={`background-image:url('${skills[0].img}')`}></div>
+              <div class="acv__detail-columns">
+                <div class="acv__copy">
+                  <p class="acv__copy-title" data-skill-title>{skills[0].title}</p>
+                  <p class="acv__copy-text" data-skill-text>{skills[0].text}</p>
+                </div>
+                <div
+                  class="acv__detail-photo"
+                  data-skill-photo
+                  style={`background-image: url("${resized(skills[0].photo, 1200)}")`}
+                ></div>
+              </div>
             </div>
           </div>
-          </div>
         </section>
 
-        <!-- ④ FAQ – same accordion as on the AIM Connect page -->
-        <section class="acv__faq" aria-labelledby="acv-faq">
-          <div class="acv__faq-head">
-            <p class="acv__overline">FAQ</p>
-            <h2 id="acv-faq" class="acv__h2">Frequently asked questions</h2>
+        <!-- ④ FAQ -->
+        <section class="program-page__section acv__faq" aria-labelledby="acv-faq">
+          <div class="program-page__section-head">
+            <p class="program-page__overline">FAQ</p>
+            <h2 id="acv-faq" class="program-page__h2">Frequently asked questions</h2>
           </div>
-          <div class="acv__faq-list">
-            {faqs.map(faq => (
-              <details class="acv__faq-item">
-                <summary>
-                  <span>{faq.q}</span>
-                  <span class="acv__faq-chev" aria-hidden="true">↓</span>
-                </summary>
-                <p>{faq.a}</p>
-              </details>
-            ))}
-          </div>
+          <FaqList faqs={faqs} />
         </section>
 
-        <!-- ⑤ News – automatically from newsData.ts (programs: ["aim-innovate"]) -->
-        <section class="acv__news" aria-labelledby="acv-news">
+        <!-- ⑤ News -->
+        <section class="program-page__section acv__news" aria-labelledby="acv-news">
           <div class="acv__news-head">
             <div>
-              <p class="acv__overline">News</p>
-              <h2 id="acv-news" class="acv__h2">News from AIM Innovate</h2>
+              <p class="program-page__overline">News</p>
+              <h2 id="acv-news" class="program-page__h2">News from AIM Innovate</h2>
             </div>
             <a class="acv__more" href="/news">All news →</a>
           </div>
           {news.length > 0 ? (
             <div class="acv__news-grid">
-              {news.map(n => (
-                <a class="acv__news-card" href={`/news/${n.id}`}>
-                  <span class="acv__news-thumb">
-                    {n.image
-                      ? <img src={n.image} alt="" loading="lazy" decoding="async" />
-                      : <img class="acv__news-logo" src={NEWS_FALLBACK_IMAGE} alt="" loading="lazy" decoding="async" />}
-                  </span>
-                  <span class="acv__news-body">
-                    <span class="acv__news-title">{n.title}</span>
-                    <span class="acv__news-date">{newsDateFmt.format(new Date(n.date))}</span>
-                  </span>
-                </a>
-              ))}
+              {news.map(item => <NewsTeaser item={item} />)}
             </div>
           ) : (
             <p class="acv__news-empty">
@@ -432,100 +373,34 @@ const faqs: { q: string; a: string }[] = [
 </BaseLayout>
 
 <style>
-  .acv { background: var(--color-bg-page); padding-block: var(--space-12) var(--space-12); }
-
-  .acv__panel {
-    background:     var(--color-bg-surface);
-    border-radius:  var(--radius-lg);
-    box-shadow:     0 8px 32px rgba(35, 42, 207, 0.08);
-    overflow:       hidden;
-    display:        flex;
-    flex-direction: column;
-  }
-
-  .acv__overline {
-    font-size:      13px;
-    font-weight:    var(--fw-bold);
-    letter-spacing: 0.19em;
-    text-transform: uppercase;
-    color:          var(--color-accent-purple);
-  }
-
-  .acv__overline--purple { color: #8D2DF1; }
-
-  .acv__h2 {
-    font-size:      clamp(1.6rem, 1.2rem + 1.8vw, 2.25rem);
-    letter-spacing: -0.5px;
-    line-height:    1.15;
-    color:          var(--color-text-heading);
-    text-wrap:      pretty;
-  }
-
-  .acv__h2--blue { color: #232ACF; }
-
-  .acv__more { font-size: 14px; font-weight: var(--fw-bold); color: var(--color-brand-blue); }
-
-  /* Phones: at least 44 px tap height */
-  @media (max-width: 560px) {
-    .acv__more { display: inline-flex; align-items: center; min-height: 44px; }
-  }
-
-  /* ── Buttons ──────────────────────────────────────────────── */
-  .acv__btn {
-    display:         inline-block;
-    align-self:      flex-start;
-    background:      var(--color-brand-blue);
-    color:           var(--color-text-on-brand);
-    font-family:     var(--font-display);
-    font-size:       15px;
-    font-weight:     800;
-    padding:         14px 28px;
-    border-radius:   var(--radius-pill);
-    text-decoration: none;
-    white-space:     nowrap;
-    transition:      background var(--transition-fast);
-  }
-
-  .acv__btn:hover { background: var(--color-brand-blue-dark); text-decoration: none; }
-  .acv__btn--sm { font-size: 14px; padding: 11px 24px; }
-
-  /* Secondary hero button ("How it works"): white pill with blue text */
-  .acv__btn--secondary {
-    background: rgba(255, 255, 255, 0.85);
-    color:      #232ACF;
-    box-shadow: inset 0 0 0 2px rgba(35, 42, 207, 0.18);
-  }
-
-  .acv__btn--secondary:hover { background: #fff; color: #232ACF; }
-
-  /* ── ① Hero ───────────────────────────────────────────────── */
-  .acv__hero {
-    background:            #C9D8FF;
-    padding:               clamp(var(--space-10, 40px), 5vw, 88px) clamp(var(--space-6), 5vw, 72px);
-    display:               grid;
-    grid-template-columns: 1.15fr 1fr;
-    gap:                   clamp(var(--space-8), 4vw, 48px);
-    align-items:           center;
+  /* ── ① Hero: a little larger than on the other program pages ─ */
+  .acv .program-page__hero {
     position:              relative;
     overflow:              hidden;
+    grid-template-columns: 1.15fr 1fr;
+    gap:                   clamp(var(--space-8), 4vw, 48px);
+    padding-block:         clamp(var(--space-10), 5vw, 88px);
   }
 
+  /* Soft purple light in the top right corner. Text and photo lie above it. */
   .acv__hero-glow {
-    position:      absolute;
-    width:         520px;
-    height:        520px;
-    border-radius: 50%;
-    background:    radial-gradient(circle, rgba(141, 45, 241, 0.25), transparent 70%);
-    top:           -180px;
-    right:         -120px;
+    position:       absolute;
+    width:          520px;
+    height:         520px;
+    border-radius:  50%;
+    background:     radial-gradient(circle, rgba(141, 45, 241, 0.25), transparent 70%);
+    top:            -180px;
+    right:          -120px;
     pointer-events: none;
   }
 
-  .acv__hero-copy { display: flex; flex-direction: column; gap: 22px; position: relative; }
+  .acv .program-page__hero-copy { position: relative; gap: 22px; }
+  .acv .program-page__hero-img  { position: relative; }
+
   .acv__hero-tags { display: flex; align-items: center; gap: 12px; }
 
   .acv__new {
-    background:    linear-gradient(90deg, #0052E9, #8D2DF1);
+    background:    linear-gradient(90deg, var(--color-brand-blue), var(--color-accent-purple));
     color:         #fff;
     font-size:     12px;
     font-weight:   800;
@@ -534,84 +409,56 @@ const faqs: { q: string; a: string }[] = [
     white-space:   nowrap;
   }
 
-  .acv__title {
+  .acv .program-page__title {
     font-size:      clamp(2.4rem, 1.6rem + 3.4vw, 3.5rem);
     letter-spacing: -1.2px;
     line-height:    1.06;
-    color:          #232ACF;
     text-wrap:      pretty;
   }
 
-  .acv__lead { font-size: 19px; line-height: 1.6; color: #232ACF; max-width: 520px; text-wrap: pretty; }
+  .acv .program-page__lead { font-size: 19px; max-width: 520px; }
 
-  .acv__hero-actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .acv .program-page__hero-actions { align-items: center; }
 
-  .acv__hero-chip {
-    display:       inline-flex;
-    align-items:   center;
-    gap:           8px;
-    background:    rgba(255, 255, 255, 0.7);
-    padding:       10px 20px;
-    border-radius: var(--radius-pill);
-    font-size:     14px;
-    font-weight:   700;
-    color:         #232ACF;
+  .acv .program-page__btn { white-space: nowrap; }
+
+  /* "How it works": white pill with dark blue text */
+  .acv .acv__btn--secondary {
+    background: rgba(255, 255, 255, 0.85);
+    color:      var(--color-brand-blue-dark);
+    box-shadow: inset 0 0 0 2px rgba(35, 42, 207, 0.18);
   }
 
-  .acv__hero-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-brand-blue); }
-
-  .acv__hero-img {
-    width:         100%;
-    height:        340px;
-    object-fit:    cover;
-    border-radius: 20px;
-    display:       block;
-    position:      relative;
-  }
+  .acv .acv__btn--secondary:hover { background: #fff; }
 
   /* ── ② What it is ─────────────────────────────────────────── */
-  .acv__what {
-    padding:               clamp(var(--space-10, 40px), 5vw, 80px) clamp(var(--space-6), 5vw, 72px);
-    display:               grid;
-    grid-template-columns: 1fr 1fr;
-    gap:                   clamp(var(--space-8), 4.5vw, 64px);
-    align-items:           start;
-  }
-
-  .acv__what-head { display: flex; flex-direction: column; gap: 16px; }
   .acv__what-copy { display: flex; flex-direction: column; gap: 16px; }
   .acv__what-copy p { font-size: 17px; line-height: 1.7; color: var(--color-text-body); text-wrap: pretty; }
 
   /* ── ③ Three pillars ──────────────────────────────────────── */
-  .acv__pillars {
-    padding:        0 clamp(var(--space-6), 5vw, 72px) clamp(var(--space-10, 40px), 5vw, 80px);
-    display:        flex;
-    flex-direction: column;
-    gap:            var(--space-8);
-  }
-
-  /* Scroll target of "How it works": keep it clear of the sticky header */
+  /* Targets of "How it works": keep clear of the menu bar */
   .acv__pillars,
   .acv__detail { scroll-margin-top: calc(var(--header-height) + var(--space-4)); }
 
-  .acv__pillars-head { display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
+  /* Each pillar has its color, on the card and in its box */
+  .acv__color--pink   { --pillar-color: var(--color-accent-pink); }
+  .acv__color--purple { --pillar-color: var(--color-accent-purple); }
+  .acv__color--blue   { --pillar-color: var(--color-brand-blue); }
 
+  /* Desktop: the cards side by side in row 1, the open box over the full width
+     below them. Phones: one column, each box right after its card (the order in
+     the page). */
   .acv__pillar-grid {
     display:               grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap:                   20px;
   }
 
-  /* Desktop: cards in row 1, the open detail panel full-width in row 2.
-     The panels live right after their card in the DOM so that on mobile
-     (single column, auto placement) each panel sits directly below it. */
-  .acv__pillar--inc    { grid-column: 1; grid-row: 1; }
-  .acv__pillar--sprint { grid-column: 2; grid-row: 1; }
-  .acv__pillar--cap    { grid-column: 3; grid-row: 1; }
-  .acv__detail         { grid-column: 1 / -1; grid-row: 2; }
+  .acv__pillar { grid-row: 1; }
+  .acv__detail { grid-row: 2; grid-column: 1 / -1; }
 
   .acv__pillar {
-    background:     #EDF2FF;
+    background:     var(--color-bg-tint);
     border:         2px solid transparent;
     border-radius:  20px;
     padding:        34px 28px;
@@ -625,28 +472,26 @@ const faqs: { q: string; a: string }[] = [
     transition:     border-color var(--transition-fast);
   }
 
-  .acv__pillar--cap.is-active    { border-color: #0052E9; }
-  .acv__pillar--sprint.is-active { border-color: #8D2DF1; }
-  .acv__pillar--inc.is-active    { border-color: #D400FF; }
+  .acv__pillar.is-active { border-color: var(--pillar-color); }
 
   .acv__pillar-toprow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 
-  .acv__pillar-num { font-size: 34px; font-weight: 800; line-height: 1; }
-  .acv__pillar-num--blue    { color: #0052E9; }
-  .acv__pillar-num--purple  { color: #8D2DF1; }
-  .acv__pillar-num--magenta { color: #D400FF; }
+  .acv__pillar-num { font-size: 34px; font-weight: 800; line-height: 1; color: var(--pillar-color); }
 
-  .acv__pillar-title { font-size: 21px; font-weight: 800; color: #232ACF; text-wrap: pretty; }
-  .acv__pillar-text  { font-size: 15px; line-height: 1.65; color: var(--color-text-body); font-family: var(--font-body); }
+  .acv__pillar-title { font-size: 21px; font-weight: 800; color: var(--color-brand-blue-dark); text-wrap: pretty; }
 
-  .acv__pillar-cta { margin-top: auto; font-size: 14px; font-weight: 800; }
-  .acv__pillar-cta--blue    { color: #0052E9; }
-  .acv__pillar-cta--purple  { color: #8D2DF1; }
-  .acv__pillar-cta--magenta { color: #D400FF; }
+  .acv__pillar-text {
+    font-family: var(--font-body);
+    font-size:   15px;
+    line-height: 1.65;
+    color:       var(--color-text-body);
+  }
+
+  .acv__pillar-cta { margin-top: auto; font-size: 14px; font-weight: 800; color: var(--pillar-color); }
 
   .acv__soon {
     background:    #FBEAFF;
-    color:         #8D2DF1;
+    color:         var(--color-accent-purple);
     font-size:     12px;
     font-weight:   800;
     padding:       4px 12px;
@@ -654,7 +499,7 @@ const faqs: { q: string; a: string }[] = [
     white-space:   nowrap;
   }
 
-  /* Detail box below the cards */
+  /* Box of the open pillar */
   .acv__detail {
     background:     #fff;
     border:         1px solid var(--color-border-subtle);
@@ -666,6 +511,7 @@ const faqs: { q: string; a: string }[] = [
     box-shadow:     0 8px 24px rgba(35, 42, 207, 0.08);
   }
 
+  /* "display: flex" above would show closed boxes as well */
   .acv__detail[hidden] { display: none; }
 
   .acv__detail-labelrow { display: flex; align-items: center; gap: 12px; }
@@ -675,67 +521,18 @@ const faqs: { q: string; a: string }[] = [
     font-weight:    800;
     letter-spacing: 0.15em;
     text-transform: uppercase;
+    color:          var(--pillar-color);
   }
 
-  .acv__detail-label--blue    { color: #0052E9; }
-  .acv__detail-label--purple  { color: #8D2DF1; }
-  .acv__detail-label--magenta { color: #D400FF; }
-
-  .acv__skill-pills { display: flex; gap: 8px; flex-wrap: wrap; }
-
-  .acv__skill-pill {
-    border:        none;
-    font-family:   var(--font-display);
-    cursor:        pointer;
-    font-size:     13px;
-    font-weight:   700;
-    padding:       8px 16px;
-    border-radius: var(--radius-pill);
-    white-space:   nowrap;
-    background:    #EDF2FF;
-    color:         #232ACF;
-    transition:    background var(--transition-fast), color var(--transition-fast);
-  }
-
-  .acv__skill-pill.is-active { background: var(--color-brand-blue); color: #fff; }
-
-  .acv__skill-detail {
+  /* Text on the left, photo on the right */
+  .acv__detail-columns {
     display:               grid;
     grid-template-columns: 1fr 420px;
     gap:                   32px;
     align-items:           center;
   }
 
-  .acv__skill-copy { display: flex; flex-direction: column; gap: 12px; }
-  .acv__skill-copy--wide { max-width: 760px; }
-  .acv__skill-title { font-size: 24px; font-weight: 800; color: #232ACF; text-wrap: pretty; }
-  .acv__skill-desc  { font-size: 16px; line-height: 1.7; color: var(--color-text-body); }
-
-  /* AIMcubate box: four steps with a bold lead-in in the box's magenta
-     (darker shade --color-accent-pink-dark for readable contrast on white) */
-  .acv__inc-steps { display: flex; flex-direction: column; gap: 20px; margin-top: 8px; }
-  .acv__inc-step  { display: flex; flex-direction: column; gap: 6px; }
-
-  .acv__inc-step-title {
-    font-family: var(--font-display);
-    font-size:   18px;
-    font-weight: 800;
-    color:       var(--color-accent-pink-dark);
-    text-wrap:   pretty;
-  }
-
-  /* Closing line of the box */
-  .acv__inc-closing {
-    margin-top:  12px;
-    padding-top: 20px;
-    border-top:  1px solid var(--color-border-subtle);
-    font-family: var(--font-display);
-    font-size:   18px;
-    font-weight: 800;
-    color:       #232ACF;
-  }
-
-  .acv__skill-img {
+  .acv__detail-photo {
     width:               100%;
     height:              240px;
     border-radius:       14px;
@@ -744,304 +541,58 @@ const faqs: { q: string; a: string }[] = [
     background-position: center;
   }
 
-  /* ── Roadmap (inside the AIMcubate box) ───────────────────────────────────────────── */
-  .acv__roadmap {
-    /* Inside the AIMcubate box: spacing only towards the text above */
-    margin-top:     var(--space-8);
-    display:        flex;
-    flex-direction: column;
-    gap:            var(--space-8);
-  }
+  .acv__copy { display: flex; flex-direction: column; gap: 12px; }
+  .acv__copy--wide { max-width: 760px; }
+  .acv__copy-title { font-size: 24px; font-weight: 800; color: var(--color-brand-blue-dark); text-wrap: pretty; }
+  .acv__copy-text { font-size: 16px; line-height: 1.7; color: var(--color-text-body); }
 
-  .acv__roadmap-head {
-    display:        flex;
-    flex-direction: column;
-    gap:            12px;
-    padding-bottom: var(--space-8);
-    border-bottom:  1px solid var(--color-border-subtle);
-  }
+  /* AIMcubate in four steps: bold lead-in in a darker pink, readable on white */
+  .acv__steps { display: flex; flex-direction: column; gap: 20px; margin-top: 8px; }
+  .acv__step  { display: flex; flex-direction: column; gap: 6px; }
 
-  .acv__roadmap-title { font-size: clamp(1.9rem, 1.3rem + 2.2vw, 2.75rem); letter-spacing: -1px; }
-
-  .acv__phases {
-    display:               grid;
-    grid-template-columns: repeat(var(--phase-count, 3), minmax(0, 1fr));
-    gap:                   clamp(var(--space-6), 3vw, 40px);
-  }
-
-  .acv__phase      { display: flex; flex-direction: column; gap: var(--space-6); }
-
-  /* Desktop: phases side by side in row 1, the open text box full width
-     in row 2 (below the timeline). Mobile: auto placement, so each box
-     sits right below its phase. */
-  .acv__phase--col-1 { grid-column: 1; grid-row: 1; }
-  .acv__phase--col-2 { grid-column: 2; grid-row: 1; }
-  .acv__phase--col-3 { grid-column: 3; grid-row: 1; }
-  .acv__phase-detail { grid-column: 1 / -1; grid-row: 2; }
-
-  .acv__phase-heading { margin: 0; font: inherit; }
-
-  .acv__roadmap-hint { font-size: 15px; color: var(--color-text-muted); }
-
-  /* Phase header as a clickable card (same look as the pillar cards above:
-     light blue surface, colored border when open), with a round arrow
-     button top right like the FAQ */
-  .acv__phase-head {
-    position:       relative;
-    display:        flex;
-    flex-direction: column;
-    align-items:    stretch;
-    gap:            4px;
-    width:          100%;
-    padding:        20px 22px 22px;
-    border:         2px solid transparent;
-    background:     #EDF2FF;
-    text-align:     left;
-    font:           inherit;
-    color:          inherit;
-    cursor:         pointer;
-    border-radius:  16px;
-    transition:     border-color var(--transition-fast), box-shadow var(--transition-fast),
-                    transform var(--transition-fast), background var(--transition-fast);
-  }
-
-  .acv__phase-head:hover {
-    border-color: #C7B5FA;
-    box-shadow:   0 8px 22px rgba(35, 42, 207, 0.12);
-    transform:    translateY(-2px);
-  }
-
-  .acv__phase-head:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-
-  .acv__phase-label,
-  .acv__phase-when,
-  .acv__phase-cta { display: block; }
-
-  /* Round arrow button, top right */
-  .acv__phase-chev {
-    position:        absolute;
-    top:             18px;
-    right:           18px;
-    width:           30px;
-    height:          30px;
-    border-radius:   50%;
-    background:      #fff;
-    color:           var(--color-brand-blue);
-    display:         flex;
-    align-items:     center;
-    justify-content: center;
-    font-size:       14px;
-    font-weight:     800;
-    box-shadow:      0 2px 6px rgba(35, 42, 207, 0.12);
-    transition:      background var(--transition-fast), color var(--transition-fast),
-                     transform var(--transition-fast);
-  }
-
-  .acv__phase-cta {
-    margin-top:  8px;
-    font-size:   13px;
+  .acv__step-title {
+    font-family: var(--font-display);
+    font-size:   18px;
     font-weight: 800;
-    color:       var(--color-brand-blue);
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    text-decoration-thickness: 1.5px;
+    color:       var(--color-accent-pink-dark);
+    text-wrap:   pretty;
   }
 
-  /* Open phase: white card, border in the phase color, arrow filled and
-     turned (no size change, so the three timelines stay aligned) */
-  .acv__phase-head[aria-expanded="true"] { background: #fff; }
-  .acv__phase--tone-1 .acv__phase-head[aria-expanded="true"] { border-color: #232ACF; }
-  .acv__phase--tone-2 .acv__phase-head[aria-expanded="true"] { border-color: #A98BF7; }
-  .acv__phase--tone-3 .acv__phase-head[aria-expanded="true"] { border-color: var(--color-accent-purple); }
-
-  .acv__phase-head[aria-expanded="true"] .acv__phase-chev {
-    background: var(--color-brand-blue);
-    color:      #fff;
-    transform:  rotate(180deg);
+  .acv__closing {
+    margin-top:  12px;
+    padding-top: 20px;
+    border-top:  1px solid var(--color-border-subtle);
+    font-family: var(--font-display);
+    font-size:   18px;
+    font-weight: 800;
+    color:       var(--color-brand-blue-dark);
   }
 
-  /* Text box below the timeline */
-  .acv__phase-detail {
-    background:     #F5F3FF;
-    border-radius:  16px;
-    padding:        24px 28px;
-    display:        flex;
-    flex-direction: column;
-    gap:            8px;
-  }
+  /* Buttons of the skills (Capability Building) */
+  .acv__skills { display: flex; gap: 8px; flex-wrap: wrap; }
 
-  .acv__phase-detail[hidden] { display: none; }
-
-  /* Scroll target after a click on a phase: keep clear of the sticky header */
-  .acv__phase-detail { scroll-margin-top: calc(var(--header-height) + var(--space-6)); }
-
-  .acv__phase-detail-title { font-family: var(--font-display); font-size: 16px; font-weight: 800; color: #232ACF; }
-  .acv__phase-detail-text  { font-size: 15px; line-height: 1.7; color: var(--color-text-body); max-width: 860px; }
-
-  /* Small marker in the phase's color on the left of the box */
-  .acv__phase-detail--tone-1 { box-shadow: inset 4px 0 0 #232ACF; }
-  .acv__phase-detail--tone-2 { box-shadow: inset 4px 0 0 #A98BF7; }
-  .acv__phase-detail--tone-3 { box-shadow: inset 4px 0 0 var(--color-accent-purple); }
-
-  .acv__phase-label {
-    font-size:      13px;
-    font-weight:    var(--fw-bold);
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color:          var(--color-text-muted);
-  }
-
-  .acv__phase-title { display: block; font-size: 22px; font-weight: 800; color: #232ACF; margin-top: 4px; transition: color var(--transition-fast); }
-  .acv__phase-when  { font-size: 15px; color: var(--color-text-muted); }
-
-  /* Colored bar below each phase: dark → light → dark across the batch */
-  .acv__phase-bar {
-    display:       block;
-    height:        5px;
-    border-radius: var(--radius-pill);
-    margin-top:    16px;
-  }
-
-  .acv__phase--tone-1 .acv__phase-bar { background: linear-gradient(90deg, #232ACF, var(--color-accent-purple)); }
-  .acv__phase--tone-2 .acv__phase-bar { background: linear-gradient(90deg, #A98BF7, #C7B5FA); }
-  .acv__phase--tone-3 .acv__phase-bar { background: linear-gradient(90deg, var(--color-accent-purple), #232ACF); }
-
-  /* Items with a vertical line and dots on the left */
-  .acv__phase-items {
-    list-style:     none;
-    margin:         0;
-    padding:        0;   /* no browser indent: line and dots share the left edge */
-    position:       relative;
-    display:        flex;
-    flex-direction: column;
-    gap:            20px;
-  }
-
-  .acv__phase-items::before {
-    content:       "";
-    position:      absolute;
-    left:          6px;
-    top:           10px;
-    bottom:        0;
-    width:         2px;
-    border-radius: 2px;
-    background:    #DCD3FB;
-  }
-
-  .acv__phase-item {
-    position:       relative;
-    padding-left:   32px;
-    display:        flex;
-    flex-direction: column;
-    align-items:    flex-start;
-    gap:            2px;
-  }
-
-  .acv__phase-dot {
-    position:      absolute;
-    left:          0;
-    top:           4px;
-    width:         14px;
-    height:        14px;
-    border-radius: 50%;
-    background:    #fff;
-    border:        2.5px solid #7A6CF0;
-  }
-
-  .acv__phase-item--milestone .acv__phase-dot { background: #232ACF; border-color: #232ACF; }
-
-  .acv__phase-item-title { font-size: 16px; font-weight: 700; line-height: 1.35; color: #11163A; }
-  .acv__phase-week       { font-size: 14px; font-weight: 700; color: #5B4BE0; }
-
-  .acv__phase-pill {
-    margin-top:    8px;
-    background:    #ECE8FD;
-    color:         #232ACF;
+  .acv__skill {
+    border:        none;
+    font-family:   var(--font-display);
+    cursor:        pointer;
     font-size:     13px;
     font-weight:   700;
-    line-height:   1.35;
-    padding:       7px 14px;
+    padding:       8px 16px;
     border-radius: var(--radius-pill);
+    white-space:   nowrap;
+    background:    var(--color-bg-tint);
+    color:         var(--color-brand-blue-dark);
+    transition:    background var(--transition-fast), color var(--transition-fast);
   }
 
-  .acv__phase-pill--winner { background: #232ACF; color: #fff; padding: 5px 16px; }
+  .acv__skill.is-active { background: var(--color-brand-blue); color: #fff; }
 
-  /* ── ④ FAQ (styles as on the AIM Connect page) ────────────── */
-  .acv__faq {
-    padding:        clamp(var(--space-10, 40px), 5vw, 72px) clamp(var(--space-6), 5vw, 72px);
-    display:        flex;
-    flex-direction: column;
-    gap:            var(--space-8);
-  }
-
-  /* Both FAQ and News sit on white: News brings its own top spacing,
-     so the FAQ has none at the bottom (no double gap). */
-  .acv__faq { padding-bottom: 0; }
-
-  .acv__faq-head { display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
-
-  .acv__faq-list { display: flex; flex-direction: column; }
-
-  .acv__faq-item { border-top: 1px solid var(--color-border-subtle); }
-
-  .acv__faq-item:last-child { border-bottom: 1px solid var(--color-border-subtle); }
-
-  .acv__faq-item summary {
-    display:         flex;
-    justify-content: space-between;
-    align-items:     center;
-    gap:             var(--space-6);
-    padding:         18px 4px;
-    cursor:          pointer;
-    list-style:      none;
-    font-family:     var(--font-display);
-    font-size:       16px;
-    font-weight:     800;
-    color:           var(--color-text-heading);
-    transition:      color var(--transition-fast);
-  }
-
-  .acv__faq-item summary::-webkit-details-marker { display: none; }
-
-  .acv__faq-item summary:hover { color: var(--color-brand-blue); }
-
-  .acv__faq-chev {
-    width:           28px;
-    height:          28px;
-    border-radius:   50%;
-    background:      #EEF1F7;
-    color:           var(--color-brand-blue);
-    display:         flex;
-    align-items:     center;
-    justify-content: center;
-    font-size:       14px;
-    font-weight:     800;
-    flex-shrink:     0;
-    transition:      background var(--transition-fast), color var(--transition-fast),
-                     transform var(--transition-fast);
-  }
-
-  .acv__faq-item[open] .acv__faq-chev {
-    background: var(--color-brand-blue);
-    color:      #fff;
-    transform:  rotate(180deg);
-  }
-
-  .acv__faq-item > p {
-    font-size:   15px;
-    line-height: 1.7;
-    color:       var(--color-text-body);
-    max-width:   860px;
-    padding:     0 4px 20px;
-  }
+  /* ── ④ FAQ ────────────────────────────────────────────────── */
+  /* No space at the end: the news on the same white background bring their own */
+  .acv .acv__faq { padding-block: clamp(var(--space-10), 5vw, 72px) 0; }
 
   /* ── ⑤ News ───────────────────────────────────────────────── */
-  .acv__news {
-    padding:        clamp(var(--space-10, 40px), 5vw, 72px) clamp(var(--space-6), 5vw, 72px);
-    display:        flex;
-    flex-direction: column;
-    gap:            var(--space-6);
-  }
+  .acv .acv__news { padding-block: clamp(var(--space-10), 5vw, 72px); gap: var(--space-6); }
 
   .acv__news-head {
     display:         flex;
@@ -1053,32 +604,13 @@ const faqs: { q: string; a: string }[] = [
 
   .acv__news-head > div { display: flex; flex-direction: column; gap: 12px; }
 
+  .acv__more { font-size: 14px; font-weight: var(--fw-bold); color: var(--color-brand-blue); }
+
   .acv__news-grid {
     display:               grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
     gap:                   var(--space-6);
   }
-
-  .acv__news-card {
-    display:               grid;
-    grid-template-columns: 120px minmax(0, 1fr);
-    gap:                   20px;
-    align-items:           center;
-    padding:               20px 24px;
-    border:                1px solid var(--color-border-subtle);
-    border-radius:         var(--radius-md);
-    text-decoration:       none;
-    transition:            box-shadow var(--transition-base);
-  }
-
-  .acv__news-card:hover { box-shadow: 0 8px 24px rgba(35, 42, 207, 0.12); text-decoration: none; }
-  .acv__news-thumb { display: block; height: 80px; border-radius: 10px; overflow: hidden; }
-  .acv__news-thumb img { width: 100%; height: 100%; object-fit: cover; }
-  /* No photo: the OneAIM logo on light blue */
-  .acv__news-thumb .acv__news-logo { object-fit: contain; padding: 14px 18%; background: #EEF3FF; }
-  .acv__news-body  { display: flex; flex-direction: column; gap: 4px; }
-  .acv__news-title { font-family: var(--font-display); font-weight: var(--fw-bold); font-size: 16px; color: var(--color-text-heading); }
-  .acv__news-date  { font-size: 13px; color: var(--color-text-muted); }
 
   .acv__news-empty {
     border:        2px dashed var(--color-border-subtle);
@@ -1091,137 +623,75 @@ const faqs: { q: string; a: string }[] = [
 
   /* ── Responsive ───────────────────────────────────────────── */
   @media (max-width: 960px) {
-    .acv__hero { grid-template-columns: minmax(0, 1fr); }
-    .acv__hero-img { height: 260px; }
-    .acv__what { grid-template-columns: minmax(0, 1fr); }
+    .acv .program-page__hero { grid-template-columns: minmax(0, 1fr); }
     .acv__pillar-grid { grid-template-columns: minmax(0, 1fr); }
     .acv__pillar,
     .acv__detail { grid-column: auto; grid-row: auto; }
-    .acv__skill-detail { grid-template-columns: minmax(0, 1fr); }
-    .acv__phases { grid-template-columns: minmax(0, 1fr); gap: var(--space-10, 40px); }
-    .acv__phase--col-1, .acv__phase--col-2, .acv__phase--col-3,
-    .acv__phase-detail { grid-column: auto; grid-row: auto; }
-    .acv__phase-detail:not([hidden]) { margin-top: calc(-1 * var(--space-6)); }
+    .acv__detail-columns { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  /* Phones: at least 44 px high, easy to tap */
+  @media (max-width: 560px) {
+    .acv__more { display: inline-flex; align-items: center; min-height: 44px; }
   }
 </style>
 
 <script>
-  // Pillar cards: a click shows the matching detail box. The automatic
-  // rotation of the draft (every 6 s) is switched off: the AIMcubate box is
-  // long (text + roadmap) and must not jump away while someone is reading.
-  const pillarBtns   = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-pillar]"));
-  const pillarPanels = Array.from(document.querySelectorAll<HTMLElement>("[data-pillar-panel]"));
+  // ── Pillars: a click on a card shows its box. They never change by themselves:
+  // the AIMcubate box is long and must not jump away while someone is reading.
+  const pillars = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-pillar]"));
+  const pillarBoxes = Array.from(document.querySelectorAll<HTMLElement>("[data-pillar-box]"));
 
-  function showPillar(i: number) {
-    pillarBtns.forEach(b => {
-      const on = b.dataset.pillar === String(i);
-      b.classList.toggle("is-active", on);
-      b.setAttribute("aria-pressed", String(on));
+  // One column, each box right below its card
+  const isMobile = () => window.matchMedia("(max-width: 960px)").matches;
+
+  /** Opens the box of one pillar; null closes all */
+  function showPillar(index: number | null) {
+    pillars.forEach((pillar, i) => {
+      const isOpen = i === index;
+      pillar.classList.toggle("is-active", isOpen);
+      pillar.setAttribute("aria-pressed", String(isOpen));
+      const label = pillar.querySelector<HTMLElement>("[data-closed-label]")!;
+      label.textContent = isOpen ? "Showing below ↓" : label.dataset.closedLabel!;
     });
-    pillarPanels.forEach(p => p.toggleAttribute("hidden", p.dataset.pillarPanel !== String(i)));
-    document.querySelectorAll<HTMLElement>("[data-pillar-label]").forEach(l => {
-      const on = l.dataset.pillarLabel === String(i);
-      l.textContent = (on ? l.dataset.activeLabel : l.dataset.idleLabel) ?? "";
-    });
+    pillarBoxes.forEach((box, i) => { box.hidden = i !== index; });
   }
 
-  // Collapse everything (mobile: tapping the active card again closes it)
-  function collapseAll() {
-    pillarBtns.forEach(b => {
-      b.classList.remove("is-active");
-      b.setAttribute("aria-pressed", "false");
-    });
-    pillarPanels.forEach(p => p.setAttribute("hidden", ""));
-    document.querySelectorAll<HTMLElement>("[data-pillar-label]").forEach(l => {
-      l.textContent = l.dataset.idleLabel ?? "";
-    });
-  }
+  pillars.forEach((pillar, i) => pillar.addEventListener("click", () => {
+    // Only phones can close the open box; on desktop one is always open
+    const close = isMobile() && pillar.classList.contains("is-active");
+    showPillar(close ? null : i);
+  }));
 
-  pillarBtns.forEach(b =>
-    b.addEventListener("click", () => {
-      const isMobile = window.matchMedia("(max-width: 960px)").matches;
-      if (isMobile && b.classList.contains("is-active")) {
-        collapseAll();
-        return;
-      }
-      showPillar(Number(b.dataset.pillar));
-    })
-  );
-
-  // "How it works" in the hero (and the deep link /programs/aim-innovate#incubation):
-  // open the AIMcubate pillar and scroll to the box.
-  function openPillarAndScroll(i: number) {
-    showPillar(i);
-    const panel = document.querySelector<HTMLElement>(`[data-pillar-panel="${i}"]`);
-    // Desktop: show the cards above the box as well; mobile: the box itself.
-    const isMobile = window.matchMedia("(max-width: 960px)").matches;
-    const target = isMobile ? panel : document.querySelector<HTMLElement>(".acv__pillars");
+  // ── "How it works" and links to /programs/aim-innovate#incubation: open the
+  // AIMcubate pillar and scroll there. Desktop: with the cards above the box.
+  function openIncubation() {
+    showPillar(0);
+    const target = document.querySelector(isMobile() ? "#incubation" : ".acv__pillars");
     target?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  document.querySelectorAll<HTMLAnchorElement>("[data-open-pillar]").forEach(a =>
-    a.addEventListener("click", e => {
-      e.preventDefault();
-      openPillarAndScroll(Number(a.dataset.openPillar));
-      history.replaceState(null, "", a.hash);
-    })
-  );
+  document.querySelector("[data-open-incubation]")?.addEventListener("click", event => {
+    event.preventDefault();
+    openIncubation();
+    history.replaceState(null, "", "#incubation");
+  });
 
-  if (location.hash === "#incubation") openPillarAndScroll(0);
+  if (location.hash === "#incubation") openIncubation();
 
-  // Roadmap phases: a click on a phase header shows its text box below the
-  // timeline and scrolls to its start; a second click (or a click on another
-  // phase) closes it.
-  const phaseBtns    = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-phase]"));
-  const phaseDetails = Array.from(document.querySelectorAll<HTMLElement>("[data-phase-detail]"));
+  // ── Capability Building: a click on a skill shows its title, text and photo
+  const skills = Array.from(document.querySelectorAll<HTMLButtonElement>(".acv__skill"));
+  const skillTitle = document.querySelector<HTMLElement>("[data-skill-title]")!;
+  const skillText = document.querySelector<HTMLElement>("[data-skill-text]")!;
+  const skillPhoto = document.querySelector<HTMLElement>("[data-skill-photo]")!;
 
-  function showPhase(i: number | null) {
-    phaseBtns.forEach(b => {
-      const on = b.dataset.phase === String(i);
-      b.setAttribute("aria-expanded", String(on));
-      const cta = b.querySelector<HTMLElement>("[data-phase-cta]");
-      if (cta) cta.textContent = (on ? cta.dataset.openLabel : cta.dataset.closedLabel) ?? "";
+  skills.forEach(skill => skill.addEventListener("click", () => {
+    skills.forEach(other => {
+      other.classList.toggle("is-active", other === skill);
+      other.setAttribute("aria-pressed", String(other === skill));
     });
-    phaseDetails.forEach(d => d.toggleAttribute("hidden", d.dataset.phaseDetail !== String(i)));
-  }
-
-  phaseBtns.forEach(b =>
-    b.addEventListener("click", () => {
-      const open = b.getAttribute("aria-expanded") === "true";
-      showPhase(open ? null : Number(b.dataset.phase));
-      if (!open) {
-        document.getElementById(b.getAttribute("aria-controls") ?? "")
-          ?.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
-    })
-  );
-
-  // Skill pills of the capability box: switch title, text and image.
-  const skillData = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-skill]"));
-  const titleEl = document.querySelector<HTMLElement>("[data-skill-title]");
-  const descEl  = document.querySelector<HTMLElement>("[data-skill-desc]");
-  const imgEl   = document.querySelector<HTMLElement>("[data-skill-img]");
-
-  const SKILLS: { title: string; desc: string; img: string }[] = JSON.parse(
-    document.getElementById("acv-skill-data")?.textContent ?? "[]"
-  );
-
-  skillData.forEach(btn =>
-    btn.addEventListener("click", () => {
-      const i = Number(btn.dataset.skill);
-      skillData.forEach(b => {
-        const on = b === btn;
-        b.classList.toggle("is-active", on);
-        b.setAttribute("aria-pressed", String(on));
-      });
-      const s = SKILLS[i];
-      if (s && titleEl && descEl && imgEl) {
-        titleEl.textContent = s.title;
-        descEl.textContent = s.desc;
-        imgEl.style.backgroundImage = `url('${s.img}')`;
-      }
-    })
-  );
+    skillTitle.textContent = skill.dataset.title!;
+    skillText.textContent = skill.dataset.text!;
+    skillPhoto.style.backgroundImage = `url("${skill.dataset.photo}")`;
+  }));
 </script>
-
-<script is:inline type="application/json" id="acv-skill-data" set:html={JSON.stringify(skills.map(s => ({ title: s.title, desc: s.desc, img: s.img })))}></script>

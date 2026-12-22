@@ -1,5 +1,6 @@
 ---
 // src/components/SignupDialog.astro
+//
 // Pop-up with two short forms, on every page (BaseLayout):
 //   • Event sign-up (name, email):      any button with data-signup-event="<slug>"
 //     (EventCard). The address …#signup-<slug> opens it directly, e.g. for Instagram.
@@ -43,7 +44,10 @@ import { cities } from "../data/cityData";
     </label>
     <p class="sud__error" data-error role="alert" hidden></p>
     <button type="submit" class="sud__btn" data-submit></button>
-    <p class="sud__note"><span data-note></span> <a href="/datenschutz" target="_blank" rel="noopener">Privacy policy</a></p>
+    <p class="sud__note">
+      <span data-note></span>
+      <a href="/datenschutz" target="_blank" rel="noopener">Privacy policy</a>
+    </p>
   </form>
   <div class="sud__done" data-done tabindex="-1" hidden>
     <span class="sud__check" aria-hidden="true">✓</span>
@@ -64,101 +68,194 @@ import { cities } from "../data/cityData";
     too_many_submissions: "Too many sign-ups from this internet connection. Please try again in an hour.",
   };
 
-  const dialog = document.querySelector<HTMLDialogElement>(".sud");
-  if (dialog) {
-    const $ = <T extends HTMLElement>(sel: string) => dialog.querySelector<T>(sel)!;
-    const form = $<HTMLFormElement>("form");
-    const submit = $<HTMLButtonElement>("[data-submit]");
-    const nameInput = form.elements.namedItem("name") as HTMLInputElement;
-    const citySelect = form.elements.namedItem("city") as HTMLSelectElement;
-    const emailInput = form.elements.namedItem("email") as HTMLInputElement;
-    const newsInput = form.elements.namedItem("news") as HTMLInputElement;
-    const error = $("[data-error]");
-    const done = $("[data-done]");
-    let trigger: HTMLElement | undefined;
+  const dialog = document.querySelector<HTMLDialogElement>(".sud")!;
+  const part = <T extends HTMLElement>(selector: string) => dialog.querySelector<T>(selector)!;
+  const form = part<HTMLFormElement>("form");
+  const cityField = part("[data-city-field]");
+  const citySelect = part<HTMLSelectElement>("[name=city]");
+  const nameInput = part<HTMLInputElement>("[name=name]");
+  const emailInput = part<HTMLInputElement>("[name=email]");
+  const newsField = part("[data-news-field]");
+  const newsInput = part<HTMLInputElement>("[name=news]");
+  const error = part("[data-error]");
+  const submit = part<HTMLButtonElement>("[data-submit]");
+  const done = part("[data-done]");
 
-    const open = (el: HTMLElement) => {
-      const event = !!el.dataset.signupEvent;
-      trigger = el;
-      const cityName = [...citySelect.options].find(o => o.value && o.value === el.dataset.alertCity)?.text ?? el.dataset.alertCityName;
-      $("[data-overline]").textContent = event ? el.dataset.meta ?? "" : "Keep me posted";
-      $("[data-title]").textContent = event ? el.dataset.title ?? "" : `OneAIM in ${cityName ?? "your city"}`;
-      $("[data-text]").textContent = event
-        ? el.dataset.text ?? ""
-        : "We'll email you when applications open and about upcoming events in the city.";
-      const choice = event || el.dataset.alertCity ? [] : (el.dataset.alertCities ?? "").split(" ");
-      for (const o of citySelect.options) o.hidden = o.disabled = !!o.value && !choice.includes(o.value);
-      citySelect.value = choice.length === 1 ? choice[0] : "";
-      $("[data-city-field]").hidden = citySelect.disabled = choice.length < 2;
-      $("[data-news-field]").hidden = !event;
-      newsInput.checked = false;
-      $("[data-news]").textContent = `Keep me posted about other OneAIM programs and events${el.dataset.newsCity ? " in my city" : ""}`;
-      submit.textContent = event ? "Sign me up" : "Keep me posted";
-      $("[data-note]").textContent = event
-        ? "Free to cancel anytime. Without the box ticked, we won't email you about other programs or events."
-        : "First we send you a link to confirm your address. You can unsubscribe with one click in every email.";
-      error.hidden = done.hidden = true;
-      form.hidden = false;
-      if (!dialog.open) dialog.showModal();
-      (choice.length > 1 ? citySelect : nameInput).focus();
-    };
+  const setText = (selector: string, text: string) => { part(selector).textContent = text; };
 
-    document.addEventListener("click", e => {
-      const el = (e.target as Element).closest<HTMLElement>("[data-signup-event], [data-alert-city], [data-alert-cities]");
-      if (el) { e.preventDefault(); open(el); }
-    });
-    // Close: ×, Done, or a click beside the pop-up
-    dialog.addEventListener("click", e => {
-      if (e.target === dialog || (e.target as Element).closest("[data-close]")) dialog.close();
-    });
+  /** The button that opened the pop-up */
+  let trigger: HTMLElement | undefined;
 
-    const fromHash = () => {
-      const slug = location.hash.match(/^#signup-(.+)$/)?.[1];
-      const el = slug && document.querySelector<HTMLElement>(`[data-signup-event="${CSS.escape(slug)}"]`);
-      if (el) open(el);
-    };
-    dialog.addEventListener("close", () => {
-      if (location.hash.startsWith("#signup-")) history.replaceState(null, "", location.pathname + location.search);
-    });
-    window.addEventListener("hashchange", fromHash);
-    fromHash();
+  // ── Opening ────────────────────────────────────────────────
 
-    form.addEventListener("submit", async e => {
-      e.preventDefault();
-      if (!trigger) return;
-      const { signupEvent, alertCity } = trigger.dataset;
-      const email = emailInput.value.trim();
-      const [fn, body] = signupEvent
-        ? ["sign_up_for_event", { p_event: signupEvent, p_name: nameInput.value, p_email: email, p_news: newsInput.checked }]
-        : ["subscribe_city_updates", { p_location: alertCity ?? citySelect.value, p_name: nameInput.value, p_email: email }];
-      submit.disabled = true;
-      error.hidden = true;
-      try {
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
-          method: "POST",
-          headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        });
-        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message);
-        // Event: 'already' = this email was signed up before, no new confirmation
-        const already = signupEvent && (await res.json().catch(() => null)) === "already";
-        $("[data-done-title]").textContent = !signupEvent ? "Almost done" : already ? "You're already signed up" : "You're in!";
-        $("[data-done-text]").textContent = !signupEvent
-          ? `Please check ${email}: if you're not on the list yet, we've sent you a link to confirm. After the click you're on the list.`
-          : already
-            ? `${email} is already on the list for this event. Your confirmation email has the details and a link to cancel.`
-            : `We're sending a confirmation to ${email}. You can also cancel there if something comes up.${newsInput.checked ? " To hear about other programs and events, please click the link in it." : ""}`;
-        form.hidden = true;
-        done.hidden = false;
-        done.focus();
-      } catch (err) {
-        error.textContent = ERRORS[(err as Error).message] ?? "That didn't work. Please try again in a moment.";
-        error.hidden = false;
-      } finally {
-        submit.disabled = false;
-      }
-    });
+  /** Both forms use the same fields: start from the same state each time */
+  function reset() {
+    cityField.hidden = true;
+    citySelect.disabled = true;   // hidden and still required, it would block the form
+    newsField.hidden = true;
+    newsInput.checked = false;
+    error.hidden = true;
+    done.hidden = true;
+    form.hidden = false;
   }
+
+  function showEventForm({ dataset }: HTMLElement) {
+    setText("[data-overline]", dataset.meta ?? "");
+    setText("[data-title]", dataset.title ?? "");
+    setText("[data-text]", dataset.text ?? "");
+    setText("[data-news]", `Keep me posted about other OneAIM programs and events${dataset.newsCity ? " in my city" : ""}`);
+    setText("[data-submit]", "Sign me up");
+    setText("[data-note]", "Free to cancel anytime. "
+      + "Without the box ticked, we won't email you about other programs or events.");
+    newsField.hidden = false;
+  }
+
+  function showCityForm({ dataset }: HTMLElement) {
+    // Either one city, or several to choose from
+    const choice = dataset.alertCity ? [] : (dataset.alertCities ?? "").split(" ");
+    for (const option of citySelect.options) {
+      const offered = !option.value || choice.includes(option.value);
+      option.hidden = !offered;
+      option.disabled = !offered;
+    }
+    citySelect.value = choice.length === 1 ? choice[0] : "";
+    if (choice.length > 1) {
+      cityField.hidden = false;
+      citySelect.disabled = false;
+    }
+
+    const cityOption = [...citySelect.options].find(option => option.value && option.value === dataset.alertCity);
+    const cityName = cityOption?.text ?? dataset.alertCityName ?? "your city";
+    setText("[data-overline]", "Keep me posted");
+    setText("[data-title]", `OneAIM in ${cityName}`);
+    setText("[data-text]", "We'll email you when applications open and about upcoming events in the city.");
+    setText("[data-submit]", "Keep me posted");
+    setText("[data-note]", "First we send you a link to confirm your address. "
+      + "You can unsubscribe with one click in every email.");
+  }
+
+  function open(button: HTMLElement) {
+    trigger = button;
+    reset();
+    if (button.dataset.signupEvent) showEventForm(button);
+    else showCityForm(button);
+
+    if (!dialog.open) dialog.showModal();
+    if (cityField.hidden) nameInput.focus();
+    else citySelect.focus();
+  }
+
+  document.addEventListener("click", event => {
+    const button = (event.target as Element)
+      .closest<HTMLElement>("[data-signup-event], [data-alert-city], [data-alert-cities]");
+    if (!button) return;
+    event.preventDefault();
+    open(button);
+  });
+
+  /** An address ending in #signup-<slug> opens the sign-up of that event */
+  function openFromAddress() {
+    const slug = location.hash.match(/^#signup-(.+)$/)?.[1];
+    if (!slug) return;
+    const button = document.querySelector<HTMLElement>(`[data-signup-event="${CSS.escape(slug)}"]`);
+    if (button) open(button);
+  }
+  window.addEventListener("hashchange", openFromAddress);
+  openFromAddress();
+
+  // ── Closing: ×, Done, Esc, or a click beside the pop-up ────
+
+  // The press has to start beside it as well: someone selecting text may let go out there
+  let pressedBeside = false;
+  dialog.addEventListener("pointerdown", event => {
+    const box = dialog.getBoundingClientRect();
+    const { clientX: x, clientY: y } = event;
+    const inside = x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+    pressedBeside = event.target === dialog && !inside;
+  });
+  dialog.addEventListener("click", event => {
+    const target = event.target as Element;
+    if ((target === dialog && pressedBeside) || target.closest("[data-close]")) dialog.close();
+  });
+
+  dialog.addEventListener("close", () => {
+    if (location.hash.startsWith("#signup-")) history.replaceState(null, "", location.pathname + location.search);
+    // Opened from the "Apply" panel, which is closed by now: its button can't take the focus back
+    if (trigger && !trigger.offsetParent) document.getElementById("apply-toggle")?.focus();
+  });
+
+  // ── Sending ────────────────────────────────────────────────
+
+  interface Result {
+    isEvent: boolean;
+    /** This email was signed up for the event before: no new confirmation */
+    already: boolean;
+    email: string;
+    wantsNews: boolean;
+  }
+
+  function doneMessage({ isEvent, already, email, wantsNews }: Result) {
+    if (!isEvent) {
+      return {
+        title: "Almost done",
+        text: `Please check ${email}: if you're not on the list yet, we've sent you a link to confirm. `
+          + "After the click you're on the list.",
+      };
+    }
+    if (already) {
+      return {
+        title: "You're already signed up",
+        text: `${email} is already on the list for this event. `
+          + "Your confirmation email has the details and a link to cancel.",
+      };
+    }
+    const newsHint = wantsNews ? " To hear about other programs and events, please click the link in it." : "";
+    return {
+      title: "You're in!",
+      text: `We're sending a confirmation to ${email}. You can also cancel there if something comes up.${newsHint}`,
+    };
+  }
+
+  /** Calls a function of the database */
+  async function send(name: string, values: object): Promise<Response> {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
+      method: "POST",
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify(values),
+    });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message);
+    return res;
+  }
+
+  form.addEventListener("submit", async submission => {
+    submission.preventDefault();
+    if (!trigger) return;
+    const { signupEvent: event, alertCity } = trigger.dataset;
+    const name = nameInput.value;
+    const email = emailInput.value.trim();
+    submit.disabled = true;
+    error.hidden = true;
+    try {
+      let already = false;
+      if (event) {
+        const res = await send("sign_up_for_event", { p_event: event, p_name: name, p_email: email, p_news: newsInput.checked });
+        already = (await res.json().catch(() => null)) === "already";
+      } else {
+        await send("subscribe_city_updates", { p_location: alertCity ?? citySelect.value, p_name: name, p_email: email });
+      }
+      const message = doneMessage({ isEvent: !!event, already, email, wantsNews: newsInput.checked });
+      setText("[data-done-title]", message.title);
+      setText("[data-done-text]", message.text);
+      form.hidden = true;
+      done.hidden = false;
+      done.focus();
+    } catch (err) {
+      error.textContent = ERRORS[(err as Error).message] ?? "That didn't work. Please try again in a moment.";
+      error.hidden = false;
+    } finally {
+      submit.disabled = false;
+    }
+  });
 </script>
 
 <style>
@@ -194,7 +291,7 @@ import { cities } from "../data/cityData";
     line-height:   1;
     cursor:        pointer;
   }
-  .sud__close:hover { background: #EDF2FF; }
+  .sud__close:hover { background: var(--color-bg-tint); }
 
   .sud__overline {
     padding-right:  36px;
@@ -209,7 +306,14 @@ import { cities } from "../data/cityData";
   .sud__text  { font-size: 15px; line-height: 1.6; white-space: pre-line; }
   .sud__text:empty { display: none; }
 
-  .sud__field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 700; color: var(--color-text-heading); }
+  .sud__field {
+    display:        flex;
+    flex-direction: column;
+    gap:            6px;
+    font-size:      14px;
+    font-weight:    700;
+    color:          var(--color-text-heading);
+  }
   .sud__field input, .sud__field select {
     background:    #fff;
     color:         inherit;
@@ -220,7 +324,8 @@ import { cities } from "../data/cityData";
     font-size:     16px;   /* below 16px iPhones zoom in */
     font-weight:   500;
   }
-  .sud__field input:focus-visible, .sud__field select:focus-visible { outline: 2px solid var(--color-brand-blue); outline-offset: 1px; }
+  .sud__field input:focus-visible,
+  .sud__field select:focus-visible { outline: 2px solid var(--color-brand-blue); outline-offset: 1px; }
 
   .sud__news { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.5; cursor: pointer; }
   .sud__news input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--color-brand-blue); }

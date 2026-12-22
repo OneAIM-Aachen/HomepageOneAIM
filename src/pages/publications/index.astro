@@ -1,19 +1,16 @@
 ---
 // src/pages/publications/index.astro
 //
-// Publications overview – implementation of draft 7A from the
-// Claude design project ("What is OneAIM Options.dc.html", section 7A).
-//
-// Structure:
-//   1. Header with overline, title and introduction
-//   2. Spotlight: the latest publication on a light blue surface
-//   3. "All publications": compact row list with year and cover
+// Publications overview:
+//   1. The latest publication, large on a light blue surface
+//   2. "All publications": list with year and cover
 //
 // Publications are written in the team area (Website → Publications).
 
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import { getSortedPublications } from "../../data/publicationsData";
 import { liveContent } from "../../data/liveContent";
+import { resized, srcSet } from "../../data/media";
+import { getSortedPublications } from "../../data/publicationsData";
 
 // Created when opened, with the content from the team area (see data/liveContent.ts)
 export const prerender = false;
@@ -30,7 +27,6 @@ const featured = all[0];
   <section class="pubs">
     <div class="container pubs__panel">
 
-      <!-- ① Header -->
       <header class="pubs__head">
         <p class="pubs__overline">Research &amp; writing</p>
         <h1 class="pubs__title">Publications</h1>
@@ -39,11 +35,21 @@ const featured = all[0];
         </p>
       </header>
 
-      <!-- ② Spotlight -->
+      <!-- Latest publication -->
       {featured && (
         <div class="pubs__spotlight">
           <a class="pubs__cover" href={`/publications/${featured.id}`}>
-            {featured.image && <img src={featured.image} alt={featured.imageAlt ?? ""} loading="eager" decoding="async" />}
+            {featured.image && (
+              <img
+                loading="eager"
+                fetchpriority="high"
+                decoding="async"
+                srcset={srcSet(featured.image, [400, 800])}
+                sizes="393px"
+                src={resized(featured.image, 800)}
+                alt={featured.imageAlt ?? ""}
+              />
+            )}
           </a>
           <div class="pubs__spotlight-body">
             {featured.badge && <span class="pubs__badge">{featured.badge}</span>}
@@ -65,7 +71,7 @@ const featured = all[0];
         </div>
       )}
 
-      <!-- ③ Complete list -->
+      <!-- All of them, the latest included -->
       <section class="pubs__list" aria-labelledby="all-pubs-heading">
         <div class="pubs__list-head">
           <h2 id="all-pubs-heading">All publications</h2>
@@ -76,7 +82,7 @@ const featured = all[0];
               <a class="pubs__row" href={`/publications/${p.id}`}>
                 <span class="pubs__row-year">{p.year}</span>
                 <span class="pubs__row-cover">
-                  {p.image && <img src={p.image} alt="" loading="lazy" decoding="async" />}
+                  {p.image && <img loading="lazy" decoding="async" src={resized(p.image, 240)} alt="" />}
                 </span>
                 <span class="pubs__row-body">
                   <span class="pubs__row-title">{p.title}</span>
@@ -127,7 +133,7 @@ const featured = all[0];
 
   .pubs__lead { font-size: var(--fs-body-lg); line-height: 1.7; }
 
-  /* ── Spotlight ────────────────────────────────────────────── */
+  /* ── Latest publication ───────────────────────────────────── */
   .pubs__spotlight {
     background:            var(--color-brand-blue-light);
     border-radius:         28px;
@@ -138,8 +144,7 @@ const featured = all[0];
     align-items:           center;
   }
 
-  /* Slight rotation as in the draft – this makes the cover look
-     like a book laid on top instead of a placeholder. */
+  /* Slightly rotated, so the cover looks like a book lying on the surface */
   .pubs__cover {
     display:       block;
     border-radius: var(--radius-lg);
@@ -150,7 +155,11 @@ const featured = all[0];
   }
 
   .pubs__cover:hover { transform: rotate(-2deg) translateY(-4px); }
-  .pubs__cover img   { width: 100%; display: block; }
+  .pubs__cover img {
+    width:        100%;
+    display:      block;
+    aspect-ratio: auto 1;   /* keeps the space free until the photo is there, then its own shape counts */
+  }
 
   .pubs__spotlight-body {
     display:        flex;

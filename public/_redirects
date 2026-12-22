@@ -21,6 +21,7 @@
 /programs/aim-science  /                  302
 
 # Actual URLs of the old WordPress site (from the Wayback Machine index).
+# "/address/*" also covers "/address" itself.
 /program               /programs/aim-connect     301
 /application           /programs/aim-connect     301
 /code                  /programs/aim-code        301
@@ -31,7 +32,6 @@
 /datenschutzerklaerung /datenschutz              301
 /bridging-disciplines-for-medical-innovation /      301
 /about           /                         301
-/new-aimconnect-aachen     /aachen               301
 /new-aimconnect-aachen/*   /aachen               301
 /lmu-klinikum-doctor-thes   /news                301
 /lmu-klinikum-doctor-thes-2 /news                301

@@ -1,97 +1,66 @@
 ---
 // src/components/sections/WhatIsOneAIM.astro
-// "What is OneAIM?" – introduction section on the homepage.
-// Implementation of draft 2A from the Claude design project
-// ("What is OneAIM Options.dc.html"): full-area photo, dark
-// gradient (scrim) on top, text left-aligned at the bottom edge.
 //
-// Extension over the draft: multiple photos that cross-fade into
-// each other via pure CSS animation. No JavaScript needed – this
-// therefore also works in the static build without hydration.
+// "What is OneAIM?" on the home page: text on top of photos that fade into each other
+// (only CSS, no JavaScript).
 //
-// Deliberately its own component instead of ContentSection.astro: that one
-// is also used by the city pages (aim-connect, aim-code) and must
-// not change along with this here.
-//
-// MORE PHOTOS: simply add an entry to `images` (put the file into
-// public/images/about/). Timing and keyframes below recalculate
-// automatically for the new count.
+// More photos: add an entry to `photos` (file in public/images/about/). The timing
+// below adapts by itself.
 
-interface Slide {
-  src: string;
-  alt?: string;
-}
+import { resized, srcSet } from "../../data/media";
 
-interface Props {
-  images?: Slide[];
-  /** Dwell time per photo in seconds (incl. cross-fade) */
-  slideSeconds?: number;
-  /** Duration of the cross-fade in seconds */
-  fadeSeconds?: number;
-}
+const photos = [
+  { src: "/images/about/kickoff-2026.jpg", alt: "OneAIM-Mitglieder bei einem gemeinsamen Event vor dem BIH Charité" },
+  // Only the first photo is described: screen readers would read all of them in a row
+  { src: "/images/about/codelab.jpg", alt: "" },
+];
 
-const {
-  images = [
-    {
-      src: "/images/about/kickoff-2026.jpg",
-      alt: "OneAIM-Mitglieder bei einem gemeinsamen Event vor dem BIH Charité",
-    },
-    { src: "/images/about/codelab.jpg" },
-  ],
-  slideSeconds = 6,
-  fadeSeconds = 1.2,
-} = Astro.props as Props;
+/** Seconds each photo is shown, and how much of that it takes to fade in */
+const SHOW = 6;
+const FADE = 1.2;
 
-const n = images.length;
-const cycle = n * slideSeconds;
+const round = (value: number) => Number(value.toFixed(3));
+const cycle = photos.length * SHOW;
+const percentOfCycle = (seconds: number) => `${round((seconds / cycle) * 100)}%`;
 
-// Keyframe marks as a percentage of the total duration. They depend on the
-// number of images, so the @keyframes rule below is generated instead of
-// hard-wired.
-const pct = (s: number) => +((s / cycle) * 100).toFixed(3);
-const fadeInEnd = pct(fadeSeconds);
-const holdEnd = pct(slideSeconds);
-const fadeOutEnd = pct(slideSeconds + fadeSeconds);
-
-// Negative start offset for the first image: it is thereby fully
-// visible immediately instead of fading in first.
-const delayFor = (i: number) => +(i * slideSeconds - fadeSeconds).toFixed(3);
-
+// The percentages depend on the number of photos, so this can't be in the styles below
 const keyframes = `
 @keyframes whatis-cross {
   0% { opacity: 0; }
-  ${fadeInEnd}% { opacity: 1; }
-  ${holdEnd}% { opacity: 1; }
-  ${fadeOutEnd}% { opacity: 0; }
+  ${percentOfCycle(FADE)} { opacity: 1; }
+  ${percentOfCycle(SHOW)} { opacity: 1; }
+  ${percentOfCycle(SHOW + FADE)} { opacity: 0; }
   100% { opacity: 0; }
 }`;
+
+/** The first photo starts "in the past", so it is fully there from the beginning */
+function photoStyle(index: number): string | undefined {
+  if (photos.length === 1) return undefined;
+  const delay = round(index * SHOW - FADE);
+  const opacity = index === 0 ? 1 : 0;
+  return `opacity:${opacity};animation:whatis-cross ${cycle}s linear ${delay}s infinite`;
+}
 ---
 
 <section class="whatis" aria-labelledby="whatis-heading">
   <div class="container">
     <div class="whatis__frame">
       <div class="whatis__photos">
-        {images.map((img, i) => (
+        {photos.map((photo, i) => (
           <img
             class="whatis__photo"
-            src={img.src}
-            /* Only the first image gets an alt text. The others are
-               purely decorative variants of the same background – otherwise
-               a screen reader would announce three images in a row. */
-            alt={i === 0 ? (img.alt ?? "") : ""}
             loading="lazy"
             decoding="async"
-            style={
-              n > 1
-                ? `opacity:${i === 0 ? 1 : 0};animation:whatis-cross ${cycle}s linear ${delayFor(i)}s infinite`
-                : "opacity:1"
-            }
+            srcset={srcSet(photo.src, [828, 1184, 1536])}
+            sizes="(max-width: 900px) 820px, 1184px"
+            src={resized(photo.src, 1184)}
+            alt={photo.alt}
+            style={photoStyle(i)}
           />
         ))}
       </div>
 
-      <!-- Gradient: strong at the bottom, almost clear at the top – keeps the
-           text readable without completely darkening the photo. -->
+      <!-- Dark gradient over the photo, so the text is readable -->
       <div class="whatis__scrim" aria-hidden="true"></div>
 
       <div class="whatis__content">
@@ -124,8 +93,7 @@ const keyframes = `
     border-radius: var(--radius-lg);
     box-shadow:    0 8px 32px rgba(35, 42, 207, 0.08);
     height:        clamp(420px, 46vw, 560px);
-    /* Base tone while the photos are still loading – avoids a white
-       flash behind the light text. */
+    /* Behind the light text while the photos are loading */
     background:    #0b1024;
   }
 
@@ -140,9 +108,8 @@ const keyframes = `
     width:           100%;
     height:          100%;
     object-fit:      cover;
-    /* Shifted slightly downwards: the group stays fully in the picture,
-       and below it lies floor area – there the text sits calmer
-       than over faces and clothing. */
+    /* A bit lower than the center: the whole group is in the picture, and the text
+       is above the floor instead of faces */
     object-position: center 68%;
     will-change:     opacity;
   }
@@ -150,9 +117,7 @@ const keyframes = `
   .whatis__scrim {
     position: absolute;
     inset:    0;
-    /* The text block reaches up to ca. 75 % of the height, so the
-       gradient stays strong up to there and only becomes clear above. Otherwise
-       the first text line would sit too pale on lighter photo spots (window, roll-up). */
+    /* Strong up to about 75 % of the height, as far as the text reaches */
     background: linear-gradient(
       to top,
       rgba(6, 10, 30, 0.90) 0%,
@@ -194,13 +159,8 @@ const keyframes = `
     color:       rgba(255, 255, 255, 0.92);
   }
 
-  /* Narrow viewports ──────────────────────────────────────────
-     Here the frame must NO longer have a fixed height: in a
-     narrow column the text block becomes taller than the frame, and since
-     the content is aligned to the bottom edge, overline and
-     heading slip out at the top and get cut off by
-     overflow:hidden. Therefore from here on the text determines the height,
-     the photo fills the frame behind it. */
+  /* Phones: the text is taller than the fixed frame and would be cut off at the top,
+     so here the text decides the height and the photo fills the frame behind it. */
   @media (max-width: 600px) {
     .whatis__frame {
       height:     auto;
@@ -208,19 +168,15 @@ const keyframes = `
     }
 
     .whatis__content {
-      position:    relative;   /* releases the block from the absolute flow */
+      position:    relative;
       inset:       auto;
       max-width:   none;
-      /* Narrow photo strip above the text – enough that the image
-         stays readable as a background without creating a gap. */
       padding-top: var(--space-12);
     }
   }
 
-  /* Reduced motion: no switching, only the first photo.
-     !important beats the global rule in global.css, which otherwise only
-     sets the duration to 0.001ms – then all images would sit on the
-     end value (opacity 0) and the background would be black. */
+  /* Reduced motion: only the first photo. The rule in global.css alone would leave all
+     photos at the end of their animation, which is invisible. */
   @media (prefers-reduced-motion: reduce) {
     .whatis__photo { animation: none !important; }
   }

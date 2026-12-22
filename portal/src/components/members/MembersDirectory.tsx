@@ -1,133 +1,179 @@
-// Members site: everyone in the OneAIM network, as cards. Clicking opens the
+// Network site: everyone in the OneAIM network, as cards. Clicking opens the
 // network profile (contact, studies, OneAIM programs and team history).
 import { useEffect, useMemo, useState } from "preact/hooks";
+import { isDemo } from "../../lib/demoMode";
 import { fetchDirectory } from "../../lib/members";
-import { fetchFormOptions, fetchPublicTagLists } from "../../lib/store";
+import { fetchFormOptions, fetchPublicTagLists } from "../../lib/public";
+import { friendlyError } from "../../lib/supabase";
 import type { FormOptions } from "../../lib/types";
 import { FilterSearch, matchesFilter } from "../apply/ListPicker";
-import { isDemo } from "../../lib/demo";
-import { demoProfiles } from "../../lib/demoNetwork";
 import type { NetworkProfile } from "../network/Profile";
-import { ProfileDrawer } from "../network/Profile";
+import { Avatar, SearchInput, toast } from "../ui/Ui";
 import { MembersShell } from "./MembersShell";
-import { Avatar } from "../ui/Ui";
-import { IconSearch } from "../ui/Icons";
 
 export default function MembersDirectory() {
   return <MembersShell active="directory">{() => <Directory />}</MembersShell>;
 }
 
-type Who = "" | "participants" | "team" | "alumni";
+async function loadProfiles(): Promise<NetworkProfile[]> {
+  const real = await fetchDirectory();
+  const demo = isDemo() ? await loadDemoProfiles(real) : [];
+  return [...real, ...demo].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Demo data (test site only): made-up members from all cities, only in this browser */
+async function loadDemoProfiles(real: NetworkProfile[]): Promise<NetworkProfile[]> {
+  const [{ demoProfiles }, tags] = await Promise.all([import("../../lib/demoNetwork"), fetchPublicTagLists()]);
+  return demoProfiles(tags, real.some(isOnTeam));
+}
+
+const isOnTeam = (p: NetworkProfile) => p.team?.status === "active";
+const isAlumni = (p: NetworkProfile) => p.team?.status === "alumni";
+const isParticipant = (p: NetworkProfile) => p.participations.some(x => !x.event);
+
+const WHO = [
+  { label: "Everyone", matches: () => true },
+  { label: "Participants", matches: isParticipant },
+  { label: "Team", matches: isOnTeam },
+  { label: "Alumni", matches: isAlumni },
+];
+
+const sortedNames = (names: (string | undefined)[]) => [...new Set(names.filter(name => !!name) as string[])].sort();
+
+/** What the filters offer: names that occur in the network, with abbreviations from the lists */
+function filterOptions(profiles: NetworkProfile[], lists: FormOptions | null) {
+  return {
+    cities: sortedNames(profiles.flatMap(p => [p.team?.city, ...p.participations.map(x => x.city)])),
+    programs: sortedNames(profiles.flatMap(p => p.participations.map(x => x.program))),
+    universities: sortedNames(profiles.flatMap(p => p.universities))
+      .map(name => ({ name, terms: lists?.universities.find(u => u.name === name)?.aliases })),
+    studies: sortedNames(profiles.flatMap(p => p.studyPrograms))
+      .map(name => ({ name, group: lists?.studyPrograms.find(s => s.name === name)?.category })),
+    companies: sortedNames(profiles.flatMap(p => p.companies.map(c => c.company)))
+      .map(name => ({ name, terms: lists?.companies.find(c => c.name === name)?.aliases })),
+  };
+}
 
 function Directory() {
   const [all, setAll] = useState<NetworkProfile[] | null>(null);
+  const [lists, setLists] = useState<FormOptions | null>(null);
   const [error, setError] = useState("");
-  const [q, setQ] = useState("");
-  const [who, setWho] = useState<Who>("");
+  const [search, setSearch] = useState("");
+  const [who, setWho] = useState(WHO[0]!);
   const [city, setCity] = useState("");
   const [program, setProgram] = useState("");
-  const [uni, setUni] = useState("");
+  const [university, setUniversity] = useState("");
   const [company, setCompany] = useState("");
   const [study, setStudy] = useState("");
-  const [formOptions, setFormOptions] = useState<FormOptions | null>(null);
-  useEffect(() => { fetchFormOptions().then(setFormOptions); }, []);
+  /** Key of the open profile */
   const [open, setOpen] = useState<string | null>(null);
 
   useEffect(() => {
-    (async () => {
-      const real = await fetchDirectory();
-      // Demo data (test site only): made-up members from all cities, only in this browser
-      const demo = isDemo() ? demoProfiles(await fetchPublicTagLists(), real.some(r => r.team?.status === "active")) : [];
-      setAll([...real, ...demo].sort((a, b) => a.name.localeCompare(b.name)));
-    })().catch(e => setError(e instanceof Error ? e.message : String(e)));
+    fetchFormOptions().then(setLists);
+    loadProfiles().then(setAll).catch(e => setError(friendlyError(e)));
   }, []);
-
-  const opts = useMemo(() => {
-    const list = all ?? [];
-    return {
-      cities: [...new Set(list.flatMap(r => [r.team?.city, ...r.participations.map(x => x.city)].filter(Boolean) as string[]))].sort(),
-      programs: [...new Set(list.flatMap(r => r.participations.map(x => x.program)))].sort(),
-      // Search options: names that occur in the network, with abbreviations from the lists
-      unis: [...new Set(list.flatMap(r => r.universities))].sort()
-        .map(name => ({ name, terms: formOptions?.universities.find(u => u.name === name)?.aliases })),
-      studies: [...new Set(list.flatMap(r => r.studyPrograms))].sort()
-        .map(name => ({ name, group: formOptions?.studyPrograms.find(p => p.name === name)?.category })),
-      companies: [...new Set(list.flatMap(r => r.companies.map(c => c.company)))].sort()
-        .map(name => ({ name, terms: formOptions?.companies.find(c => c.name === name)?.aliases })),
-    };
-  }, [all, formOptions]);
+  const options = useMemo(() => filterOptions(all ?? [], lists), [all, lists]);
 
   if (error) return <div class="empty">{error}</div>;
   if (!all) return <div class="loading" role="status" aria-label="Loading"><span /></div>;
 
-  const isParticipant = (r: NetworkProfile) => r.participations.some(x => !x.event);
-  const filtered = all.filter(r => {
-    const ql = q.trim().toLowerCase();
-    if (ql && !r.name.toLowerCase().includes(ql)) return false;
-    if (!matchesFilter(r.companies.map(c => c.company), company, opts.companies)) return false;
-    if (!matchesFilter(r.studyPrograms, study, opts.studies)) return false;
-    if (who === "participants" && !isParticipant(r)) return false;
-    if (who === "team" && r.team?.status !== "active") return false;
-    if (who === "alumni" && r.team?.status !== "alumni") return false;
-    if (city && r.team?.city !== city && !r.participations.some(x => x.city === city)) return false;
-    if (program && !r.participations.some(x => x.program === program)) return false;
-    if (!matchesFilter(r.universities, uni, opts.unis)) return false;
-    return true;
-  });
-  const sel = (label: string, value: string, set: (v: string) => void, o: string[]) => (
-    <select class="input input--sm" style="width:auto" value={value} onChange={e => set(e.currentTarget.value)} aria-label={label}>
-      <option value="">{label}</option>{o.map(x => <option>{x}</option>)}
-    </select>
-  );
-  const whoBtn = (v: Who, text: string, n: number) => (
-    <button class={`chip-btn ${who === v ? "is-active" : ""}`} onClick={() => setWho(v)}>{text} <span class="chip-btn__count">{n}</span></button>
-  );
-  const openRow = all.find(r => r.key === open);
+  const searched = search.trim().toLowerCase();
+  const shown = all.filter(p => (
+    p.name.toLowerCase().includes(searched)
+    && who.matches(p)
+    && (!city || p.team?.city === city || p.participations.some(x => x.city === city))
+    && (!program || p.participations.some(x => x.program === program))
+    && matchesFilter(p.studyPrograms, study, options.studies)
+    && matchesFilter(p.universities, university, options.universities)
+    && matchesFilter(p.companies.map(c => c.company), company, options.companies)
+  ));
+  const openProfile = all.find(p => p.key === open);
 
   return (
     <div class="stack" style="gap:20px">
       <header class="stack-s">
         <p class="overline">OneAIM network</p>
         <h1>Members</h1>
-        <p class="muted">{all.length} participants, team members and alumni. Find people, see what they study and get in touch.</p>
+        <p class="muted">
+          {all.length} participants, team members and alumni. Find people, see what they study and get in touch.
+        </p>
       </header>
 
       <div class="row">
         <div style="position:relative;flex:1;min-width:220px">
-          <IconSearch width={17} style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--color-text-muted)" />
-          <input class="input input--sm" style="padding-left:36px" placeholder="Search name…" value={q} onInput={e => setQ(e.currentTarget.value)} aria-label="Search members by name" />
+          <SearchInput value={search} onInput={setSearch} placeholder="Search name…" label="Search members by name" />
         </div>
-        {sel("All cities", city, setCity, opts.cities)}
-        {sel("All programs", program, setProgram, opts.programs)}
+        <Filter label="All cities" value={city} onChange={setCity} options={options.cities} />
+        <Filter label="All programs" value={program} onChange={setProgram} options={options.programs} />
       </div>
       <div class="row">
-        <FilterSearch label="Study program" value={study} onChange={setStudy} options={opts.studies} />
-        <FilterSearch label="University" value={uni} onChange={setUni} options={opts.unis} />
-        <FilterSearch label="Company" value={company} onChange={setCompany} options={opts.companies} />
+        <FilterSearch label="Study program" value={study} onChange={setStudy} options={options.studies} />
+        <FilterSearch label="University" value={university} onChange={setUniversity} options={options.universities} />
+        <FilterSearch label="Company" value={company} onChange={setCompany} options={options.companies} />
       </div>
       <div class="row" style="gap:6px" role="group" aria-label="Who">
-        {whoBtn("", "Everyone", all.length)}
-        {whoBtn("participants", "Participants", all.filter(isParticipant).length)}
-        {whoBtn("team", "Team", all.filter(r => r.team?.status === "active").length)}
-        {whoBtn("alumni", "Alumni", all.filter(r => r.team?.status === "alumni").length)}
-      </div>
-
-      <div class="member-grid">
-        {filtered.map(r => (
-          <button class="member-card" onClick={() => setOpen(r.key)}>
-            <Avatar name={r.name} src={r.photo} large />
-            <strong>{r.name}</strong>
-            <span class="muted small">
-              {r.team ? (r.team.status === "active" ? `${r.team.label} · ${r.team.city}` : `Team alumni · ${r.team.city}`)
-                : r.participations.filter(x => !x.event).map(x => `${x.program} ${x.semester}`).slice(0, 2).join(", ")}
-            </span>
-            <span class="small member-card__study">{[r.studyPrograms[0], r.universities[0]].filter(Boolean).join(" · ") || " "}</span>
+        {WHO.map(group => (
+          <button class={`chip-btn ${who === group ? "is-active" : ""}`} onClick={() => setWho(group)}>
+            {group.label} <span class="chip-btn__count">{all.filter(group.matches).length}</span>
           </button>
         ))}
       </div>
-      {filtered.length === 0 && <div class="empty">Nobody matches these filters.</div>}
 
-      {openRow && <ProfileDrawer r={openRow} onClose={() => setOpen(null)} />}
+      <div class="member-grid">{shown.map(p => <MemberCard profile={p} onOpen={() => setOpen(p.key)} />)}</div>
+      {shown.length === 0 && <div class="empty">Nobody matches these filters.</div>}
+
+      <ProfileWindow profile={openProfile} onClose={() => setOpen(null)} />
     </div>
   );
+}
+
+function Filter({ label, value, onChange, options }: {
+  label: string; value: string; onChange: (v: string) => void; options: string[];
+}) {
+  return (
+    <select class="input input--sm" style="width:auto" value={value} aria-label={label}
+      onChange={e => onChange(e.currentTarget.value)}>
+      <option value="">{label}</option>
+      {options.map(option => <option>{option}</option>)}
+    </select>
+  );
+}
+
+/** Line below the name: the position in the team, else the last two programs */
+function cardSubtitle({ team, participations }: NetworkProfile): string {
+  if (team?.status === "active") return `${team.label} · ${team.city}`;
+  if (team) return `Team alumni · ${team.city}`;
+  return participations.filter(x => !x.event).slice(0, 2).map(x => `${x.program} ${x.semester}`).join(", ");
+}
+
+function MemberCard({ profile, onOpen }: { profile: NetworkProfile; onOpen: () => void }) {
+  // The non-breaking space keeps the line, so all cards have the same height
+  const studies = [profile.studyPrograms[0], profile.universities[0]].filter(Boolean).join(" · ");
+  return (
+    <button class="member-card" onClick={onOpen}>
+      <Avatar name={profile.name} src={profile.photo} large />
+      <strong>{profile.name}</strong>
+      <span class="muted small">{cardSubtitle(profile)}</span>
+      <span class="small member-card__study">{studies || "\u00a0"}</span>
+    </button>
+  );
+}
+
+// The profile window brings the phone number library. It's loaded once the members are shown, so
+// the page doesn't wait for it; a click before that opens the profile as soon as it has arrived.
+const loadDrawer = () => import("../network/Profile").then(m => m.ProfileDrawer);
+type ProfileDrawer = Awaited<ReturnType<typeof loadDrawer>>;
+
+function ProfileWindow({ profile, onClose }: { profile: NetworkProfile | undefined; onClose: () => void }) {
+  const [Drawer, setDrawer] = useState<ProfileDrawer | null>(null);
+  const wanted = !!profile;
+  useEffect(() => {
+    if (Drawer) return;
+    loadDrawer().then(drawer => setDrawer(() => drawer)).catch(() => {
+      if (!wanted) return;
+      toast("This profile could not be opened. Please reload the page and try again.");
+      onClose();
+    });
+  }, [wanted]);
+  return Drawer && profile ? <Drawer r={profile} onClose={onClose} /> : null;
 }

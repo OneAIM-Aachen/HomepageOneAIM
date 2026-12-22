@@ -1,18 +1,11 @@
 ---
 // src/components/sections/NewsSection.astro
 //
-// News band at the end of the homepage – same card look as the
-// "News from {City}" band of the location pages (CityBlueprint), but
-// cross-location: the latest posts (team area: Website).
+// News band at the end of the home page: the posts of all cities, newest first.
+// Two cards are visible, the arrows (on phones: swiping) lead to the others.
 
-import { getSortedNews, NEWS_FALLBACK_IMAGE } from "../../data/newsData";
-
-// All posts, newest first – two are visible, the arrows page through.
-const news = getSortedNews();
-
-const dateFmt = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric", month: "long", year: "numeric",
-});
+import NewsTeaser from "../cards/NewsTeaser.astro";
+import { getSortedNews } from "../../data/newsData";
 ---
 
 <section class="lnews" aria-labelledby="lnews-heading">
@@ -26,20 +19,8 @@ const dateFmt = new Intl.DateTimeFormat("en-GB", {
           <button type="button" class="lnews__nav-btn" data-lnews-nav="next" aria-label="Scroll news forward">→</button>
         </div>
       </div>
-      <div class="lnews__grid" data-lnews-row tabindex="0">
-        {news.map(n => (
-          <a class="lnews__card" href={`/news/${n.id}`}>
-            <span class="lnews__thumb">
-              {n.image
-                ? <img src={n.image} alt="" loading="lazy" decoding="async" />
-                : <img class="lnews__logo" src={NEWS_FALLBACK_IMAGE} alt="" loading="lazy" decoding="async" />}
-            </span>
-            <span class="lnews__body">
-              <span class="lnews__title">{n.title}</span>
-              <span class="lnews__date">{dateFmt.format(new Date(n.date))}</span>
-            </span>
-          </a>
-        ))}
+      <div class="lnews__grid" tabindex="0">
+        {getSortedNews().map(item => <NewsTeaser item={item} stackOnPhones />)}
       </div>
     </div>
   </div>
@@ -71,46 +52,9 @@ const dateFmt = new Intl.DateTimeFormat("en-GB", {
 
   .lnews__head h2 { font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.125rem); }
 
-  .lnews__more { font-size: 14px; font-weight: var(--fw-bold); color: var(--color-brand-blue); }
-
-  /* Phones: at least 44 px tap height */
-  @media (max-width: 560px) {
-    .lnews__more { display: inline-flex; align-items: center; min-height: 44px; }
-  }
-
-  .lnews__grid {
-    display:          flex;
-    gap:              var(--space-6);
-    overflow-x:       auto;
-    scroll-behavior:  smooth;
-    scrollbar-width:  none;
-    scroll-snap-type: x proximity;
-  }
-
-  .lnews__grid::-webkit-scrollbar { display: none; }
-
-  /* Two cards visible, the arrows page through the rest */
-  .lnews__card {
-    flex:              0 0 calc(50% - var(--space-6) / 2);
-    scroll-snap-align: start;
-  }
-
-  @media (max-width: 760px) {
-    /* 85% instead of full width: the next card peeks in from the right,
-       signalling that the row can be swiped (same as the city pages). */
-    .lnews__card { flex-basis: 85%; }
-  }
-
   .lnews__head-right { display: flex; align-items: center; gap: 12px; }
 
-  /* On mobile the head row wraps – then link on the left, arrows on the right */
-  @media (max-width: 760px) {
-    .lnews__head-right {
-      width:           100%;
-      justify-content: space-between;
-    }
-    .lnews__nav-btn:first-of-type { margin-left: auto; }
-  }
+  .lnews__more { font-size: 14px; font-weight: var(--fw-bold); color: var(--color-brand-blue); }
 
   .lnews__nav-btn {
     width:           40px;
@@ -130,55 +74,47 @@ const dateFmt = new Intl.DateTimeFormat("en-GB", {
 
   .lnews__nav-btn:hover { border-color: var(--color-brand-blue); color: var(--color-brand-blue); }
 
-  /* On phones you swipe the row directly, the arrows just take up space.
-     (Placed after the base rule above, which would otherwise win.) */
+  .lnews__grid {
+    display:          flex;
+    gap:              var(--space-6);
+    overflow-x:       auto;
+    scroll-behavior:  smooth;
+    scrollbar-width:  none;
+    scroll-snap-type: x proximity;
+  }
+
+  .lnews__grid::-webkit-scrollbar { display: none; }
+
+  /* The cards: two of them fit next to each other */
+  .lnews__grid > :global(a) {
+    flex:              0 0 calc(50% - var(--space-6) / 2);
+    scroll-snap-align: start;
+  }
+
   @media (max-width: 760px) {
-    .lnews__nav-btn { display: none; }
+    /* 85% instead of the full width: the next card peeks in from the right,
+       a sign that the row can be swiped (same as on the city pages) */
+    .lnews__grid > :global(a) { flex-basis: 85%; }
+
+    /* You swipe the row directly, the arrows would just take up space */
+    .lnews__nav-btn    { display: none; }
+    .lnews__head-right { width: 100%; }
   }
 
-  .lnews__card {
-    display:               grid;
-    grid-template-columns: 120px minmax(0, 1fr);
-    gap:                   20px;
-    align-items:           center;
-    padding:               20px 24px;
-    border:                1px solid var(--color-border-subtle);
-    border-radius:         var(--radius-md);
-    text-decoration:       none;
-    transition:            box-shadow var(--transition-base);
-  }
-
-  .lnews__card:hover { box-shadow: 0 8px 24px rgba(35, 42, 207, 0.12); text-decoration: none; }
-
-  .lnews__thumb { display: block; height: 80px; border-radius: 10px; overflow: hidden; }
-  .lnews__thumb img { width: 100%; height: 100%; object-fit: cover; }
-  /* No photo: the OneAIM logo on light blue */
-  .lnews__thumb .lnews__logo { object-fit: contain; padding: 14px 18%; background: #EEF3FF; }
-
-  .lnews__body  { display: flex; flex-direction: column; gap: 4px; }
-  .lnews__title { font-family: var(--font-display); font-weight: var(--fw-bold); font-size: 16px; color: var(--color-text-heading); }
-  .lnews__date  { font-size: 13px; color: var(--color-text-muted); }
-
-
+  /* Phones: at least 44 px tap height */
   @media (max-width: 560px) {
-    .lnews__card  { grid-template-columns: minmax(0, 1fr); }
-    .lnews__thumb { height: 140px; }
+    .lnews__more { display: inline-flex; align-items: center; min-height: 44px; }
   }
 </style>
 
 <script is:inline>
   (function () {
-    // The script sits in the DOM AFTER the section – closest() would come up empty.
-    var root = document.querySelector(".lnews");
-    if (!root) return;
-    var row = root.querySelector("[data-lnews-row]");
-    if (!row) return;
-    [].slice.call(root.querySelectorAll("[data-lnews-nav]")).forEach(function (btn) {
+    var row = document.querySelector(".lnews__grid");
+    document.querySelectorAll("[data-lnews-nav]").forEach(function (btn) {
       btn.addEventListener("click", function () {
-        var card = row.querySelector(".lnews__card");
+        var card = row.firstElementChild;
         var step = card ? card.offsetWidth + 24 : row.clientWidth / 2;
-        var dir = btn.getAttribute("data-lnews-nav") === "next" ? 1 : -1;
-        row.scrollBy({ left: dir * step, behavior: "smooth" });
+        row.scrollBy({ left: btn.dataset.lnewsNav === "next" ? step : -step });
       });
     });
   })();

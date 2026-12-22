@@ -1,19 +1,19 @@
 ---
 // src/pages/partners.astro
-// Complete overview of all partners and sponsors.
 //
-// The partners are maintained in the team area (Website → Partners).
+// All partners and sponsors, with search and sorting.
+// They are maintained in the team area (Website → Partners).
 
 import BaseLayout from "../layouts/BaseLayout.astro";
-import { getSponsors, getPartnersOnly } from "../data/partners";
 import { liveContent } from "../data/liveContent";
+import { resized } from "../data/media";
+import { getPartnersOnly, getSponsors } from "../data/partners";
 
 // Created when opened, with the content from the team area (see data/liveContent.ts)
 export const prerender = false;
 await liveContent(Astro);
 
-// Sponsors first, then the partners. Empty groups are skipped so the
-// page also works when a category is (still) empty.
+// Groups without entries are left out
 const groups = [
   {
     heading: "Sponsors",
@@ -49,9 +49,8 @@ const groups = [
       </p>
     </div>
 
-    <!-- Toolbar: search, sorting, display.
-         hidden until the script takes over – without JavaScript the
-         controls would have no effect, the list itself remains complete. -->
+    <!-- Search and sorting. Hidden until the script below runs: without JavaScript
+         they would do nothing, the list itself is complete. -->
     <div class="container partners-toolbar" id="partners-toolbar" hidden>
       <div class="partners-toolbar__search">
         <label class="visually-hidden" for="partner-search">Search partners and sponsors</label>
@@ -72,48 +71,32 @@ const groups = [
             <button type="button" data-sort="desc" aria-pressed="false">Z–A</button>
           </div>
         </div>
-
       </div>
     </div>
 
     <p class="container partners-page__status" id="partner-status" role="status" aria-live="polite"></p>
 
     {groups.map(group => (
-      <div class="container partners-page__group" data-group>
+      <div class="container partners-page__group">
         <div class="partners-page__group-head">
           <h2 class="partners-page__group-heading">{group.heading}</h2>
           <p class="partners-page__group-desc">{group.description}</p>
         </div>
         <ul class="partners-page__grid" data-grid>
-          {group.items.map((p, i) => (
-            <li class="partners-page__card" data-name={p.name} data-index={i}>
-              {p.website ? (
-                <a href={p.website} target="_blank" rel="noopener noreferrer">
+          {group.items.map((p, i) => {
+            const Card = p.website ? "a" : "div";
+            const link = p.website ? { href: p.website, target: "_blank", rel: "noopener noreferrer" } : {};
+            return (
+              <li class="partners-page__card" data-name={p.name} data-index={i}>
+                <Card {...link}>
                   <span class="partners-page__logo">
-                    <img
-                      src={p.logo}
-                      alt={`${p.name} Logo`}
-                      loading="lazy"
-                      decoding="async"
-                    />
+                    <img loading="lazy" decoding="async" src={resized(p.logo, 600)} alt={`${p.name} Logo`} />
                   </span>
                   <span class="partners-page__name">{p.name}</span>
-                </a>
-              ) : (
-                <div>
-                  <span class="partners-page__logo">
-                    <img
-                      src={p.logo}
-                      alt={`${p.name} Logo`}
-                      loading="lazy"
-                      decoding="async"
-                    />
-                  </span>
-                  <span class="partners-page__name">{p.name}</span>
-                </div>
-              )}
-            </li>
-          ))}
+                </Card>
+              </li>
+            );
+          })}
         </ul>
         <p class="partners-page__empty" hidden>No matches in this category.</p>
       </div>
@@ -122,89 +105,72 @@ const groups = [
 
   <script is:inline>
     (function () {
-      var toolbar = document.getElementById("partners-toolbar");
-      var search  = document.getElementById("partner-search");
-      var sortBtns = [].slice.call(document.querySelectorAll("[data-sort]"));
+      var toolbar  = document.getElementById("partners-toolbar");
+      var search   = document.getElementById("partner-search");
+      var status   = document.getElementById("partner-status");
+      var sortBtns = document.querySelectorAll("[data-sort]");
+      var groups   = document.querySelectorAll(".partners-page__group");
       var sortMode = "default";
-      var status  = document.getElementById("partner-status");
-      if (!toolbar || !search || !sortBtns.length) return;
+      // Sorts umlauts like their base letter (Ü like U) and numbers by value
+      var byName   = new Intl.Collator("de-DE", { sensitivity: "base", numeric: true });
 
-      // Only the partner groups – the header row also uses data-group
-      // (dropdown buttons), but those have no grid.
-      var groups = [].slice.call(document.querySelectorAll(".partners-page__group[data-group]"));
-
-      // Only show it now: from here on the controls are functional.
-      toolbar.hidden = false;
-
-      // Compare tolerant of diacritics: "tuv" finds "TÜV SÜD",
-      // "universite" finds "Université de Montréal".
-      function norm(s) {
-        return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+      // Without accents and capitals: "tuv" finds "TÜV SÜD", "universite" finds "Université"
+      function plain(text) {
+        return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
       }
 
-      function collator() {
-        // localeCompare with de-DE sorts umlauts correctly (Ü like U),
-        // numeric for names with digits.
-        return new Intl.Collator("de-DE", { sensitivity: "base", numeric: true });
+      function compare(a, b) {
+        if (sortMode === "default") return a.dataset.index - b.dataset.index;
+        var order = byName.compare(a.dataset.name, b.dataset.name);
+        return sortMode === "desc" ? -order : order;
+      }
+
+      /** Shows and sorts the cards of one group, returns how many match the search */
+      function updateGroup(group, wanted) {
+        var grid  = group.querySelector("[data-grid]");
+        var cards = Array.from(grid.children);
+        var shown = 0;
+
+        cards.forEach(function (card) {
+          card.hidden = !plain(card.dataset.name).includes(wanted);
+          if (!card.hidden) shown++;
+        });
+        cards.sort(compare).forEach(function (card) { grid.appendChild(card); });
+
+        // The heading stays without matches, so the groups don't jump around
+        grid.hidden = shown === 0;
+        group.querySelector(".partners-page__empty").hidden = shown > 0;
+        return shown;
       }
 
       function apply() {
-        var q = norm(search.value.trim());
-        var mode = sortMode;
-        var cmp = collator();
+        var typed = search.value.trim();
+        var wanted = plain(typed);
         var total = 0;
+        groups.forEach(function (group) { total += updateGroup(group, wanted); });
 
-        groups.forEach(function (group) {
-          var grid  = group.querySelector("[data-grid]");
-          var empty = group.querySelector(".partners-page__empty");
-          var cards = [].slice.call(grid.children);
-          var shown = 0;
-
-          cards.forEach(function (card) {
-            var match = !q || norm(card.getAttribute("data-name")).indexOf(q) !== -1;
-            card.hidden = !match;
-            if (match) shown++;
-          });
-
-          // Sorting: change the DOM order so it applies equally in grid
-          // and list view.
-          var ordered = cards.slice().sort(function (a, b) {
-            if (mode === "default") {
-              return a.getAttribute("data-index") - b.getAttribute("data-index");
-            }
-            var r = cmp.compare(a.getAttribute("data-name"), b.getAttribute("data-name"));
-            return mode === "desc" ? -r : r;
-          });
-          ordered.forEach(function (card) { grid.appendChild(card); });
-
-          // Group with 0 matches: grid out, notice in. The heading stays
-          // in place so the categories do not jump around.
-          grid.hidden  = shown === 0;
-          empty.hidden = shown !== 0;
-          total += shown;
-        });
-
-        if (status) {
-          status.textContent = q
-            ? total + (total === 1 ? " match" : " matches") + ' for "' + search.value.trim() + '"'
-            : "";
-        }
+        var matches = total === 1 ? "1 match" : total + " matches";
+        status.textContent = wanted ? matches + ' for "' + typed + '"' : "";
       }
 
       search.addEventListener("input", apply);
+
+      // Escape clears the search field
+      search.addEventListener("keydown", function (e) {
+        if (e.key !== "Escape" || !search.value) return;
+        search.value = "";
+        apply();
+      });
+
       sortBtns.forEach(function (btn) {
         btn.addEventListener("click", function () {
-          sortMode = btn.getAttribute("data-sort");
+          sortMode = btn.dataset.sort;
           sortBtns.forEach(function (b) { b.setAttribute("aria-pressed", String(b === btn)); });
           apply();
         });
       });
 
-      // Escape clears the search field.
-      search.addEventListener("keydown", function (e) {
-        if (e.key === "Escape" && search.value) { search.value = ""; apply(); }
-      });
-
+      toolbar.hidden = false;
       apply();
     })();
   </script>
@@ -291,8 +257,6 @@ const groups = [
     color:       var(--color-text-muted);
   }
 
-
-
   .partners-toolbar__view {
     display:       inline-flex;
     border:        1px solid var(--color-border-subtle);
@@ -343,8 +307,6 @@ const groups = [
 
   .partners-page__group-heading { font-size: var(--fs-h2); }
 
-  /* Full container width – the text only wraps at the page edge and
-     thus scales with the viewport instead of early at a fixed width. */
   .partners-page__group-desc {
     margin-top:  var(--space-2);
     font-size:   var(--fs-body);
@@ -376,7 +338,7 @@ const groups = [
     transform:  translateY(-2px);
   }
 
-  /* Applies to the <a> as well as the <div> variant (partners without a website). */
+  /* The link, or a plain box for partners without a website */
   .partners-page__card > * {
     display:         flex;
     flex-direction:  column;
@@ -411,10 +373,8 @@ const groups = [
     text-align:  center;
   }
 
-  /* ── List view ────────────────────────────────────────────────
-     One column, logo and name side by side. Layout only – the same
-     card is switched, no second markup.                          */
-  /* Without a toggle: desktop shows the grid, mobile automatically the list */
+  /* ── Phones ───────────────────────────────────────────────────
+     A list instead of the grid: one column, logo beside the name. */
   @media (max-width: 760px) {
     .partners-page__grid {
       grid-template-columns: minmax(0, 1fr);

@@ -1,22 +1,24 @@
 ---
 // src/components/sections/ProgramsBento.astro
-// "Our Programs" – bento mosaic with all AIM programs (by application; the open
-// events have their own section, EventsSection.astro).
-// Implementation of draft 4A from the Claude design project
-// ("What is OneAIM Options.dc.html", section 4A "TALL BENTO MOSAIC").
 //
-// Layout of the grid (6 columns, rows of 120px):
+// "Our Programs" on the home page: one card per program from programs.ts. (The events,
+// open to everyone, have their own section: EventsSection.astro.)
+// The `variant` of a program decides how its card looks and where it sits:
 //   ┌───────────────┬───────────────┐
-//   │               │  AIM Code     │  ← photo + scrim
-//   │  AIM Connect  ├───────────────┤
-//   │  (photo top,  │  AIM Innovate │  ← blue/violet gradient
-//   │   text below) │               │
+//   │  feature      │  gradient     │
+//   │  (photo top,  ├───────────────┤
+//   │   text below) │  photo        │
 //   └───────────────┴───────────────┘
-//
-// Not to be confused with ProgramTeasers.astro – that is the
-// city-specific teaser grid on /munich and /aachen.
 
+import { resized, srcSet } from "../../data/media";
 import { programs } from "../../data/programs";
+
+/** The photo of a card in the sizes it is shown in */
+const photo = (src?: string) => ({
+  srcset: srcSet(src, [400, 640, 1000, 1260]),
+  sizes: "(max-width: 900px) calc(92vw - 77px), 510px",
+  src: resized(src, 1000),
+});
 ---
 
 <section class="programs" id="programs" aria-labelledby="programs-heading">
@@ -39,19 +41,13 @@ import { programs } from "../../data/programs";
             <a class="programs__card" href={`/programs/${p.slug}`}>
               {p.variant === "feature" && (
                 <span class="programs__media">
-                  <img src={p.image} alt={p.imageAlt ?? ""} loading="lazy" decoding="async" />
+                  <img loading="lazy" decoding="async" {...photo(p.image)} alt={p.imageAlt ?? ""} />
                 </span>
               )}
 
               {p.variant === "photo" && (
                 <>
-                  <img
-                    class="programs__bg"
-                    src={p.image}
-                    alt={p.imageAlt ?? ""}
-                    loading="lazy"
-                    decoding="async"
-                  />
+                  <img class="programs__bg" loading="lazy" decoding="async" {...photo(p.image)} alt={p.imageAlt ?? ""} />
                   <span class="programs__scrim" aria-hidden="true"></span>
                 </>
               )}
@@ -78,8 +74,7 @@ import { programs } from "../../data/programs";
   .programs {
     background:    var(--color-bg-surface);
     padding-block: var(--space-6) var(--space-6);
-    /* Jump target of the hero button: spacing so the heading
-       does not end up under the sticky header. */
+    /* Jump target of a button in the hero: keeps the heading below the sticky header */
     scroll-margin-top: var(--header-height);
   }
 
@@ -114,8 +109,6 @@ import { programs } from "../../data/programs";
     letter-spacing: -0.01em;
   }
 
-  /* Note below the heading: the programs are a shared
-     framework, each is run locally. */
   .programs__lead {
     font-size:   var(--fs-body);
     line-height: var(--lh-body);
@@ -123,9 +116,7 @@ import { programs } from "../../data/programs";
     max-width:   58ch;
   }
 
-  /* ── Grid ─────────────────────────────────────────────────────
-     6 columns, row height 120px. The cards are placed
-     automatically; only the spans are set.                       */
+  /* ── Grid ─────────────────────────────────────────────────── */
   .programs__grid {
     display:               grid;
     grid-template-columns: repeat(6, 1fr);
@@ -133,18 +124,13 @@ import { programs } from "../../data/programs";
     gap:                   22px;
   }
 
-  .programs__cell            { display: flex; }
-  .programs__cell--feature   { grid-column: span 3; grid-row: span 4; }
-  .programs__cell--photo,
-  .programs__cell--gradient  { grid-column: span 3; grid-row: span 2; }
+  /* `order` instead of another order in programs.ts, which the menu follows as well */
+  .programs__cell           { display: flex; }
+  .programs__cell--feature  { grid-column: span 3; grid-row: span 4; order: 1; }
+  .programs__cell--gradient { grid-column: span 3; grid-row: span 2; order: 2; }
+  .programs__cell--photo    { grid-column: span 3; grid-row: span 2; order: 3; }
 
-  /* Visual order only (data order stays: it also drives the nav dropdown):
-     the Impact Hub tile sits above AIM Code on the right. */
-  .programs__cell--feature  { order: 1; }
-  .programs__cell--gradient { order: 2; }
-  .programs__cell--photo    { order: 3; }
-
-  /* ── Card (shared base) ───────────────────────────────────── */
+  /* ── Card, the same for all variants ──────────────────────── */
   .programs__card {
     position:        relative;
     overflow:        hidden;
@@ -158,7 +144,6 @@ import { programs } from "../../data/programs";
 
   .programs__card:hover { text-decoration: none; transform: translateY(-2px); }
 
-  /* Always visible click hint – also works without hover (mobile) */
   .programs__more {
     display:     inline-flex;
     align-items: center;
@@ -173,8 +158,7 @@ import { programs } from "../../data/programs";
   .programs__more-arrow { transition: transform var(--transition-fast); }
   .programs__card:hover .programs__more-arrow { transform: translateX(4px); }
 
-  /* On photo and gradient cards: white text on a dark chip,
-     so the hint has enough contrast even over photo/gradient */
+  /* On photo and gradient: white on a dark chip, for enough contrast */
   .programs__cell--photo .programs__more,
   .programs__cell--gradient .programs__more {
     color:         #fff;
@@ -225,8 +209,6 @@ import { programs } from "../../data/programs";
 
   .programs__badges { display: flex; gap: 6px; align-self: flex-start; flex-wrap: wrap; }
 
-
-
   .programs__badge {
     align-self:     flex-start;
     font-size:      12px;
@@ -252,8 +234,7 @@ import { programs } from "../../data/programs";
     width:      100%;
     height:     100%;
     object-fit: cover;
-    /* Crop slightly higher than center: keeps the projector screen in
-       view instead of mostly tables. */
+    /* A bit higher than the center: shows the projector screen, not just tables */
     object-position: center 30%;
   }
 
@@ -290,10 +271,8 @@ import { programs } from "../../data/programs";
   .programs__cell--gradient .programs__name { color: var(--color-text-on-dark); }
   .programs__cell--gradient .programs__text { color: rgba(255, 255, 255, 0.9); }
 
-  /* ── Responsive ───────────────────────────────────────────────
-     Below 900px the 6-column grid no longer works: one column,
-     heights follow the content. The two photo variants
-     then need a minimum height, otherwise they collapse.          */
+  /* ── Up to 900px: one column ──────────────────────────────────
+     The heights follow the text, so the photos need a height of their own. */
   @media (max-width: 900px) {
     .programs__grid {
       grid-template-columns: 1fr;
