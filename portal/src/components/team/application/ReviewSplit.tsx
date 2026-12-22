@@ -2,7 +2,7 @@ import { useEffect, useRef } from "preact/hooks";
 import { appTitle } from "../../../lib/fields";
 import { useStore } from "../../../lib/store";
 import type { Account, Application, Person } from "../../../lib/types";
-import { Avatar, StatusChip } from "../../ui/Ui";
+import { Avatar, StatusChip, useEscape } from "../../ui/Ui";
 import { IconX } from "../../ui/Icons";
 import { Answers } from "../Answers";
 import { NotesSection } from "./NotesSection";
@@ -31,9 +31,9 @@ export function ReviewSplit({ acc, app, subId, order, onNavigate, onClose }: {
   const previous = listed ? order[position - 1] : undefined;
   const next = listed ? order[position + 1] : undefined;
 
+  useEscape(onClose);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
       // Alt + arrows: previous / next applicant (plain arrows stay for text fields)
       if (e.altKey && e.key === "ArrowLeft" && previous) onNavigate(previous);
       if (e.altKey && e.key === "ArrowRight" && next) onNavigate(next);

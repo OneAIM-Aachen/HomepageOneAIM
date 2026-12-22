@@ -60,8 +60,12 @@ export function MemberDrawer({ member: m, acc, onClose }: { member: TeamMember; 
   const person = useStore(x => x.people.find(p => p.id === m.personId));
   const departments = useStore(x => x.departments);
   const demo = isDemoId(m.id);
-  const [team, setTeam] = useState(() => teamFields(m));
-  const [studies, setStudies] = useState(() => studyFields(person));
+  // Only what was changed here. Everything else follows the stored profile, which can become
+  // another one while the drawer is open: adding an email links the person's CRM profile.
+  const [teamEdits, setTeamEdits] = useState<Partial<TeamFields>>({});
+  const [studyEdits, setStudyEdits] = useState<Partial<StudyFields>>({});
+  const team = { ...teamFields(m), ...teamEdits };
+  const studies = { ...studyFields(person), ...studyEdits };
   const dirty = !same(team, teamFields(m)) || (!!person && !same(studies, studyFields(person)));
 
   const save = () => actOk(async () => {
@@ -69,6 +73,9 @@ export function MemberDrawer({ member: m, acc, onClose }: { member: TeamMember; 
     if (problem) throw new Error(problem);
     await updateMember(m.id, team);
     if (person) await updatePersonDetails(person.id, studies);
+    // Something typed while saving stays
+    setTeamEdits(now => (now === teamEdits ? {} : now));
+    setStudyEdits(now => (now === studyEdits ? {} : now));
   }, "Profile saved");
   useLeaveGuard(dirty, save, () => undefined);
 
@@ -102,8 +109,8 @@ export function MemberDrawer({ member: m, acc, onClose }: { member: TeamMember; 
 
       <fieldset class="stack" disabled={demo} style="border:none;padding:0;margin:0">
         <TeamSection member={m} fields={team} withLinkedin={!person}
-          onChange={patch => setTeam(old => ({ ...old, ...patch }))} />
-        {person && <StudySection fields={studies} onChange={patch => setStudies(old => ({ ...old, ...patch }))} />}
+          onChange={patch => setTeamEdits(old => ({ ...old, ...patch }))} />
+        {person && <StudySection fields={studies} onChange={patch => setStudyEdits(old => ({ ...old, ...patch }))} />}
       </fieldset>
     </Drawer>
   );

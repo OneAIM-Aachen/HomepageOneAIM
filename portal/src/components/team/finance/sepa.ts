@@ -27,9 +27,12 @@ export function sepaXml(claims: Claim[], debtor: { name: string; iban: string })
   ].join("\n");
 }
 
+/** The claim's id as reference of the transfer; without hyphens, because the bank takes at most 35 characters */
+const reference = (claim: Claim) => claim.id.replaceAll("-", "");
+
 const transfer = (claim: Claim) => [
   "<CdtTrfTxInf>",
-  `<PmtId><EndToEndId>${claim.id}</EndToEndId></PmtId>`,
+  `<PmtId><EndToEndId>${reference(claim)}</EndToEndId></PmtId>`,
   `<Amt><InstdAmt Ccy="EUR">${claim.amount.toFixed(2)}</InstdAmt></Amt>`,
   `<Cdtr><Nm>${xmlText(claim.holder ?? claim.who)}</Nm></Cdtr>`,
   `<CdtrAcct><Id><IBAN>${claim.iban}</IBAN></Id></CdtrAcct>`,

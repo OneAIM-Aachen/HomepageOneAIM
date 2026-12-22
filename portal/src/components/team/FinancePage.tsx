@@ -109,7 +109,8 @@ function Finance({ acc }: { acc: Account }) {
         </>
       )}
       {shownTab === "inbox" && (
-        <Inbox memberId={acc.memberId} city={city} claims={cityClaims} ops={ops}
+        // The key starts it afresh for every city, so the IBAN and the selected claims of another city never stay
+        <Inbox key={city} memberId={acc.memberId} city={city} claims={cityClaims} ops={ops}
           cityIban={connection?.accounts[0]?.iban ?? undefined} />
       )}
       {shownTab === "bank" && <Bank real={real} city={city} txs={txs} claims={claims} setTxs={setTxs} bank={bank} />}

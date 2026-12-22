@@ -64,12 +64,23 @@ export function Stat({ value, label, note, tone }: {
 
 // ── Windows ──────────────────────────────────────────────────────────────
 
-function useEscape(onClose: () => void) {
+// Open windows, the newest last: Escape only closes that one
+const openWindows: { current: () => void }[] = [];
+
+export function useEscape(onClose: () => void) {
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && openWindows.at(-1) === close) close.current();
+    };
+    openWindows.push(close);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+    return () => {
+      openWindows.splice(openWindows.indexOf(close), 1);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, []);
 }
 
 /** `page`: large and without inner padding, e.g. for previewing a whole page */

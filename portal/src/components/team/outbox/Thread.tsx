@@ -6,7 +6,7 @@ import { loadEmailSettings, markRead } from "../../../lib/store";
 import type { Account, State } from "../../../lib/types";
 import { act, Avatar, StatusChip } from "../../ui/Ui";
 import { Composer } from "./Composer";
-import { exchangesOf, type Conversation, type Item } from "./conversations";
+import { exchangesOf, itemId, type Conversation, type Item } from "./conversations";
 import { Incoming, Outgoing } from "./Mail";
 import { MODE_LABEL, recipients, type Mode } from "./reply";
 
@@ -26,28 +26,30 @@ export function Thread({ acc, s, conv }: { acc: Account; s: State; conv: Convers
   const ours = useOwnAddresses();
   const exchangeOf = useMemo(() => exchangesOf(s, conv.items), [s, conv]);
   const newestFirst = [...conv.items].reverse();
-  // Chosen when the conversation is opened; it stays when new emails come in
-  const [shownExchange] = useState(exchangeOf.get(newestFirst[0]!)!);
+  // Emails are remembered by id: loading the data again creates new objects.
+  // The newest email when the conversation is opened decides which exchange is shown; it stays when new emails come in.
+  const [openedWith] = useState(itemId(newestFirst[0]!));
+  const shownExchange = exchangeOf.get(newestFirst.find(item => itemId(item) === openedWith) ?? newestFirst[0]!);
   const [showOthers, setShowOthers] = useState(false);
-  const [compose, setCompose] = useState<{ item: Item; mode: Mode } | null>(null);
+  const [compose, setCompose] = useState<{ id: string; mode: Mode } | null>(null);
   const shown = newestFirst.filter(item => exchangeOf.get(item) === shownExchange);
   const others = newestFirst.filter(item => exchangeOf.get(item) !== shownExchange);
   const firstName = conv.name.split(" ")[0];
 
-  // Marks the incoming emails of the shown exchange as read
+  // Marks the incoming emails of the shown exchange as read when the conversation is opened
   useEffect(() => {
     const unread = shown.flatMap(item => (item.kind === "in" && !item.msg.readAt ? [item.msg.id] : []));
     if (unread.length) act(() => markRead(unread));
-  }, [conv.key, shownExchange]);
+  }, []);
 
   /** One email with Reply / Reply all / Forward, and the composer below it once opened */
   const mail = (item: Item) => (
-    <div class="stack-s">
+    <div class="stack-s" key={itemId(item)}>
       {item.kind === "in" ? <Incoming msg={item.msg} apps={conv.apps} /> : <Outgoing s={s} mail={item.mail} />}
-      {compose?.item === item
+      {compose?.id === itemId(item)
         ? <Composer acc={acc} s={s} conv={conv} item={item} mode={compose.mode} ours={ours}
             onClose={() => setCompose(null)} />
-        : <Actions item={item} ours={ours} onPick={mode => setCompose({ item, mode })} />}
+        : <Actions item={item} ours={ours} onPick={mode => setCompose({ id: itemId(item), mode })} />}
     </div>
   );
 

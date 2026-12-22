@@ -7,6 +7,9 @@ import { sentContent } from "./mailContent";
 
 export type Item = { kind: "in"; at: string; msg: InboxMessage } | { kind: "out"; at: string; mail: SentEmail };
 
+/** Stays the same when the data is loaded again */
+export const itemId = (item: Item) => (item.kind === "in" ? item.msg.id : item.mail.id);
+
 export interface LinkedApp { sub: Submission; app: Application }
 
 export interface Conversation {

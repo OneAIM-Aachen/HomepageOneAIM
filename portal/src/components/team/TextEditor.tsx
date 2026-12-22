@@ -3,7 +3,7 @@
 // the simple text format of the website (src/lib/richText.ts), so the website
 // shows exactly what is written here.
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { richText } from "../../../../src/lib/richText";
 
 type Format = "bold" | "italic" | "heading" | "list" | "quote" | "link";
@@ -16,7 +16,8 @@ export function TextEditor({ label, value, onChange }: { label: string; value: s
   const lastSent = useRef<string | null>(null);
   const [active, setActive] = useState<Set<Format>>(new Set());
 
-  useEffect(() => {
+  // Not useEffect: that runs a moment later, when fast typing has already added more letters
+  useLayoutEffect(() => {
     if (!editor.current || value === lastSent.current) return;
     editor.current.innerHTML = richText(value) || "<p><br></p>";
     lastSent.current = value;
